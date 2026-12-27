@@ -1097,6 +1097,101 @@ def settings():
         d.check_crash("Scores")
 
 
+def books():
+    """Books with a made-up shelf (own run, only = books): every word along the top, a book, a series, and Back"""
+    if not ONLY:
+        return
+    tv = MODE == "tv"
+    if not d.open_place("Books"):
+        j.problem("could not open a page from the menu", "Books")
+        return
+    time.sleep(9)
+    j.step("bk-yours")
+
+    def swipe():
+        d.sh("input swipe 500 1700 500 800 400")
+        time.sleep(1.5)
+
+    if tv:
+        d.key("DPAD_RIGHT", wait=3)
+        j.step("bk-yours-listening")
+        d.key("DPAD_RIGHT", 2, wait=0.5)
+        time.sleep(3)
+        j.step("bk-yours-manga")
+        d.key("DPAD_DOWN", wait=3)
+        j.step("bk-next")
+        d.key("DPAD_DOWN", wait=3)
+        j.step("bk-new")
+        d.key("DPAD_CENTER", wait=6)
+        j.step("bk-book")
+        d.key("DPAD_DOWN", 2, wait=0.8)
+        j.step("bk-book-down")
+        d.key("BACK", wait=3)
+        j.step("bk-back")
+    else:
+        swipe()
+        j.step("bk-yours-lower")
+        d.sh("input swipe 500 800 500 1700 400")
+        time.sleep(1)
+    for word in ("Find a book", "Series", "Manga", "My List"):
+        if tv:
+            d.key("DPAD_UP", 12, wait=0.15)
+        found = d.find_all(d.dump(), rf"^{word}$")
+        if not found:
+            note(f"Books: no word {word} along the top")
+            continue
+        d.tap(min(found, key=lambda x: d.center(x)[1]))
+        time.sleep(6)
+        name = "bk-" + word.lower().replace(" ", "-")
+        j.step(name)
+        if tv:
+            d.key("DPAD_DOWN", wait=3)
+            j.step(name + "-down")
+        if word == "Find a book":
+            if d.press(r"^Short$", timeout=5):
+                time.sleep(3)
+                j.step(name + "-short")
+            if tv:  # (By writer is past the edge: the last but one)
+                d.key("DPAD_RIGHT", 14, wait=0.25)
+                d.key("DPAD_LEFT", wait=0.5)
+                d.key("DPAD_CENTER", wait=3)
+            else:
+                d.press(r"^By writer$", timeout=5)
+                time.sleep(3)
+            j.step(name + "-by-writer")
+        if word == "Series" and d.press(r"^The Long Shore$", timeout=5):
+            time.sleep(5)
+            j.step("bk-series-opened")
+            if tv:
+                d.key("DPAD_RIGHT", wait=0.6)
+                d.key("DPAD_CENTER", wait=5)
+                j.step("bk-series-book")
+                d.key("BACK", wait=3)
+                j.step("bk-series-again")
+            d.key("BACK", wait=3)
+            j.step("bk-series-back")
+        d.check_crash(f"Books, {word}")
+        alive(f"Books, {word}")
+    # One you're in: straight to your spot, and Back to the same card
+    d.back_to_home()
+    if d.open_place("Books"):
+        time.sleep(5)
+        if tv:
+            d.key("DPAD_CENTER", wait=8)
+        else:
+            d.press(r"^Read$", timeout=5)
+            time.sleep(8)
+        j.step("bk-reader")
+        d.key("BACK", wait=4)
+        j.step("bk-reader-back")
+        if not tv and d.press(r"^The Cartographer.s Winter$", timeout=5):
+            time.sleep(6)
+            j.step("bk-phone-book")
+            swipe()
+            j.step("bk-phone-book-lower")
+    d.check_crash("Books, reading")
+
+
 def main():
     dens = d.sh("wm density")
     try:
@@ -1133,6 +1228,7 @@ def main():
         ("rough handling", rough),
         ("requests", requests),
         ("settings", settings),
+        ("books", books),
     ):
         if ONLY and name != ONLY:
             continue

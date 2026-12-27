@@ -22,11 +22,13 @@ class BooksTopNoCoverTest {
         assertTrue("The shared top on TV must not draw a cover, found: $picture", picture == null)
     }
 
+    /** Since 2026-12-27 the page the book is open on stands there; the cover only gives the page its colours */
     @Test
-    fun tvBooksTopHasNoCover() {
-        val page = file("app/src/main/java/com/github/damontecres/wholphin/ui/books/BooksDoorPage.kt").readText()
-        assertTrue("The Books top on TV must be the shared top with no cover", page.contains("CoverDoorTop("))
-        assertTrue("The Books top on TV must not turn a cover on", !page.contains("showCover"))
+    fun tvBooksTopShowsTheOpenPage() {
+        val top = file("app/src/main/java/com/github/damontecres/wholphin/ui/books/OpenBookTop.kt").readText()
+        assertTrue("The Books top on TV must draw the book's open page", top.contains("drawOpenPage("))
+        val picture = Regex("""\b(\w*Image|BookCover\w*|HOME_COVER_SIZE)\b""").find(top)?.value
+        assertTrue("The Books top on TV must not draw a cover, found: $picture", picture == null)
     }
 
     /** Requests is the other way round since Ben 2026-12-27 ("Music needs the bigger image too on hover. Also books") */

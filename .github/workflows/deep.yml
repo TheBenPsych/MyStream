@@ -66,6 +66,14 @@ jobs:
           bash tools/audit/test_server.sh $HOME/testmedia
           cp -r server /tmp/srv
           sed -i 's#^RAW = .*#RAW = "http://127.0.0.1:1/none"#' /tmp/srv/benflix_web.py
+          # (a shelf of made-up books, some of them started; an address for Angler, so missing books can be asked for)
+          if [ "${{ inputs.only }}" = books ]; then
+            sudo mkdir -p /media /booksdata && sudo chown "$USER" /media /booksdata
+            python3 tools/audit/pretend_books.py http://127.0.0.1:8096
+            export CHAPTARR_URL=http://127.0.0.1:1
+            # (the phone app moves over to the address Jellyfin gives itself; the helper answers there too)
+            sudo iptables -t nat -A OUTPUT -d 172.17.0.0/16 -p tcp --dport 8097 -j REDIRECT --to-ports 8097
+          fi
           cd /tmp/srv
           # (with a pretend Requests, that one answers on 8097 and passes the rest on to the helper)
           # (and asks Jellyfin through it too, so the helper also takes the robot for an admin)

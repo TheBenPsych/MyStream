@@ -171,6 +171,9 @@ private fun BookOnTitleFrame(
     val savedHere = remember(saved, t.id) { saved.filter { it.titleId == t.id } }
     val booksSaved by viewModel.booksOffline.items.collectAsState()
     val bookSaved = remember(booksSaved, t.id) { booksSaved.firstOrNull { it.id == t.id } }
+    // Ben 2026-12-27: the book's open page and its whole series in order. Kids keep the page they know.
+    val openPage = !viewModel.isKids
+    var showStory by remember { mutableStateOf(false) }
     val main =
         when {
             t.isManga -> {
@@ -189,7 +192,11 @@ private fun BookOnTitleFrame(
             }
 
             else -> {
-                if (p.placePct > 0.005f && t.status != "done") "Keep reading ${(p.placePct * 100).toInt()}%" else "Read"
+                when {
+                    p.placePct <= 0.005f || t.status == "done" -> "Read"
+                    openPage -> "Keep reading"
+                    else -> "Keep reading ${(p.placePct * 100).toInt()}%"
+                }
             }
         }
     val buttons =
@@ -233,6 +240,9 @@ private fun BookOnTitleFrame(
                     },
                 )
             }
+            if (openPage && isTv && t.kind == "book" && t.readable) {
+                add(TitleButton("Read on my phone", BenflixIcon.PHONE, { viewModel.sendToPhone(p) }))
+            }
             add(
                 TitleButton(
                     if (t.want) "On My List" else "My List",
@@ -240,6 +250,9 @@ private fun BookOnTitleFrame(
                     { viewModel.toggleWant(p) },
                 ),
             )
+            if (openPage && !isTv && viewModel.booksOffline.canSave(p) && (bookSaved == null || bookSaved.failed)) {
+                add(TitleButton("Download", BenflixIcon.DOWNLOAD, { viewModel.saveBookOnPhone(p) }))
+            }
             add(TitleButton("More", BenflixIcon.MORE, { showMore = true }))
         }
     val scores = remember(p) { p.scores.map { s -> StripPart(s.site, "%.1f".format(s.score) + "/${s.outOf}") } }
@@ -366,19 +379,32 @@ private fun BookOnTitleFrame(
             if (t.isAudio && p.seconds > 0) add(hoursMinutes(p.seconds))
             if (t.series.isNotBlank()) add(t.series + (t.seriesIndex?.let { " #" + it.toString().removeSuffix(".0") } ?: ""))
         }.joinToString("  ·  ")
-    TitlePage(
-        title = t.name,
-        accent = BenflixColors.Books,
-        picture = TitlePicture.Cover(t.cover, if (t.isAudio) 1f else BOOK_RATIO, BenflixColors.Books),
-        info = info,
-        buttons = buttons,
-        tabs = tabs,
-        // "Listening is at the same spot, chapter 14" under the buttons
-        statusLine = p.placeLine.takeIf { it.isNotBlank() },
-        rows = true,
-        scores = scores,
-        modifier = modifier,
-    )
+    if (openPage) {
+        OpenBookPage(
+            p = p,
+            buttons = buttons,
+            saved = savedHere.filter { it.done }.map { it.volId }.toSet(),
+            viewModel = viewModel,
+            modifier = modifier,
+        )
+    } else {
+        TitlePage(
+            title = t.name,
+            accent = BenflixColors.Books,
+            picture = TitlePicture.Cover(t.cover, if (t.isAudio) 1f else BOOK_RATIO, BenflixColors.Books),
+            info = info,
+            buttons = buttons,
+            tabs = tabs,
+            // "Listening is at the same spot, chapter 14" under the buttons
+            statusLine = p.placeLine.takeIf { it.isNotBlank() },
+            rows = true,
+            scores = scores,
+            modifier = modifier,
+        )
+    }
+    if (showStory) {
+        WholeStory(p, onDismiss = { showStory = false })
+    }
     val kindleAsk by viewModel.kindleAsk.collectAsState()
     kindleAsk?.let { address ->
         StringInputDialog(
@@ -436,9 +462,10 @@ private fun BookOnTitleFrame(
                             }
                         }
                     }
-                    if (isTv && t.kind == "book" &&
-                        t.readable
-                    ) {
+                    if (openPage && p.desc.isNotBlank()) {
+                        add(TitleMoreItem("The whole story on the back", BenflixIcon.BOOK, { showStory = true }))
+                    }
+                    if (isTv && !openPage && t.kind == "book" && t.readable) {
                         add(TitleMoreItem("Send to my phone", BenflixIcon.PHONE, { viewModel.sendToPhone(p) }))
                     }
                     // Send to Kindle (Ben 2026-11-21): EPUB only, Tower checks the file again before it sends
@@ -458,7 +485,7 @@ private fun BookOnTitleFrame(
  * small arrow on ones saved on this phone. The row opens on the chapter you're on.
  */
 @Composable
-private fun MangaChapters(
+internal fun MangaChapters(
     scope: TitleTabScope,
     p: BookPage,
     saved: Set<String>,

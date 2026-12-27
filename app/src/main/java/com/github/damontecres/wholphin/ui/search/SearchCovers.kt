@@ -233,7 +233,7 @@ private fun AskWords(line: ResultLine.Ask) {
 }
 
 @Composable
-private fun CoverWord(
+internal fun CoverWord(
     label: RqLabel,
     modifier: Modifier,
 ) {

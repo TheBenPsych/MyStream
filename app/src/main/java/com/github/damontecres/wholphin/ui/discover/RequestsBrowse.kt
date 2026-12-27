@@ -301,7 +301,7 @@ private fun KindButton(
 }
 
 @Composable
-private fun WordButton(
+internal fun WordButton(
     word: BrowseWord,
     modifier: Modifier = Modifier,
 ) {

@@ -119,6 +119,17 @@ internal class LightSize(
     val ownShape: Boolean = false,
 )
 
+/**
+ * A picture the app makes by itself, standing on the lines in place of the one at the address: a book's open page. What
+ * is at the address (its cover) only gives the colours.
+ */
+internal class DrawnPicture(
+    /** A new picture for a new key */
+    val key: String,
+    /** The finished picture, as big as asked for; null when there is nothing to draw. Runs away from the screen's thread. */
+    val draw: suspend (context: Context, wide: Int, tall: Int, step: Float, colors: TitleColors) -> Bitmap?,
+)
+
 /** The page takes the colour [ground] (null = the usual one) once it is [known], for as long as it is there */
 @Composable
 internal fun PageLight(
@@ -150,6 +161,7 @@ internal fun BoxScope.LightPicture(
     grow: Float,
     /** The request to load it with, for a picture that needs more than its address (a game's box art) */
     ask: ImageRequest? = null,
+    drawn: DrawnPicture? = null,
     intro: () -> Float = { 1f },
     /** A mix: the covers of the records in it, up to three, for ones so many pixels tall. They stand in for [url]. */
     records: ((Int) -> List<String>)? = null,
@@ -162,6 +174,13 @@ internal fun BoxScope.LightPicture(
     LaunchedEffect(title, step) {
         if (title == null) return@LaunchedEffect
         val tall = ((place.tall + PICTURE_MORE) * step).roundToInt()
+        if (drawn != null) {
+            val address = url(tall)
+            val name = "${drawn.key} $address"
+            if (name != look.url) look = drawnLook(context, name, address, step, place, drawn)
+            known = true
+            return@LaunchedEffect
+        }
         val covers = records?.invoke(tall)?.take(RECORDS.size)
         val from = if (covers != null) covers.joinToString("\n").ifEmpty { null } else url(tall)
         // (another episode of the same show has the same picture, so it just stays)
@@ -344,6 +363,45 @@ private suspend fun loadLook(
         } catch (ex: OutOfMemoryError) {
             // Stability (Ben 2026-12-26): a TV with no memory left shows Home without this picture instead of closing Glowfin
             Timber.w(ex, "No memory left for the Home picture")
+            context.imageLoader.memoryCache?.clear()
+            emptyLook(step)
+        }
+    }
+
+/** The picture [drawn] makes, in the colours of the cover at [address]; without a cover it has the logo's own */
+private suspend fun drawnLook(
+    context: Context,
+    name: String,
+    address: String?,
+    step: Float,
+    place: LightSize,
+    drawn: DrawnPicture,
+): HomeLook =
+    withContext(WholphinDispatchers.IO) {
+        try {
+            val request =
+                ImageRequest
+                    .Builder(context)
+                    .data(address)
+                    .size(COVER_SAMPLE)
+                    .allowHardware(false)
+                    .bitmapConfig(Bitmap.Config.ARGB_8888)
+                    .build()
+            val cover = if (address == null) null else context.imageLoader.execute(request) as? SuccessResult
+            val colors =
+                cover?.let { colorsOf(it.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)) }
+                    ?: TitleColors.Glowfin
+            val wide = (place.wide * step).roundToInt()
+            val tall = (place.tall * step).roundToInt()
+            val whole = drawn.draw(context, wide, tall, step, colors)
+            HomeLook(name, whole?.let { cutPicture(it, wide, tall, step).asImageBitmap() }, drawLines(step, colors), colors)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.d(ex, "Drawn picture")
+            emptyLook(step)
+        } catch (ex: OutOfMemoryError) {
+            Timber.w(ex, "No memory left for the drawn picture")
             context.imageLoader.memoryCache?.clear()
             emptyLook(step)
         }
@@ -588,5 +646,7 @@ private const val LINES_START = .2f
 private const val LINE = 1.05f
 private const val LINE_GAP = 2.6f
 
+/** A cover that only gives its colours is read this small */
+private const val COVER_SAMPLE = 160
 private const val SAMPLE_WIDE = 48
 private const val SAMPLE_TALL = 27

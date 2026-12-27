@@ -83,6 +83,8 @@ fun Destination.underTopBar(): Boolean =
         // Ben 2026-11-23: movie, show and episode pages too. The art fills the screen up behind the clock, with no
         // bar of its own, and the title and scores sit up in the corners
         isRowsTitlePage() ||
+        // The open page of a book stands on the lines at Home's height (Ben 2026-12-27); Kids keep the plain page
+        (this is Destination.BookTitle && !com.github.damontecres.wholphin.services.KidsMode.isActive) ||
         isMusicHero()
 
 /** The details pages drawn by WideRowsTitlePage (movies, shows and episodes) */

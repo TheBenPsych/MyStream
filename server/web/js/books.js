@@ -1,5 +1,5 @@
 /* Glowfin web: Books (ebooks, audiobooks and manga, from Tower's own folders; manga back 2026-11-21, never on Kids).
-   The same tabs as the TV (For you, All with its filters, My List), book pages, the ebook reader
+   The same tabs as the TV (Your books, Find a book, Series, Manga, My List), book pages, the ebook reader
    (js/reader.js, keys: arrows / Page Up / Page Down / Space), the manga page reader (one page, two pages or long
    scroll; arrows or the page edges turn pages), audiobooks in a bar along the bottom (every button:
    Back 15, Pause, Ahead 30, Speed, Sleep, Chapters, volume, Stop), and Requests > Books.
@@ -46,15 +46,21 @@
   };
   const grid = (tiles) => tiles.length ? `<div class="bk-grid">${tiles.map((t) => card(t)).join("")}</div>` : "";
 
-  // ---------- the Books page (Glowfin B1): tabs For you | All | My List ----------
+  // ---------- Kids' Books page: tabs For you | All | My List ----------
   // For you: a top area about the book you're on (its cover fades in on the right), then Keep reading (books and
   // audiobooks together), New for you, the top book lists and the rest. The other tabs are grids with chips.
-  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["manga", "Manga"], ["series", "Series"], ["want", "My List"]];
+  const PLACES = [["home", "For you"], ["book", "Books"], ["audiobook", "Audiobooks"], ["series", "Series"], ["want", "My List"]];
   const CHIPS = [["all", "All"], ["not", "Not started"], ["reading", "In progress"], ["done", "Finished"]];
   const SORTS = [["added", "Recently added"], ["name", "A to Z"], ["author", "Author"], ["read", "Last read"]];
   const sortName = (s) => String(s || "").toLowerCase().replace(/^(the|a|an) /, "");
+  const BY = {
+    added: (a, b) => b.added - a.added,
+    name: (a, b) => sortName(a.name).localeCompare(sortName(b.name)),
+    author: (a, b) => sortName(a.author).localeCompare(sortName(b.author)) || (a.seriesIndex || 0) - (b.seriesIndex || 0),
+    read: (a, b) => (b.lastAt || 0) - (a.lastAt || 0),
+  };
   // For you's rows: Keep reading first, then New for you, then the top lists and the rest (My List has its own tab)
-  B.booksForYou = (rows) => {
+  const kidsRows = (rows) => {
     const kept = (rows || []).filter((r) => r.key !== "want" && r.tiles && r.tiles.length)
       .map((r) => (r.key === "deck" ? Object.assign({}, r, { title: "Keep reading" }) : r));
     const at = (k) => (k === "deck" ? 0 : k === "new" ? 1 : 2);
@@ -62,16 +68,16 @@
   };
   // "Keep reading · 64%" over the name in the top area
   const kickOf = (t) => {
-    if (isManga(t) && t.status === "reading") return "Keep reading";
     if (t.status === "reading") return (t.kind === "audiobook" ? "Keep listening" : "Keep reading") + " · " + Math.round((t.progress || 0) * 100) + "%";
     if (t.status === "done") return "Finished";
     return t.new ? "New for you" : kindWord(t.kind);
   };
-  const topLine = (t) => isManga(t) ? [t.author, t.line, "manga"].filter(Boolean).join(" · ") : [t.author, t.series ? (t.seriesIndex ? "Book " + String(t.seriesIndex).replace(/\.0$/, "") + " of " : "") + t.series : "", t.linked ? "ebook and audiobook" : t.kind === "audiobook" ? "audiobook" : "ebook"].filter(Boolean).join(" · ");
+  const topLine = (t) => [t.author, t.series ? (t.seriesIndex ? "Book " + String(t.seriesIndex).replace(/\.0$/, "") + " of " : "") + t.series : "", t.linked ? "ebook and audiobook" : t.kind === "audiobook" ? "audiobook" : "ebook"].filter(Boolean).join(" · ");
 
   B.route(/^\/books(?:\?.*)?$/, async (m, nav) => {
-    const place = PLACES.some(([k]) => k === B.q("p")) && !(B.q("p") === "manga" && B.me.kids) ? B.q("p") : "home", chip = B.q("c") || "all", sort = B.q("s") || "added", group = B.q("g");
-    B.page().innerHTML = B.top("Books", LIME) + (place === "home" ? B.coverGlowHtml() : "") + `<div class="mpage bkpage${place === "home" ? " bkhome" : ""}">${place === "home" ? '<section class="mtop bktop optop" id="bkTop"' + (B.me.kids ? "" : ' data-open="1"') + '><div class="art"></div><div class="info"></div></section>' : ""}<div class="bk-main${place === "home" ? " rows" : ""}" id="bkMain">${B.spinner("wall")}</div></div>`;
+    if (!B.me.kids) return shelves(nav);
+    const place = PLACES.some(([k]) => k === B.q("p")) ? B.q("p") : "home", chip = B.q("c") || "all", sort = B.q("s") || "added", group = B.q("g");
+    B.page().innerHTML = B.top("Books", LIME) + (place === "home" ? B.coverGlowHtml() : "") + `<div class="mpage bkpage${place === "home" ? " bkhome" : ""}">${place === "home" ? '<section class="mtop bktop optop" id="bkTop"><div class="art"></div><div class="info"></div></section>' : ""}<div class="bk-main${place === "home" ? " rows" : ""}" id="bkMain">${B.spinner("wall")}</div></div>`;
     B.wireTop();
     let home;
     try {
@@ -91,14 +97,13 @@
       if ($("#bkTop")) $("#bkTop").remove();
       main.innerHTML = B.emptyPage("book", "No books on Glowfin yet",
         "Books and audiobooks show up here within 10 minutes of arriving.",
-        (home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=books">Ask for a book</a>' : "") + '<a class="btn" href="#/home">Go to Home</a>',
+        '<a class="btn" href="#/home">Go to Home</a>',
         `Put them in Tower's ${(home.folders && Object.values(home.folders).flat().join(", ")) || "Media/Books and Audiobooks folders"}.`);
       return;
     }
     if (place === "home") {
-      const rows = B.booksForYou(home.rows);
-      main.innerHTML = rows.map((r) => B.row(r.title, r.tiles.map((t) => card(t)))).join("") +
-        (home.requests && !B.me.kids ? '<div style="padding-top:8px"><a class="btn" href="#/requests?tab=books">' + B.I("plus") + " Ask for a book</a></div>" : "");
+      const rows = kidsRows(home.rows);
+      main.innerHTML = rows.map((r) => B.row(r.title, r.tiles.map((t) => card(t)))).join("");
       const all = {};
       rows.forEach((r) => r.tiles.forEach((t) => { all[t.id] = t; }));
       wireBooksTop(all, rows[0] && rows[0].tiles[0]);
@@ -122,28 +127,11 @@
     if (!B.alive(nav)) return;
     let tiles = (lib.titles || []).filter((t) => (place === "want" ? t.want : t.kind === place));
     if (place === "want") tiles = tiles.concat(lib.asked || []);
-    // Manga: Keep reading and New chapters sit above the grid
-    const mangaRows = place === "manga" && chip === "all"
-      ? [["Keep reading", tiles.filter((t) => t.status === "reading" || (t.status !== "done" && t.lastAt)).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0))],
-        ["New chapters", tiles.filter((t) => t.newCount > 0).sort((a, b) => b.added - a.added)]].filter(([, l]) => l.length).map(([n, l]) => B.row(n, l.slice(0, 30).map((t) => card(t)))).join("")
-      : "";
-    if (place === "manga" && !tiles.length) {
-      main.innerHTML = B.emptyPage("book", "No manga on Glowfin yet", "Manga you ask for shows up here within 10 minutes of arriving.",
-        (home.requests && !B.me.kids ? '<a class="btn white" href="#/requests?tab=manga">Ask for manga</a>' : "") + '<a class="btn" href="#/books">Go to Books</a>',
-        "Angler puts it in Tower's Media/Manga folder, one folder per series.");
-      return;
-    }
     if (chip !== "all") tiles = tiles.filter((t) => t.status === chip);
-    const by = {
-      added: (a, b) => b.added - a.added,
-      name: (a, b) => sortName(a.name).localeCompare(sortName(b.name)),
-      author: (a, b) => sortName(a.author).localeCompare(sortName(b.author)) || (a.seriesIndex || 0) - (b.seriesIndex || 0),
-      read: (a, b) => (b.lastAt || 0) - (a.lastAt || 0),
-    }[sort] || ((a, b) => b.added - a.added);
-    tiles.sort(by);
+    tiles.sort(BY[sort] || BY.added);
     main.innerHTML = `<div class="row bk-chips">${CHIPS.map(([k, l]) => `<a class="chip ${k === chip ? "on" : ""}" style="--accent:${LIME}" href="${link({ c: k })}">${l}</a>`).join("")}
         <select class="field" id="bkSort" aria-label="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${mangaRows}${mangaRows ? '<h3 class="bk-all">All manga</h3>' : ""}${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press My List on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
+      ${grid(tiles) || `<p class="sub">${place === "want" ? "Nothing on your list yet. Press My List on any book's page." : chip === "reading" ? "Nothing in progress. A book you start shows up here." : chip === "done" ? "Nothing finished yet." : "Nothing here."}</p>`}`;
     $("#bkSort").onchange = (e) => B.go(link({ s: e.target.value }));
   });
 
@@ -171,7 +159,6 @@
       if (B.phoneTop()) return;
       const a = e.target.closest("#bkMain .poster.bk");
       if (!a) return;
-      if (B.openHolds(e, a)) { clearTimeout(timer); return; } // a book is open here: the top stays on it
       const id = idOf(a);
       clearTimeout(timer);
       timer = setTimeout(() => show(byId[id]), shown ? 350 : 0);
@@ -185,45 +172,301 @@
     show(first);
     const rows = $("#bkMain");
     if (!B.phoneTop()) B.lockTop(top, rows);
-    B.wireOpen(top, rows, (a) => { clearTimeout(timer); show(byId[idOf(a)]); }, { kind: (a) => openKind(byId[idOf(a)]) });
   }
   const idOf = (a) => decodeURIComponent((a.getAttribute("href") || "").replace(/^#\/book\//, ""));
-  // New UI 4 (Ben 2026-12-21): a book, audiobook or manga opens in place (open.js): Read or Listen, My List, chapters
-  const openKind = (tile) => {
-    if (!tile || tile.notHere) return null;
-    const audio = tile.kind === "audiobook", manga = isManga(tile);
-    const listen = (t, chapter) => (chapter == null && BK.now && BK.now.t.id === t.id ? BK.resume() : BK.play(t, chapter));
-    const read = (t) => { if (t.file === ".pdf") window.open(`api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}`, "_blank", "noopener"); else B.go(`#/books/read/${enc(t.id)}`); };
-    // The other way you have it (ebook or audiobook) opens where you are in this one
-    const swap = async (t) => {
-      if (t.handoff) { await api("POST", "handoff/" + enc(t.id)); B.cache = {}; }
-      if (t.other.kind === "audiobook") BK.play(await api("GET", "title/" + enc(t.other.id))); else B.go(`#/books/read/${enc(t.other.id)}`);
-    };
+
+  // ---------- Books, opened on its page (Ben 2026-12-27, "Build it") ----------
+  // The top is the page the book is open on, in Literata on paper, standing on the lines: where you stopped, the first
+  // page of one you haven't started, the chapters of an audiobook, the real page of a manga. Tower reads it from the
+  // file (server/benflix_openbook.py). Never the cover: that one is in the row. The same pages as the TV and phone app
+  // (ui/books/). Kids keeps the page it had.
+  const askHref = (t) => (t.ask ? aboutHref({ key: t.id, name: t.name, author: t.author, audioOnly: t.kind === "audiobook" }) : "#/requests?tab=books");
+  const hrefOf = (t) => (t.notHere ? askHref(t) : "#/book/" + enc(t.id));
+  const coverPic = (t) => (!t.cover ? "" : /^https?:/.test(t.cover) ? t.cover : pic(t.cover));
+  const dots = (list) => list.filter(Boolean).join(" · ");
+  const bookNo = (t) => String(t.seriesIndex).replace(/\.0$/, "");
+
+  const onTheBack = (t) => (t.about ? { kind: "about", head: "On the back", text: t.about } : { kind: "about", head: "", title: t.name, read: t.author });
+  const leaves = new Map();
+  const leafOf = (t) => {
+    if (t.notHere) return Promise.resolve(onTheBack(t));
+    const key = [B.me.id, t.id, t.progress, t.lastAt, t.where].join(" "); // another page once you have read on
+    if (!leaves.has(key)) {
+      if (leaves.size > 80) leaves.clear();
+      leaves.set(key, api("GET", "leaf/" + enc(t.id)).then((l) => (l.kind === "about" && !l.text ? onTheBack(t) : l)).catch(() => { leaves.delete(key); return onTheBack(t); }));
+    }
+    return leaves.get(key);
+  };
+  const paper = (l, t) => {
+    if (l.kind === "page" && l.picture) return `<div class="bkpaper pg"><img src="${esc(pic(l.picture))}" alt="The page you are on"></div>`;
+    const head = l.head || l.number ? `<p class="bkp-h"><span>${esc(l.head || "")}</span><span>${esc(l.number || "")}</span></p>` : "";
+    const body = l.kind === "chapters"
+      ? `<ol>${(l.lines || []).map((x) => `<li class="${esc(x.state || "")}"><span>${esc(x.number)}</span><b>${esc(x.title)}</b><small>${esc(x.state === "now" ? "you are here" : x.time || "")}</small></li>`).join("")}</ol>`
+      : (l.title ? `<h4>${esc(l.title)}</h4>` : "") + (l.read ? `<p class="old">${esc(l.read)}</p>` : "") + String(l.text || "").split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("");
+    return `<div class="bkpaper${head ? "" : " bare"}">${head}<div class="bkp-in">${body}</div>${t.status === "reading" ? '<i class="bkp-rib"></i>' : ""}</div>`;
+  };
+
+  // What stands beside the page
+  const factsOf = (t) => dots([t.author, t.series ? (t.seriesIndex ? `Book ${bookNo(t)} of ` : "") + t.series : t.year,
+    isManga(t) ? "Manga" : t.kind === "audiobook" ? "Audiobook" : t.pages ? t.pages + " pages" : "", t.linked && t.status === "not" ? "to read or listen to" : ""]);
+  const whereOf = (t) => {
+    const place = dots([t.where, t.left]);
+    return t.asked ? t.asked : t.notHere ? "Not on Glowfin yet" : t.newCount > 0 ? dots([t.newCount + " new", place]) : place || (t.status === "done" ? "Finished" : t.status === "reading" ? t.line || "" : "");
+  };
+  const goWord = (t) => (t.kind === "audiobook" ? (t.status === "reading" ? "Keep listening" : "Listen") : t.status === "reading" ? "Keep reading" : "Read");
+  const wordsOf = (t) => ({
+    title: t.name, facts: factsOf(t), why: t.why, where: whereOf(t), story: t.status === "reading" ? "" : t.about, tile: t,
+    buttons: t.notHere ? `<a class="btn" href="${esc(askHref(t))}">${t.ask && !t.asked ? "Ask for it" : "See your asks"}</a>`
+      : `<button class="btn white" data-go="${esc(t.id)}">${goWord(t)}</button>${t.linked ? `<button class="btn" data-other="${esc(t.id)}">${t.kind === "audiobook" ? "Read" : "Listen"}${t.status === "reading" ? " from here" : ""}</button>` : ""}<a class="btn" href="${esc(hrefOf(t))}">About it</a>`,
+  });
+  const nextIn = (g) => { const all = g.order && g.order.length ? g.order : g.titles || []; return all.find((t) => t.status === "reading") || all.find((t) => !t.notHere && t.status !== "done") || all[0]; };
+  const wordsOfSeries = (g) => {
+    const all = g.order && g.order.length ? g.order : g.titles || [], next = nextIn(g), away = all.filter((t) => t.notHere).length;
+    const done = (g.titles || []).length > 0 && g.titles.every((t) => t.status === "done");
     return {
-      words: `<div class="dt-name"><div class="t">${esc(tile.name)}</div></div><div class="meta"><span>${esc(topLine(tile))}</span></div>${tile.about ? `<div class="ov">${esc(tile.about)}</div>` : ""}`,
-      load: async () => { const t = await api("GET", "title/" + enc(tile.id)); api("POST", "opened/" + enc(tile.id)).catch(() => {}); return t; },
-      buttons: (d) => {
-        const t = d || tile, pct = Math.round(((t.place || {}).pct || tile.progress || 0) * 100), going = pct > 0 && t.status !== "done";
-        const nv = manga && d ? (d.volumes || []).find((v) => v.id === d.next) : null, begun = manga && d && (d.volumes || []).some((v) => v.done || v.progress > 0);
-        const main = manga ? { icon: "book", word: `${begun || tile.status === "reading" ? "Keep reading" : "Read"}${nv && nv.name !== "Read" ? " " + nv.name : ""}`, off: d && !nv ? "Nothing to open yet." : "", run: () => B.go(`#/books/pages/${enc(nv.id)}`) }
-          : audio ? { icon: "ears", word: going || (t.place || {}).pos ? "Keep listening" : "Listen", left: d && d.secondsLeft && d.secondsLeft < d.seconds ? hm(d.secondsLeft) + " left" : "", pct: going ? pct : 0, run: () => listen(d) }
-          : { icon: "book", word: going ? "Keep reading" : "Read", left: going ? pct + "%" : "", pct: going ? pct : 0, off: d && !d.readable ? "This kind of file can't be opened in Glowfin. EPUB and PDF can." : "", run: () => read(d) };
-        const other = d && d.other;
-        return [
-          main,
-          other ? { icon: other.kind === "audiobook" ? "ears" : "book", word: other.kind === "audiobook" ? "Listen" : "Read", run: () => swap(d) } : null,
-          { icon: t.want ? "check" : "plus", word: B.listWord(t.want), run: async () => { await api("POST", "want", { id: d.id, want: !d.want }); d.want = !d.want; B.cache = {}; } },
-        ].filter(Boolean);
-      },
-      line: audio || manga ? (d) => {
-        if (manga) return (d.volumes || []).map((v, i) => ({ name: v.title || v.name, no: (String(v.name).match(/[\d.]+$/) || [i + 1])[0], on: v.id === d.next, seen: v.done, pct: !v.done && v.progress > 0.01 ? v.progress * 100 : 0, run: () => B.go(`#/books/pages/${enc(v.id)}`) }));
-        const pos = (d.place || {}).pos || 0, list = d.chapters || [];
-        const at = pos > 0 ? list.reduce((a, c, i) => (c.at <= pos + 0.5 ? i : a), 0) : -1;
-        return list.length > 1 ? list.map((c, i) => ({ name: c.title, no: i + 1, time: c.seconds ? hm(c.seconds) : "", on: i === at, seen: i < at, run: () => listen(d, i) })) : [];
-      } : null,
+      title: g.name, facts: dots([next.author, `${all.length} books, ${away ? away + " not here yet" : "all here"}`]), tile: next,
+      where: done ? "You read all of it" : next.status === "reading" ? `${g.read} read · you're in ${next.name}` : g.started ? `${g.read} read · next is ${next.name}` : "",
+      story: next.status === "reading" ? "" : next.about, head: next.status === "reading" ? "" : `${done ? "Book 1" : "Next"}: ${next.name}`,
+      buttons: next.notHere ? "" : `<button class="btn white" data-go="${esc(next.id)}">${goWord(next)}${next.status === "reading" ? "" : " " + esc(next.name)}</button>`,
     };
   };
-  // ---------- a book's page ----------
+  const infoHtml = (w) => `${w.why ? `<div class="bkt-why">${esc(w.why)}</div>` : ""}<div class="dt-name"><div class="t${w.title.length > 20 ? " long" : ""}">${esc(w.title)}</div></div>
+    <div class="bkt-f">${esc(w.facts)}</div>${w.where ? `<div class="bkt-w">${esc(w.where)}</div>` : ""}${w.story ? `<div class="ov">${esc(w.story)}</div>` : ""}<div class="acts bkt-b">${w.buttons || ""}</div>`;
+
+  const frame = (cls, rows) => `<div class="home ghome bkopen ${cls}"><section class="door-top" id="doorTop" data-open="1"><div class="art"></div>${B.LIGHT_LINES}<div class="info"></div></section><div class="rows" id="rows">${rows}</div></div>`;
+  // The words at once, the page behind them; a page that comes late never stands next to another book's words
+  const wireOpenTop = () => {
+    const top = $("#doorTop"), art = $(".art", top);
+    let now = null;
+    B.lightLeave();
+    if (!B.phoneTop()) B.lockTop(top, $("#rows"));
+    return (w) => {
+      if (!w || w.title + w.where === now) return;
+      now = w.title + w.where;
+      const mine = now;
+      $(".info", top).innerHTML = infoHtml(w);
+      art.classList.remove("on");
+      B.coverLight(coverPic(w.tile));
+      leafOf(w.tile).then((l) => {
+        if (now !== mine || !art.isConnected) return;
+        art.innerHTML = paper(w.head && l.head ? Object.assign({}, l, { head: w.head }) : l, w.tile);
+        requestAnimationFrame(() => art.classList.add("on"));
+      });
+    };
+  };
+
+  // Straight to your spot, or the same spot the other way (the ebook of an audiobook, the audiobook of an ebook)
+  const begin = (t) => {
+    if (isManga(t)) return t.next ? B.go("#/books/pages/" + enc(t.next)) : B.go("#/book/" + enc(t.id));
+    if (t.kind === "audiobook") return BK.now && BK.now.t.id === t.id ? BK.resume() : BK.play(t);
+    if (!t.readable) return B.go("#/book/" + enc(t.id));
+    if (t.file === ".pdf") return window.open(`api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}`, "_blank", "noopener");
+    B.go("#/books/read/" + enc(t.id));
+  };
+  const beginOther = async (t) => {
+    if (!t.other) return B.go("#/book/" + enc(t.id));
+    if (t.handoff) { await api("POST", "handoff/" + enc(t.id)); B.cache = {}; }
+    begin(await api("GET", "title/" + enc(t.other.id)));
+  };
+  const wireGo = (root) => root.addEventListener("click", (e) => {
+    const go = e.target.closest("[data-go], [data-other]");
+    if (!go || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    B.busy(null, async () => {
+      const t = await api("GET", "title/" + enc(go.dataset.go || go.dataset.other));
+      await (go.dataset.go ? begin(t) : beginOther(t));
+    });
+  });
+
+  // ---------- the cards ----------
+  const coverHtml = (t) => (t.kind === "audiobook" && t.cover ? `<span class="bk-sq" style="background-image:url('${esc(coverPic(t))}')"></span>` : "") +
+    (t.cover ? `<img class="art" src="${esc(coverPic(t))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`);
+  const wordOn = (t) => (t.notHere ? (t.ask && !t.asked ? '<span class="bkw ask">Ask</span>' : '<span class="bkw">Asked</span>') : t.newCount > 0 ? `<span class="bkw">${t.newCount} new</span>` : t.status === "done" ? '<span class="bkw">Done</span>' : "");
+  const bookCard = (t) => `<a class="poster bk${t.kind === "audiobook" ? " aud" : ""}${t.notHere ? " away" : ""}" data-bk="${esc(t.id)}" aria-label="${esc(t.name)}" href="${esc(hrefOf(t))}"><div class="im">${coverHtml(t)}${wordOn(t)}${t.kind === "audiobook" ? `<span class="bk-ears">${I("ears")}</span>` : ""}${t.status === "reading" && t.progress > 0.005 ? `<span class="bk-bar"><i style="width:${Math.max(3, t.progress * 100)}%"></i></span>` : ""}</div></a>`;
+  const readCard = (t) => {
+    const audio = t.kind === "audiobook";
+    return `<div class="bkrd"><a data-bk="${esc(t.id)}" data-go="${esc(t.id)}" href="${esc(hrefOf(t))}"><span class="im${audio ? " sq" : ""}">${coverHtml(t)}</span><span class="tx"><b>${esc(t.name)}</b><small>${esc(t.where || (audio ? "Listening" : t.line || ""))}</small><small>${esc(t.left || "")}</small><i class="pb"><i style="width:${Math.max(3, (t.progress || 0) * 100)}%"></i></i></span></a>
+      <div class="ph"><button class="btn white" data-go="${esc(t.id)}">${audio ? "Listen" : "Read"}</button>${t.linked ? `<button class="btn" data-other="${esc(t.id)}">${audio ? "Read" : "Listen"}</button>` : `<a class="btn" href="${esc(hrefOf(t))}">About it</a>`}</div></div>`;
+  };
+  const setCard = (g) => {
+    const all = g.order && g.order.length ? g.order : g.titles || [];
+    return `<a class="bkset" data-bk="set:${esc(g.name)}" href="#/books?p=series&g=${enc(g.name)}"><span class="cv">${all.slice(0, 5).map((t) => `<span class="im${t.notHere ? " away" : ""}">${coverHtml(t)}${wordOn(t)}</span>`).join("")}</span><span class="tx"><b>${esc(g.name)}</b><small>${g.started ? `${g.read} of ${all.length} read` : all.length + " books"}</small></span></a>`;
+  };
+  const wall = (title, tiles) => (tiles.length ? `<section class="rowx">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="bkwall">${tiles.map(bookCard).join("")}</div></section>` : "");
+
+  // ---------- Your books, Find a book, Series, Manga, My List ----------
+  const OLD_PLACES = { book: "find", audiobook: "find" }; // a link from before the new page
+  const shelves = async (nav) => {
+    const asked = B.q("p") || "home", place = OLD_PLACES[asked] || (["find", "series", "manga", "want"].includes(asked) ? asked : "home");
+    const st = { word: asked === "audiobook" ? "listen" : B.q("w") || "", only: B.q("c") || "all", order: B.q("s") || "added" }, group = B.q("g");
+    B.page().innerHTML = B.top("Books", LIME) + frame("bkshelf", B.spinner("rows"));
+    B.wireTop();
+    const rows = $("#rows"), fail = (e) => { if (B.alive(nav)) rows.innerHTML = B.loadFail(e, "Your books didn't load"); };
+    let home, more = null;
+    try {
+      [home, more] = await Promise.all([
+        B.cached("books-home2", 15000, () => api("GET", "home?v=2")),
+        place === "home" ? null : place === "series" ? B.cached("books-series", 60000, async () => (await api("GET", "series")).series || []) : B.cached("books-lib", 15000, () => api("GET", "library")),
+      ]);
+    } catch (e) { return fail(e); }
+    if (!B.alive(nav)) return;
+    if (B.railCounts) B.railCounts("books", home.counts || {});
+    const alone = (html) => { $("#doorTop").remove(); rows.innerHTML = html; };
+    if (home.empty) {
+      return alone(B.emptyPage("book", "No books on Glowfin yet", "Books and audiobooks show up here within 10 minutes of arriving.",
+        (home.requests ? '<a class="btn white" href="#/requests?tab=books">Ask for a book</a>' : "") + '<a class="btn" href="#/home">Go to Home</a>',
+        `Put them in Tower's ${(home.folders && Object.values(home.folders).flat().join(", ")) || "Media/Books and Audiobooks folders"}.`));
+    }
+    const say = {}, keep = (list) => { list.forEach((t) => { say[t.id] = () => wordsOf(t); }); return list; };
+    const show = wireOpenTop();
+    const first = () => { const a = $("#rows [data-bk]"); return a && say[a.dataset.bk] && say[a.dataset.bk](); };
+    const row = (title, list) => B.row(title, keep(list).map(bookCard));
+    const lib = Array.isArray(more) ? null : more, titles = (lib && lib.titles) || [];
+
+    if (place === "home") {
+      rows.innerHTML = (home.rows || []).filter((r) => r.key !== "want" && (r.tiles || []).length).sort((a, b) => (b.key === "deck") - (a.key === "deck"))
+        .map((r) => (r.key === "deck" ? B.row("Keep reading", keep(r.tiles).map(readCard)) : row(r.title, r.tiles))).join("") +
+        (home.requests ? '<p class="bkask"><a class="btn" href="#/requests?tab=books">Ask for a book</a></p>' : "");
+    } else if (place === "series") {
+      const g = group != null ? more.find((x) => x.name === group) : null;
+      if (g) {
+        rows.innerHTML = wall(g.name + ", in order", keep(g.order && g.order.length ? g.order : g.titles));
+        show(wordsOfSeries(g));
+      } else {
+        more.forEach((x) => { say["set:" + x.name] = () => wordsOfSeries(x); });
+        const mine = more.filter((x) => x.started).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)), rest = more.filter((x) => !x.started);
+        const sets = (title, list) => (list.length ? `<section class="rowx"><h3>${title}</h3><div class="bksets">${list.map(setCard).join("")}</div></section>` : "");
+        rows.innerHTML = sets("Your series", mine) + sets(mine.length ? "Not started yet" : "Series", rest) || '<p class="bknone">Books in a series show up here.</p>';
+      }
+    } else if (place === "manga") {
+      const all = titles.filter(isManga), going = all.filter((t) => t.status === "reading" || (t.status !== "done" && t.lastAt)).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+      if (!all.length) {
+        return alone(B.emptyPage("book", "No manga on Glowfin yet", "Manga you ask for shows up here within 10 minutes of arriving.",
+          (home.requests ? '<a class="btn white" href="#/requests?tab=manga">Ask for manga</a>' : "") + '<a class="btn" href="#/books">Go to Books</a>',
+          "Angler puts it in Tower's Media/Manga folder, one folder per series."));
+      }
+      const fresh = all.filter((t) => t.newCount > 0 && !going.includes(t)).sort((a, b) => b.added - a.added);
+      rows.innerHTML = B.row("Keep reading", keep(going.slice(0, 20)).map(readCard)) + row("New chapters", fresh.slice(0, 30)) + wall("All manga", keep(all.slice().sort((a, b) => sortName(a.name).localeCompare(sortName(b.name)))));
+    } else if (place === "want") {
+      rows.innerHTML = wall("On your list", keep(titles.filter((t) => t.want).sort((a, b) => b.added - a.added))) + wall("Asked for", keep(lib.asked || [])) ||
+        '<p class="bknone">Nothing on your list yet. Press My List on any book\'s page.</p>';
+    } else {
+      // Find a book: plain words, and under the picked one its covers. A book to read and to listen to is there once.
+      const books = titles.filter((t) => !isManga(t) && !(t.kind === "audiobook" && t.linked));
+      const last = (n) => String(n).split(" ").pop().toLowerCase();
+      const draw = () => {
+        const usual = st.only === "all" && st.order === "added";
+        const chips = [["", "Everything"], ...(lib.words || []).map((w) => [w.key, w.label]), ["writer", "By writer"]];
+        const some = books.filter((t) => st.only === "all" || t.status === st.only);
+        let found;
+        if (st.word === "writer") {
+          const by = {};
+          keep(some).forEach((t) => { if (t.author) (by[t.author] = by[t.author] || []).push(t); });
+          found = Object.keys(by).sort((a, b) => last(a).localeCompare(last(b)) || a.localeCompare(b))
+            .map((n) => B.row(n, by[n].sort((a, b) => (a.series || "").localeCompare(b.series || "") || (a.seriesIndex || 0) - (b.seriesIndex || 0)).map(bookCard))).join("");
+        } else found = wall("", keep(some.filter((t) => !st.word || (t.words || []).includes(st.word)).sort(BY[st.order] || BY.added)));
+        rows.innerHTML = `<nav class="bkwords" aria-label="What to read">${chips.map(([k, l]) => `<button class="chip ${k === st.word && (k || usual) ? "on" : ""}" data-word="${esc(k)}">${esc(l)}</button>`).join("")}<button class="chip ${usual ? "" : "on"}" data-word="+">More</button></nav>${found || '<p class="bknone">No books like that here yet.</p>'}`;
+        history.replaceState(history.state, "", "#/books?" + new URLSearchParams(Object.assign({ p: "find" }, st.word && { w: st.word }, st.only !== "all" && { c: st.only }, st.order !== "added" && { s: st.order })).toString());
+        show(first());
+      };
+      const choices = () => {
+        const p = B.side("<h3>Which books, and in which order</h3>" + CHIPS.map(([k, l]) => `<button class="opt" data-only="${k}"><span>${k === "all" ? "All of them" : l}</span>${k === st.only ? B.I("check") : ""}</button>`).join("")
+          + "<h4>Order</h4>" + SORTS.map(([k, l]) => `<button class="opt" data-order="${k}"><span>${l}</span>${k === st.order ? B.I("check") : ""}</button>`).join(""));
+        p.addEventListener("click", (e) => {
+          const o = e.target.closest("[data-only], [data-order]");
+          if (!o) return;
+          if (o.dataset.only) st.only = o.dataset.only; else st.order = o.dataset.order;
+          B.closeAll();
+          draw();
+        });
+      };
+      rows.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-word]");
+        if (!b) return;
+        if (b.dataset.word === "+") return choices();
+        st.word = b.dataset.word;
+        if (!st.word) { st.only = "all"; st.order = "added"; }
+        draw();
+        const on = $(`.bkwords [data-word="${st.word}"]`);
+        if (on) on.focus({ preventScroll: true });
+      });
+      draw();
+    }
+    wireGo($(".bkopen"));
+    if (B.phoneTop()) return;
+    show(first());
+    let timer;
+    const at = (e) => {
+      const a = e.target.closest("#rows [data-bk]");
+      clearTimeout(timer);
+      // (the mouse crosses covers on its way to the buttons, so it rests a moment first; the keys never do)
+      if (a && say[a.dataset.bk]) timer = setTimeout(() => show(say[a.dataset.bk]()), e.type === "focusin" ? 0 : 300);
+    };
+    B.page().addEventListener("mouseover", at);
+    B.page().addEventListener("focusin", at);
+    B.onLeave(() => { clearTimeout(timer); B.page().removeEventListener("mouseover", at); B.page().removeEventListener("focusin", at); });
+    B.startOn($("#rows [data-bk]"));
+  };
+
+  // ---------- one book's page ----------
+  const onePage = (t) => {
+    const audio = t.kind === "audiobook", manga = isManga(t), pl = t.place || {}, chapters = t.chapters || [];
+    const vols = t.volumes || [], nv = vols.find((v) => v.id === t.next), begun = vols.some((v) => v.done || v.progress > 0);
+    const going = t.status !== "done" && (audio ? pl.pos > 0 : manga ? begun : pl.pct > 0.005);
+    const off = manga ? !nv : audio ? false : !t.readable;
+    const main = manga ? `${begun ? "Keep reading" : "Read"}${nv && nv.name !== "Read" ? " " + nv.name : ""}` : audio ? (going ? "Keep listening" : "Listen") : t.file === ".pdf" ? "Open the PDF" : going ? "Keep reading" : "Read";
+    const score = (t.scores || []).map((s) => `${s.site} ${(+s.score).toFixed(1)}`);
+    const facts = dots([factsOf(Object.assign({}, t, { linked: "" })), audio && t.seconds ? hm(t.seconds) : "", t.narrator ? "Read by " + t.narrator : "", manga ? t.pubStatus : "", !audio && t.minutes ? "about " + hm(t.minutes * 60) + " to read" : "", ...score]);
+    B.page().innerHTML = B.top("Books", LIME) + frame("bkone", "");
+    B.wireTop();
+    const top = $("#doorTop");
+    const epub = t.kind === "book" && t.readable && t.file === ".epub", file = `api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}`;
+    wireOpenTop()({
+      title: t.name, facts, where: dots([t.where, t.left]) || (t.status === "done" ? "Finished" : t.placeLine || ""), story: t.desc || t.about || "", tile: t,
+      buttons: `<button class="btn white" data-main${off ? ` disabled title="${manga ? "Nothing to open yet" : "This kind of file can't be opened in Glowfin. EPUB and PDF can."}"` : ""}>${esc(main)}</button>`
+        + (t.other ? `<button class="btn" data-way title="${esc(t.handoff ? "Opens at " + t.handoff : "")}">${t.other.kind === "audiobook" ? "Listen" : "Read"}${t.handoff ? " from here" : ""}</button>` : "")
+        + `<span class="less"><button class="btn" data-list>${B.listWord(t.want)}</button>${epub ? `<a class="btn ph" href="${file}" download>Download</a>` : ""}<button class="btn" data-more>More</button></span>`,
+    });
+    $(".info", top).insertAdjacentHTML("afterbegin", `<span class="bkcov${audio ? " sq" : ""}">${coverHtml(t)}</span>`);
+    const unit = t.unit === "ch" ? "chapter" : "volume", left = vols.filter((v) => !v.done).length, many = vols.length > 60;
+    const at = pl.pos > 0 ? chapters.reduce((a, c, i) => ((c.at || 0) <= pl.pos + 0.5 ? i : a), 0) : -1;
+    const volume = (v) => `<a class="bk-ch ${v.done ? "done" : ""} ${v.id === t.next ? "next" : ""}" href="#/books/pages/${enc(v.id)}" data-vol="${esc(v.id)}" title="${esc([v.name, v.title, v.source ? (v.official ? "Official · " : "") + v.source : ""].filter(Boolean).join(" · "))}">
+      <b>${esc(v.name === "Read" ? "Read" : v.name.replace(/^(Chapter|Volume) /, many ? "" : "$1 "))}</b>${!many && v.title ? `<small>${esc(v.title)}</small>` : ""}${v.new ? '<span class="tag">NEW</span>' : ""}${v.done ? B.I("check") : ""}${!v.done && v.progress > 0.01 ? `<span class="bk-bar"><i style="width:${Math.max(4, v.progress * 100)}%"></i></span>` : ""}</a>`;
+    const box = (title, html) => `<section class="rowx"><h3>${esc(title)}</h3><div class="bkbox">${html}</div></section>`;
+    const row = (title, list) => B.row(title, (list || []).map(bookCard));
+    const vol = vols.length ? box(`${vols.length} ${unit}${vols.length === 1 ? "" : "s"}${t.totalChapters > vols.length && t.unit === "ch" ? " of " + t.totalChapters : ""}${left && left < vols.length ? ", " + left + " to go" : ""}`,
+      `<p class="dim">${B.touchScreen() ? "Hold" : "Right-click"} one to mark it read.</p><div class="bk-chs ${many ? "many" : ""}">${vols.map(volume).join("")}</div>`) : "";
+    $("#rows").innerHTML = (t.missing ? `<p class="bknone">Tower is missing ${t.missing} part${t.missing === 1 ? "" : "s"} of this audiobook.</p>` : "")
+      + row(t.series + ", in order", (t.seriesOrder || []).length > 1 ? t.seriesOrder : []) + vol
+      + (audio && chapters.length > 1 ? box(chapters.length + " chapters", `<div class="bkwords">${chapters.map((c, i) => `<button class="chip ${i === at ? "on" : ""}" data-ch="${i}">${i + 1}. ${esc(c.title)}${c.seconds ? " · " + hm(c.seconds) : ""}</button>`).join("")}</div>`) : "")
+      + (t.desc ? box("About it", `<p class="bkstory">${esc(t.desc)}</p>`) : "")
+      + row("More by " + (t.author || "this writer"), t.moreBy) + row("More like this", t.moreLike);
+    const redraw = () => { B.cache = {}; B.render(); };
+    const markAll = async (done) => { await api("POST", "mark", { id: t.id, done }); redraw(); };
+    const root = $(".bkopen");
+    root.addEventListener("click", (e) => {
+      const ch = e.target.closest("[data-ch]");
+      if (ch) return BK.play(t, +ch.dataset.ch);
+      if (e.target.closest("[data-main]")) return begin(t);
+      if (e.target.closest("[data-way]")) return B.busy(null, () => beginOther(t).then(() => ""));
+      if (e.target.closest("[data-list]")) return B.busy(null, async () => { await api("POST", "want", { id: t.id, want: !t.want }); redraw(); });
+      if (e.target.closest("[data-more]")) {
+        B.tpMore(t.name, manga ? [
+          { label: "Mark every " + unit + " read", icon: "check", onClick: () => markAll(true) },
+          { label: "Mark every " + unit + " not read", icon: "x", onClick: () => markAll(false) },
+        ] : [
+          { label: t.status === "done" ? "Mark not finished" : "Mark finished", icon: "check", onClick: () => markAll(t.status !== "done") },
+          epub ? { label: "Download", icon: "dl", href: file } : null,
+          epub ? { label: "Send to Kindle", icon: "phone", onClick: () => kindle(t) } : null,
+        ]);
+      }
+    });
+    if (manga) wireVolumes(root, t, vols, unit);
+    B.startOn($("[data-main]"));
+    api("POST", "opened/" + enc(t.id)).catch(() => {});
+  };
+
+  // ---------- a book's page (Kids keeps the shared title page) ----------
   B.route(/^\/book\/([^?]+)/, async (m, nav) => {
     const id = decodeURIComponent(m[1]);
     B.page().innerHTML = B.top("Books", LIME) + `<div id="bk">${B.spinner("rows")}</div>`;
@@ -231,7 +474,7 @@
     const t = await api("GET", "title/" + enc(id));
     if (!B.alive(nav)) return;
     const audio = t.kind === "audiobook";
-    if (isManga(t)) return mangaPage(t);
+    if (!B.me.kids) return onePage(t);
     const place = t.place || {};
     // Glowfin B1: the D1 title page. Cover on the right; Read / Listen (the other way you have it gets its own
     // button), Want to read, More. Under the buttons: About this book in big words, then In this series, More by
@@ -272,7 +515,6 @@
         { label: "More", icon: "more", onClick: () => B.tpMore(t.name, [
           { label: t.status === "done" ? "Mark not finished" : "Mark finished", icon: "check", onClick: async () => { await api("POST", "mark", { id: t.id, done: t.status !== "done" }); B.cache = {}; B.render(); } },
           t.kind === "book" && t.readable && t.file === ".epub" ? { label: "Download", icon: "dl", href: `api/books/file/${enc(t.id)}?api_key=${enc(B.me.token)}` } : null,
-          t.kind === "book" && t.file === ".epub" && !B.me.kids ? { label: "Send to Kindle", icon: "phone", onClick: () => kindle(t) } : null,
         ]) },
       ].filter(Boolean),
       strip,
@@ -291,48 +533,8 @@
     api("POST", "opened/" + enc(t.id)).catch(() => {});
   });
 
-  // ---------- a manga series' page ----------
-  // The same D1 title page: Read (or Keep reading Chapter 12), Want to read, More. Under the buttons: About this
-  // manga, then every chapter in reading order (a tick on the ones you've read), then More like this.
-  function mangaPage(t) {
-    const vols = t.volumes || [];
-    const nv = vols.find((v) => v.id === t.next);
-    const unit = t.unit === "ch" ? "chapter" : "volume";
-    const main = nv
-      ? { label: `${vols.some((v) => v.done || v.progress > 0) ? "Keep reading" : "Read"} ${nv.name === "Read" ? "" : nv.name}`.trim(), icon: "book", href: `#/books/pages/${enc(nv.id)}` }
-      : { label: "Read", icon: "book", off: "Nothing to open yet" };
-    const strip = B.tpStrip((t.scores || []).map((s) => [s.site, (+s.score).toFixed(1)]));
-    const grid = (list) => (list.length ? `<div class="grid tp-grid">${list.map((x) => card(x)).join("")}</div>` : "");
-    const many = vols.length > 60;
-    const chapter = (v) => `<a class="bk-ch ${v.done ? "done" : ""} ${v.id === t.next ? "next" : ""}" href="#/books/pages/${enc(v.id)}" data-vol="${esc(v.id)}" title="${esc([v.name, v.title, v.source ? (v.official ? "Official · " : "") + v.source : ""].filter(Boolean).join(" · "))}">
-      <b>${esc(v.name === "Read" ? "Read" : v.name.replace(/^(Chapter|Volume) /, many ? "" : "$1 "))}</b>${!many && v.title ? `<small>${esc(v.title)}</small>` : ""}${v.new ? '<span class="tag">NEW</span>' : ""}${v.done ? B.I("check") : ""}${!v.done && v.progress > 0.01 ? `<span class="bk-bar"><i style="width:${Math.max(4, v.progress * 100)}%"></i></span>` : ""}</a>`;
-    const left = vols.filter((v) => !v.done).length;
-    const chaptersHtml = `<p class="dim wrap0" style="margin-bottom:10px">${vols.length} ${unit}${vols.length === 1 ? "" : "s"}${t.totalChapters > vols.length && t.unit === "ch" ? " of " + t.totalChapters : ""}${left && left < vols.length ? " · " + left + " left" : ""} · ${B.touchScreen() ? "hold" : "right-click"} one to mark it read</p>
-      <div class="bk-chs ${many ? "many" : ""}">${vols.map(chapter).join("")}</div>`;
-    const markAll = async (done) => { await api("POST", "mark", { id: t.id, done }); B.cache = {}; B.render(); };
-    const tp = B.titlePage({
-      title: t.name,
-      color: LIME,
-      rows: true,
-      aboutFirst: true,
-      aboutName: "About this manga",
-      aboutStory: t.desc || "",
-      cover: { url: t.cover ? pic(t.cover.replace("w=320", "w=640")) : "", ratio: 2 / 3 },
-      info: ["Manga", t.author, t.year || "", t.pubStatus || "", t.line || ""],
-      buttons: [
-        main,
-        { label: t.want ? "On My List" : "My List", icon: t.want ? "check" : "plus", onClick: async () => { await api("POST", "want", { id: t.id, want: !t.want }); B.cache = {}; B.render(); } },
-        { label: "More", icon: "more", onClick: () => B.tpMore(t.name, [
-          { label: "Mark every " + unit + " read", icon: "check", onClick: () => markAll(true) },
-          { label: "Mark every " + unit + " not read", icon: "x", onClick: () => markAll(false) },
-        ]) },
-      ].filter(Boolean),
-      strip,
-      tabs: [
-        { name: t.unit === "ch" ? "Chapters" : "Volumes", id: "tpSeries", html: chaptersHtml },
-        { name: "More like this", id: "tpLike", html: grid((t.moreLike || []).concat(t.moreBy || [])) },
-      ],
-    });
+  // ---------- a manga's chapters ----------
+  const wireVolumes = (root, t, vols, unit) => {
     // Right-click (or hold, on a touch screen) a chapter: mark it read, on its own or with every one before it
     const mark = async (body) => { try { await api("POST", "mark", body); B.cache = {}; B.render(); } catch (e) { B.toast(B.say(e)); } };
     const markMenu = (el) => {
@@ -348,25 +550,24 @@
       });
     };
     let holdT = null, held = false;
-    tp.root.addEventListener("contextmenu", (e) => {
+    root.addEventListener("contextmenu", (e) => {
       const v = e.target.closest("[data-vol]");
       if (!v) return;
       e.preventDefault();
       clearTimeout(holdT);
       if (!held) markMenu(v);
     });
-    tp.root.addEventListener("touchstart", (e) => { // an iPhone never sends a right-click for a hold
+    root.addEventListener("touchstart", (e) => { // an iPhone never sends a right-click for a hold
       const v = e.target.closest("[data-vol]");
       clearTimeout(holdT);
       held = false;
       if (v) holdT = setTimeout(() => { held = true; markMenu(v); }, 550);
     }, { passive: true });
-    ["touchmove", "touchend"].forEach((n) => tp.root.addEventListener(n, () => clearTimeout(holdT), { passive: true }));
-    tp.root.addEventListener("click", (e) => { if (held && e.target.closest("[data-vol]")) { e.preventDefault(); held = false; } }, true);
-    const cur = tp.root.querySelector(".bk-ch.next");
-    if (cur && many) { const box = cur.parentElement; box.scrollTop = Math.max(0, cur.offsetTop - box.offsetTop - 80); }
-    api("POST", "opened/" + enc(t.id)).catch(() => {});
-  }
+    ["touchmove", "touchend"].forEach((n) => root.addEventListener(n, () => clearTimeout(holdT), { passive: true }));
+    root.addEventListener("click", (e) => { if (held && e.target.closest("[data-vol]")) { e.preventDefault(); held = false; } }, true);
+    const cur = root.querySelector(".many .bk-ch.next");
+    if (cur) { const box = cur.parentElement; box.scrollTop = Math.max(0, cur.offsetTop - box.offsetTop - 80); }
+  };
 
   // ---------- the manga page reader ----------
   // One page (the default), two pages side by side, or one long scroll, remembered for each series. Right to left
