@@ -248,7 +248,6 @@ class EmberEngine(
     companion object {
         /** The egg only gets closer to hatching on days it is at least this warm */
         const val WARM_ENOUGH = 5
-        private const val HATCH_PART = 0.6
         private val FINDS =
             listOf("a bush full of berries", "a stream full of fish", "wild apples", "mushrooms, the good kind", "a forgotten potato field")
 
@@ -321,7 +320,13 @@ class EmberEngine(
         }
         if (kids) s.food += 40
         // Only warm days count, so an egg that is looked after hatches on the way
-        s.hatchIn = (expected * HATCH_PART).roundToInt()
+        val part =
+            when (s.setup.difficulty) {
+                "easy" -> 0.8
+                "hard" -> 1.0
+                else -> 0.9
+            }
+        s.hatchIn = (expected * part).roundToInt()
         s.route.add("hearthvale")
         startLeg()
         s.lastTouched = now
