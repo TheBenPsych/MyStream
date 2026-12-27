@@ -53,7 +53,7 @@ private val SeatLight =
     )
 
 /** The five lines of the logo */
-private val FiveLines = listOf(0, 2, 3, 5, 7).map { SeatLight[it] }
+internal val FiveLines = listOf(0, 2, 3, 5, 7).map { SeatLight[it] }
 
 /** The board people draw on: light on dark */
 internal val BoardDark = Color(0xFF14172A)
@@ -91,9 +91,9 @@ internal class Ribbon(
     val end: Offset,
     width: Float,
     seat: Int,
+    private val light: Color = seatLight(seat),
 ) {
     private val path = ribbonPath(width)
-    private val light = seatLight(seat)
     private val brush =
         Brush.linearGradient(0f to light.copy(alpha = .35f), .55f to light.copy(alpha = .8f), 1f to light, start = start, end = end)
 

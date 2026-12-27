@@ -1,15 +1,12 @@
 package com.github.damontecres.wholphin.ui.games.puzzles
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,10 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,10 +23,25 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.ui.games.tvPictureHeight
-import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.games.look.GamePhone
+import com.github.damontecres.wholphin.ui.games.look.GameStage
+import com.github.damontecres.wholphin.ui.games.look.PhoneHead
+import com.github.damontecres.wholphin.ui.games.look.SIDE
+import com.github.damontecres.wholphin.ui.games.look.StageHead
+import com.github.damontecres.wholphin.ui.games.look.WIDE
+import com.github.damontecres.wholphin.ui.games.look.WinnerPage
+import com.github.damontecres.wholphin.ui.games.look.WordButton
+import com.github.damontecres.wholphin.ui.games.look.YourTurn
+import com.github.damontecres.wholphin.ui.games.look.answerFill
+import com.github.damontecres.wholphin.ui.games.look.answerWords
+import com.github.damontecres.wholphin.ui.games.look.at
+import com.github.damontecres.wholphin.ui.games.party.TimeLeft
+import com.github.damontecres.wholphin.ui.games.party.TimeLine
+import com.github.damontecres.wholphin.ui.games.party.Words
+import com.github.damontecres.wholphin.ui.games.party.rememberTimeLeft
+import com.github.damontecres.wholphin.ui.games.turns.TurnCard
+import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.launch
@@ -59,17 +69,26 @@ sealed interface BlitzState {
         val message: String,
     ) : BlitzState
 
+    /** People take turns: whose 60 seconds are next */
+    data class Ready(
+        val table: PuzzleTable,
+    ) : BlitzState
+
     data class Playing(
         val fact: BlitzFact,
         val right: Int,
         val wrong: Int,
-        val msLeft: Long,
+        val endsAt: Long,
         val best: Int,
+        val table: PuzzleTable,
         /** null until answered; then whether they were right (shown for a moment) */
         val was: Boolean? = null,
+        /** What they said, once they answered */
+        val said: Boolean = true,
     ) : BlitzState
 
     data class Over(
+        val table: PuzzleTable,
         val right: Int,
         val wrong: Int,
         val best: Int,
@@ -80,7 +99,8 @@ sealed interface BlitzState {
 
 /**
  * "60-second blitz" (Ben's pick 2026-11-22): true or false lines about what's on Tower, as many as you
- * can in 60 seconds. A wrong answer costs nothing, and the lines stay clear of close calls. Board = most right in one blitz.
+ * can in 60 seconds. A wrong answer costs nothing, and the lines stay clear of close calls. Board = most right in one
+ * blitz alone. With more people everyone gets their own 60 seconds.
  */
 @HiltViewModel
 class BlitzViewModel
@@ -94,16 +114,25 @@ class BlitzViewModel
         private var titles: List<PuzzleTitle> = emptyList()
         private var deck = ArrayDeque<PuzzleTitle>()
         private var clock: Job? = null
-        private var endsAt = 0L
         private val picks = mutableListOf<RunPick>()
+        private var table = PuzzleTable(emptyList())
+        private val _people = MutableStateFlow<List<TurnPlayer>>(emptyList())
+        val people: StateFlow<List<TurnPlayer>> = _people
 
-        init {
+        fun begin(players: List<TurnPlayer>) {
+            _people.value = players
             start()
+        }
+
+        /** Back to "Who's playing?" */
+        fun changePlayers() {
+            clock?.cancel()
+            _people.value = emptyList()
         }
 
         fun start() {
             clock?.cancel()
-            picks.clear()
+            table = PuzzleTable(_people.value)
             _state.value = BlitzState.Loading
             viewModelScope.launch {
                 try {
@@ -113,21 +142,7 @@ class BlitzViewModel
                         return@launch
                     }
                     deck = ArrayDeque(pool.freshFirst(BOARD_KEY, titles, { it.watched }) { it.id })
-                    endsAt = System.currentTimeMillis() + TOTAL_MS
-                    _state.value = BlitzState.Playing(fact(), 0, 0, TOTAL_MS, pool.best(BOARD_KEY))
-                    clock =
-                        viewModelScope.launch {
-                            while (true) {
-                                delay(100)
-                                val p = _state.value as? BlitzState.Playing ?: return@launch
-                                val left = endsAt - System.currentTimeMillis()
-                                if (left <= 0) {
-                                    finish(p)
-                                    return@launch
-                                }
-                                _state.value = p.copy(msLeft = left)
-                            }
-                        }
+                    if (table.alone) run() else _state.value = BlitzState.Ready(table)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -135,6 +150,19 @@ class BlitzViewModel
                     _state.value = BlitzState.NotEnough("Couldn't load movies from Tower. Try again in a moment.")
                 }
             }
+        }
+
+        /** This person's 60 seconds start now */
+        fun run() {
+            clock?.cancel()
+            picks.clear()
+            val endsAt = System.currentTimeMillis() + TOTAL_MS
+            _state.value = BlitzState.Playing(fact(), 0, 0, endsAt, pool.best(BOARD_KEY), table)
+            clock =
+                viewModelScope.launch {
+                    delay(TOTAL_MS)
+                    (_state.value as? BlitzState.Playing)?.let { finish(it) }
+                }
         }
 
         private fun nextTitle(): PuzzleTitle {
@@ -230,9 +258,9 @@ class BlitzViewModel
             val p = _state.value as? BlitzState.Playing ?: return
             if (p.was != null) return
             val right = saysTrue == p.fact.isTrue
-            if (right) picks += RunPick(p.fact.title, "✓")
-            val now = p.copy(right = p.right + if (right) 1 else 0, wrong = p.wrong + if (right) 0 else 1, was = right)
-            _state.value = now
+            if (right) picks += RunPick(p.fact.title, "")
+            _state.value =
+                p.copy(right = p.right + if (right) 1 else 0, wrong = p.wrong + if (right) 0 else 1, was = right, said = saysTrue)
             viewModelScope.launch {
                 delay(if (right) 350 else 900)
                 val q = _state.value as? BlitzState.Playing ?: return@launch
@@ -241,9 +269,15 @@ class BlitzViewModel
         }
 
         private fun finish(p: BlitzState.Playing) {
-            clock?.cancel()
-            val newBest = pool.submit(BOARD_KEY, p.right)
-            _state.value = BlitzState.Over(p.right, p.wrong, maxOf(p.best, p.right), newBest, picks.toList())
+            table = table.right(p.right)
+            if (table.at < table.players.lastIndex) {
+                table = table.next()
+                _state.value = BlitzState.Ready(table)
+                return
+            }
+            // Only somebody alone plays for their own best
+            val newBest = table.alone && pool.submit(BOARD_KEY, p.right)
+            _state.value = BlitzState.Over(table, p.right, p.wrong, maxOf(p.best, p.right), newBest, picks.toList())
         }
 
         override fun onCleared() {
@@ -253,7 +287,7 @@ class BlitzViewModel
 
         companion object {
             const val BOARD_KEY = "BLITZ"
-            private const val TOTAL_MS = 60_000L
+            const val TOTAL_MS = 60_000L
             private const val CLEAR_YEARS = 8
             private const val CLEAR_MINUTES = 15
             private const val CLEAR_RATING = 5
@@ -266,29 +300,45 @@ fun BlitzScreen(
     viewModel: BlitzViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val people by viewModel.people.collectAsState()
     val isTv = rememberIsTv()
-    PuzzleScreen(isTv, modifier) {
+    PuzzlePage(TITLE, people, viewModel::begin, viewModel.actions::leave, modifier) {
         when (val s = state) {
             BlitzState.Loading -> {
                 PuzzleMessage("Picking movies from your library…")
             }
 
             is BlitzState.NotEnough -> {
-                PuzzleNotEnough("60-second blitz", s.message, isTv, viewModel::start)
+                PuzzleNotEnough(TITLE, s.message, isTv, viewModel::start)
+            }
+
+            is BlitzState.Ready -> {
+                TurnCard(
+                    player = s.table.player,
+                    seat = s.table.at,
+                    line = "You get 60 seconds of true or false. A wrong answer costs nothing.",
+                    button = "Start my 60 seconds",
+                    onGo = viewModel::run,
+                    kicker = beforeYou(s.table) ?: TITLE,
+                )
             }
 
             is BlitzState.Over -> {
-                PuzzleOver(
-                    title = if (s.newBest) "New best: ${s.right} right!" else "Time's up!",
-                    body = "${s.right} right and ${s.wrong} wrong in 60 seconds.\nYour best: ${s.best}",
-                    answer = null,
-                    actions = viewModel.actions,
-                    isTv = isTv,
-                    onAgain = viewModel::start,
-                    run = s.run,
-                    score = s.right,
-                    newBest = s.newBest,
-                )
+                val buttons = listOf("Play again" to viewModel::start, "Change players" to viewModel::changePlayers)
+                if (s.table.alone) {
+                    PuzzleOver(
+                        title = "${s.right} right",
+                        body = "${s.wrong} wrong in 60 seconds. Your best is ${s.best}.",
+                        answer = null,
+                        actions = viewModel.actions,
+                        isTv = isTv,
+                        buttons = buttons,
+                        run = s.run,
+                        newBest = s.newBest,
+                    )
+                } else {
+                    WinnerPage(TITLE, isTv, s.table.places(::rightNote), buttons)
+                }
             }
 
             is BlitzState.Playing -> {
@@ -298,81 +348,94 @@ fun BlitzScreen(
     }
 }
 
+private const val TITLE = "60-second blitz"
+
+/** "Theo got 11", for the person after Theo */
+private fun beforeYou(table: PuzzleTable): String? =
+    table.players.getOrNull(table.at - 1)?.let { "${it.name} got ${table.scores[table.at - 1]}" }
+
 @Composable
 private fun BlitzPlay(
     s: BlitzState.Playing,
     isTv: Boolean,
     onAnswer: (Boolean) -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
-    ) {
-        PuzzleHeader("60-second blitz", "${(s.msLeft + 999) / 1000}s left  ·  ${s.right} right  ·  Best ${s.best}", isTv)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color.White.copy(alpha = .1f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth((s.msLeft / 60_000f).coerceIn(0f, 1f))
-                    .height(8.dp)
-                    .background(if (s.msLeft < 10_000) Color(0xFFFF7A7A) else PuzzleAqua),
-            )
+    val time = rememberTimeLeft(s.endsAt, BlitzViewModel.TOTAL_MS)
+    val first = remember(s.fact) { FocusRequester() }
+    LaunchedEffect(s.fact) { if (isTv) first.tryRequestFocus() }
+    val said =
+        when (s.was) {
+            true -> "Right!"
+            false -> if (s.fact.isTrue) "It was true. Keep going!" else "It was false. Keep going!"
+            null -> "A wrong answer costs nothing. Just keep going."
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            PuzzlePoster(s.fact.title.poster, s.fact.title.name, Modifier.width(if (isTv) tvPictureHeight(0.36f) * (2f / 3f) else 110.dp))
-            Text(
-                s.fact.text,
-                fontSize = if (isTv) 28.sp else 21.sp,
-                lineHeight = if (isTv) 36.sp else 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+    val saidColor = if (s.was == null) BenflixColors.Muted else BenflixColors.Text
+    val who: @Composable (Modifier) -> Unit = { modifier ->
+        if (s.table.alone) {
+            Words(if (s.best > 0) "Your best is ${s.best}" else "True or false?", 18.sp, modifier, BenflixColors.Soft, lines = 1)
+        } else {
+            YourTurn(s.table.player, s.table.at, beforeYou(s.table) ?: "You go first", modifier)
         }
-        AnswerLine(
-            text =
-                when (s.was) {
-                    true -> "Right!"
-                    false -> if (s.fact.isTrue) "It was true. Keep going!" else "It was false. Keep going!"
-                    null -> "True or false?"
-                },
-            good = s.was,
-        )
-        val first = remember(s.fact) { FocusRequester() }
-        LaunchedEffect(s.fact) { first.tryRequestFocus() }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-            listOf(true to "✓ True", false to "✗ False").forEachIndexed { i, (yes, label) ->
-                Button(
-                    onClick = { onAnswer(yes) },
-                    colors =
-                        ButtonDefaults.colors(
-                            containerColor = if (yes) Color(0xFF14532D) else Color(0xFF7F1D1D),
-                            contentColor = Color.White,
-                            focusedContainerColor = PuzzleGold,
-                            focusedContentColor = Color.Black,
-                        ),
-                    scale = ButtonDefaults.scale(focusedScale = 1f),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(if (isTv) 56.dp else 50.dp)
-                            .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                ) {
-                    Text(
-                        label,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+    }
+    if (isTv) {
+        GameStage {
+            StageHead(TITLE, "${s.right} right")
+            Seconds(time, Modifier.at(SIDE, 17).width(WIDE.dp))
+            TimeLine(time, Modifier.at(SIDE, 54).size(WIDE.dp, 24.dp))
+            PuzzlePoster(s.fact.title.poster, s.fact.title.name, Modifier.at(SIDE, 104).width(226.dp))
+            who(Modifier.at(318, if (s.table.alone) 112 else 100).width(594.dp))
+            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.at(318, 164).size(594.dp, 144.dp)) {
+                Words(s.fact.text, if (s.fact.text.length > 62) 28.sp else 36.sp, weight = FontWeight.SemiBold, lines = 4)
             }
+            BlitzButtons(s, first, 84, 28, onAnswer, Modifier.at(318, 322).width(594.dp))
+            Words(said, 16.sp, color = saidColor, lines = 1, modifier = Modifier.at(318, 424).width(594.dp))
+        }
+    } else {
+        GamePhone {
+            PhoneHead(TITLE, "${s.right} right") { Seconds(time) }
+            TimeLine(time, Modifier.fillMaxWidth().height(24.dp))
+            who(Modifier)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                PuzzlePoster(s.fact.title.poster, s.fact.title.name, Modifier.width(120.dp))
+                Words(s.fact.text, 22.sp, weight = FontWeight.SemiBold, lines = 7, modifier = Modifier.weight(1f))
+            }
+            BlitzButtons(s, first, 68, 22, onAnswer, Modifier.fillMaxWidth())
+            Words(said, 16.sp, color = saidColor, lines = 2)
+        }
+    }
+}
+
+/** The seconds left. By itself, so the rest of the page isn't built again every second. */
+@Composable
+private fun Seconds(
+    time: TimeLeft,
+    modifier: Modifier = Modifier,
+) {
+    Words("${time.seconds.value}", 28.sp, modifier, weight = FontWeight.SemiBold, align = TextAlign.End, lines = 1)
+}
+
+@Composable
+private fun BlitzButtons(
+    s: BlitzState.Playing,
+    first: FocusRequester,
+    tall: Int,
+    size: Int,
+    onAnswer: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = modifier) {
+        listOf(true to "True", false to "False").forEach { (yes, label) ->
+            WordButton(
+                label,
+                { onAnswer(yes) },
+                Modifier
+                    .weight(1f)
+                    .height(tall.dp)
+                    .then(if (yes) Modifier.focusRequester(first) else Modifier),
+                size = size,
+                fill = if (s.was == null) null else answerFill(yes == s.fact.isTrue),
+                onFill = answerWords(yes == s.fact.isTrue),
+            )
         }
     }
 }
