@@ -46,7 +46,8 @@ class CrazyEights(
 
     val deckLeft: Int get() = deck.size
 
-    override fun hand(seat: Int): List<Card> = hands[seat]
+    // A copy: the screen only draws a list again when it is another list
+    override fun hand(seat: Int): List<Card> = hands[seat].toList()
 
     private fun fits(c: Card) = c.rank == 8 || c.suit == suit || c.rank == top.rank
 

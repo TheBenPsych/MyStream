@@ -142,8 +142,8 @@ class ClosestWinsViewModel
         private val pool: PuzzlePool,
         val actions: PuzzleActions,
     ) : ViewModel() {
-        private val _state = MutableStateFlow<ClosestState>(ClosestState.Loading)
-        internal val state: StateFlow<ClosestState> = _state
+        private val stateNow = MutableStateFlow<ClosestState>(ClosestState.Loading)
+        internal val state: StateFlow<ClosestState> = stateNow
         private val _people = MutableStateFlow<List<TurnPlayer>>(emptyList())
         val people: StateFlow<List<TurnPlayer>> = _people
         private var job: Job? = null
@@ -166,9 +166,9 @@ class ClosestWinsViewModel
             way: Int,
             held: Int,
         ) {
-            val s = _state.value as? ClosestState.Guessing ?: return
+            val s = stateNow.value as? ClosestState.Guessing ?: return
             val range = s.round.question.range
-            _state.value = s.copy(guess = (s.guess + way * QuizRules.step(held)).coerceIn(range.first, range.last))
+            stateNow.value = s.copy(guess = (s.guess + way * QuizRules.step(held)).coerceIn(range.first, range.last))
         }
 
         /** "That's my guess", and "Next question" when the answer shows */
@@ -180,7 +180,7 @@ class ClosestWinsViewModel
 
         fun start() {
             job?.cancel()
-            _state.value = ClosestState.Loading
+            stateNow.value = ClosestState.Loading
             job =
                 viewModelScope.launch {
                     try {
@@ -189,7 +189,7 @@ class ClosestWinsViewModel
                         throw ex
                     } catch (ex: Exception) {
                         Timber.w(ex, "Closest wins couldn't load")
-                        _state.value = ClosestState.NotEnough("Couldn't load movies from Tower. Try again in a moment.")
+                        stateNow.value = ClosestState.NotEnough("Couldn't load movies from Tower. Try again in a moment.")
                     }
                 }
         }
@@ -208,7 +208,7 @@ class ClosestWinsViewModel
                     .take(rounds)
                     .toList()
             if (questions.size < rounds) {
-                _state.value = ClosestState.NotEnough(notEnough("Closest wins needs at least $rounds titles.", pool.mode()))
+                stateNow.value = ClosestState.NotEnough(notEnough("Closest wins needs at least $rounds titles.", pool.mode()))
                 return
             }
             var scores = players.map { 0 }
@@ -232,10 +232,10 @@ class ClosestWinsViewModel
                 val seen = CompletableDeferred<Unit>()
                 waiting = seen
                 turnBegan = System.currentTimeMillis()
-                _state.value = ClosestState.Answer(round.copy(scores = scores), guesses.toList(), gained)
+                stateNow.value = ClosestState.Answer(round.copy(scores = scores), guesses.toList(), gained)
                 seen.await()
             }
-            _state.value = ClosestState.Over(players, scores)
+            stateNow.value = ClosestState.Over(players, scores)
         }
 
         private suspend fun ask(
@@ -247,10 +247,10 @@ class ClosestWinsViewModel
             val answer = CompletableDeferred<Unit>()
             waiting = answer
             turnBegan = System.currentTimeMillis()
-            _state.value = ClosestState.Guessing(round, seat, next, round.question.start, done, turnBegan + QuizRules.GUESS_MS)
+            stateNow.value = ClosestState.Guessing(round, seat, next, round.question.start, done, turnBegan + QuizRules.GUESS_MS)
             // When the time runs out, the number that is there counts
             withTimeoutOrNull(QuizRules.GUESS_MS) { answer.await() }
-            return (_state.value as? ClosestState.Guessing)?.guess ?: round.question.start
+            return (stateNow.value as? ClosestState.Guessing)?.guess ?: round.question.start
         }
 
         override fun onCleared() {

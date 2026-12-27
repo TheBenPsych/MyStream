@@ -123,6 +123,11 @@ class TitleButton(
     val opensTab: String? = null,
     /** Resume: how far you are, 0 to 1. A thin line inside the button's bottom edge (the button keeps its size). */
     val progress: Float? = null,
+    /**
+     * TV: the note goes on the quiet line under the buttons instead of inside this one. For a show's "366 episodes
+     * left · 132 h 41 m", which made Resume so long that the other buttons sat on the big picture (Ben 2026-12-26).
+     */
+    val noteUnder: Boolean = false,
 )
 
 /** One tab: [content] is only drawn (and so only fetched) once you land on it */
@@ -362,7 +367,7 @@ private fun TitlePageBody(
                 TitleButton(b.label, b.icon, {
                     picked = to
                     jump++
-                }, b.off, b.note, progress = b.progress)
+                }, b.off, b.note, progress = b.progress, noteUnder = b.noteUnder)
             }
         }
     if (rememberTitleWide()) {

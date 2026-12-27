@@ -137,7 +137,7 @@ internal fun BoardPage(
                 BoardSeat(view, 1, 60.dp, Modifier.at(SIDE, 96).width((left - SIDE - 20).dp))
                 Words(view.message, 16.sp, color = BenflixColors.Soft, lines = 3, modifier = Modifier.at(SIDE, 236).width(300.dp))
                 BoardSeat(view, 0, 60.dp, Modifier.at(SIDE, 404).width((left - SIDE - 20).dp))
-                Box(Modifier.at(left, top)) { board((StageRight - left).dp) }
+                Box(Modifier.at(left, top)) { board((STAGE_RIGHT - left).dp) }
             }
         } else {
             GamePhone {
@@ -156,7 +156,7 @@ internal fun BoardPage(
 }
 
 /** Boards end here on the TV, as far from the edge as the words are on the left */
-private const val StageRight = 912
+private const val STAGE_RIGHT = 912
 
 @Composable
 private fun TurnLight(

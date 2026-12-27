@@ -126,8 +126,8 @@ class QuizNightViewModel
         private val songs: IntroSongs,
         val actions: PuzzleActions,
     ) : ViewModel() {
-        private val _state = MutableStateFlow<QuizState>(QuizState.Loading)
-        internal val state: StateFlow<QuizState> = _state
+        private val stateNow = MutableStateFlow<QuizState>(QuizState.Loading)
+        internal val state: StateFlow<QuizState> = stateNow
         private val _people = MutableStateFlow<List<TurnPlayer>>(emptyList())
         val people: StateFlow<List<TurnPlayer>> = _people
         private var game = QuizGame.QUIZ
@@ -162,7 +162,7 @@ class QuizNightViewModel
             songs.again()
             table = PuzzleTable(_people.value)
             run.clear()
-            _state.value = QuizState.Loading
+            stateNow.value = QuizState.Loading
             job =
                 viewModelScope.launch {
                     try {
@@ -172,7 +172,7 @@ class QuizNightViewModel
                         throw ex
                     } catch (ex: Exception) {
                         Timber.w(ex, "%s couldn't load", game.title)
-                        _state.value = QuizState.NotEnough("Couldn't load movies from Tower. Try again in a moment.")
+                        stateNow.value = QuizState.NotEnough("Couldn't load movies from Tower. Try again in a moment.")
                     }
                 }
         }
@@ -180,7 +180,7 @@ class QuizNightViewModel
         private suspend fun quiz(titles: List<PuzzleTitle>) {
             val rounds = guessRounds(table.players.size)
             if (titles.size < LEAST) {
-                _state.value = QuizState.NotEnough(notEnough("Quiz night needs at least $LEAST titles.", pool.mode()))
+                stateNow.value = QuizState.NotEnough(notEnough("Quiz night needs at least $LEAST titles.", pool.mode()))
                 return
             }
             val deck = ArrayDeque(pool.freshFirst(game.boardKey, titles, { it.watched }) { it.id })
@@ -207,7 +207,7 @@ class QuizNightViewModel
                 val some = if (shows.size < 4) null else songs.take(viewModelScope, shows, people)
                 if (some == null) {
                     if (asked > 0) return over(asked)
-                    _state.value =
+                    stateNow.value =
                         QuizState.NotEnough(
                             "Tower doesn't have enough opening songs yet. They come from Skip intro's times, so try again later.",
                         )
@@ -230,7 +230,7 @@ class QuizNightViewModel
             val answer = CompletableDeferred<Int>()
             waiting = answer
             val endsAt = System.currentTimeMillis() + QuizRules.QUESTION_MS
-            _state.value =
+            stateNow.value =
                 QuizState.Playing(
                     question = q,
                     number = number,
@@ -241,14 +241,14 @@ class QuizNightViewModel
                     song = song != null,
                     sounding = song != null,
                 )
-            if (song != null) songs.play(song) { _state.update { (it as? QuizState.Playing)?.copy(sounding = false) ?: it } }
+            if (song != null) songs.play(song) { stateNow.update { (it as? QuizState.Playing)?.copy(sounding = false) ?: it } }
             val picked = withTimeoutOrNull(QuizRules.QUESTION_MS) { answer.await() } ?: NOTHING
             songs.stop()
             val gained =
                 if (picked == q.answer) QuizRules.points(endsAt - System.currentTimeMillis(), QuizRules.QUESTION_MS) else 0
             table = if (gained > 0) table.right(gained) else table.wrong()
             if (gained > 0) run += RunPick(q.title, "+$gained")
-            _state.update { (it as? QuizState.Playing)?.copy(picked = picked, gained = gained, table = table, sounding = false) ?: it }
+            stateNow.update { (it as? QuizState.Playing)?.copy(picked = picked, gained = gained, table = table, sounding = false) ?: it }
             delay(REVEAL_MS)
             table = table.next()
         }
@@ -257,7 +257,7 @@ class QuizNightViewModel
             // Only somebody alone plays for their own best
             val score = if (table.alone) table.score else 0
             val newBest = pool.submit(game.boardKey, score)
-            _state.value = QuizState.Over(table, rounds, pool.best(game.boardKey), newBest, run.toList())
+            stateNow.value = QuizState.Over(table, rounds, pool.best(game.boardKey), newBest, run.toList())
         }
 
         override fun onCleared() {

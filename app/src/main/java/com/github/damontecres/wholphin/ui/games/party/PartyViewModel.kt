@@ -487,6 +487,5 @@ class PartyViewModel
                 } else {
                     generateSequence(2) { it + 1 }.map { "$name $it" }.first { it !in taken }
                 }
-
         }
     }

@@ -390,7 +390,7 @@
           const line = tb.score() === 0 ? "Easy at first, then closer." : rightNote(tb.score()) + (best ? `, your best is ${best}` : "");
           const q = page(ctx.stage, ways + head("", livesHtml(tb.left(), livesFor(players.length)))
             + at(48, 88, 250, 0, poster(a), "pz-l") + at(662, 88, 250, 0, poster(b, "fadein"), "pz-r")
-            + at(312, 92, 156, 0, words(a.name, 16, "soft two", 15), "pz-ln") + at(312, 196, 130, 0, words(s.show(a), size(s.show(a)), "b one", 28), "pz-lv")
+            + at(312, 92, 156, 0, words(a.name, 16, "soft two", 15), "pz-ln") + at(312, 148, 130, 0, words(s.show(a), size(s.show(a)), "b one", 28), "pz-lv")
             + `<div class="pz-rv">${words("?", 28, "b one")}${words(b.name, 15, "soft two")}</div>`
             + at(478, 192, 166, 160, `<div>${words(s.ask(b.name), b.name.length > 28 ? 16 : 18, "", 18)}</div>`, "pz-q")
             + at(478, 116, 166, 68, choice(s.up, 0), "pz-up") + at(478, 360, 166, 68, choice(s.down, 1), "pz-down")
