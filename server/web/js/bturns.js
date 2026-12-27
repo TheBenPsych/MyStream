@@ -127,4 +127,69 @@
   };
 
   B.turns = { who, badge, card, face, colour, next };
+
+  // ---------- the look of a game on one screen (the same as the app's ui/games/look/GameLook.kt) ----------
+  // On a wide window a page is 960 by 540 and grows with it, so everything stands where it does on the TV. On a phone the
+  // same pieces stand one under the other. at() puts a piece on the page, words() is text in the page's own size.
+  const at = (x, y, w, h, html, cls) => `<div class="gl-a ${cls || ""}" style="--x:${x};--y:${y};--w:${w}${h ? `;--h:${h}` : ""}">${html}</div>`;
+  const words = (text, size, cls, small) => `<div class="gl-w ${cls || ""}" style="--f:${size}${small ? `;--m:${small}` : ""}">${esc(text)}</div>`;
+  const page = (stage, html, cls) => { stage.innerHTML = `<div class="gl ${cls || ""}"><div class="gl-in">${html}</div></div>`; return stage.querySelector(".gl"); };
+  const lives = (left, of) => `<div class="gl-lives">${Array.from({ length: of }, (_, k) => `<i class="${k < left ? "on" : ""}"></i>`).join("")}<span>${left === 1 ? "1 life" : `${left} lives`}</span></div>`;
+  const yours = (p, seat, note) => `<div class="gl-who">${face(p, seat, 46)}<div>${words(`${p.name}, it's your turn`, 18, "b one")}${words(note, 15, "dim one")}</div></div>`;
+
+  /** A line of light as an svg path: a point where it starts and width wide where it ends */
+  const ribbon = (a, b, c, d, width) => {
+    const L = [], R = [];
+    for (let k = 0; k <= 40; k++) {
+      const s = k / 40, u = 1 - s;
+      const p = [0, 1].map((i) => a[i] * u * u * u + b[i] * 3 * u * u * s + c[i] * 3 * u * s * s + d[i] * s * s * s);
+      const v = [0, 1].map((i) => (b[i] - a[i]) * 3 * u * u + (c[i] - b[i]) * 6 * u * s + (d[i] - c[i]) * 3 * s * s);
+      const far = Math.hypot(v[0], v[1]) || 1, half = (1 + (width - 1) * Math.pow(s, 1.25)) / 2;
+      L.push([p[0] - (v[1] / far) * half, p[1] + (v[0] / far) * half]);
+      R.push([p[0] + (v[1] / far) * half, p[1] - (v[0] / far) * half]);
+    }
+    return "M" + L.concat(R.reverse()).map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L") + "Z";
+  };
+
+  // Where everyone's line ends (the app's FanShape): more points reach further, and nobody stands on a better line
+  const START = [-10, 528];
+  const bends = (to, i) => [[START[0] + 90 + i * 6, START[1] - 6 - i * 2], [to[0] - 150, to[1] + (START[1] - to[1]) * 0.1]];
+  const clear = (line, i, x, y, size) => {
+    const [a, b] = bends(line.at, i), pts = [];
+    for (let k = 0; k <= 60; k++) { const s = k / 60, u = 1 - s; pts.push([0, 1].map((n) => START[n] * u * u * u + a[n] * 3 * u * u * s + b[n] * 3 * u * s * s + line.at[n] * s * s * s)); }
+    const over = pts.find((p) => p[0] >= x) || pts[pts.length - 1];
+    return over[1] < y && pts.every((p) => Math.hypot(p[0] - x, p[1] - y) >= (size + line.width) / 2 + 5);
+  };
+  const finish = (scores) => {
+    const top = scores[0], many = scores.length > 6, gaps = scores.length - 1;
+    const wanted = scores.map((s) => (top > 0 && s === top ? (many ? 70 : 84) : many ? 42 : 54)), all = wanted.reduce((a, b) => a + b, 0);
+    const fit = Math.min(1, (414 - 5 * gaps) / all), gap = gaps ? (414 - all * fit) / gaps : 0, spots = [];
+    let y = 70;
+    scores.forEach((s, i) => {
+      const size = wanted[i] * fit, won = top > 0 && s === top, mid = y + size / 2;
+      y += size + gap;
+      const most = spots.length ? spots[spots.length - 1].at[0] : 692;
+      let x = 430 + 262 * (top > 0 ? Math.max(0, s) / top : 1);
+      while (x < most && spots.some((l, k) => !clear(l, k, x, mid, size))) x += 4;
+      spots.push({ at: [Math.min(x, most), mid], size, width: won ? 30 * fit : 21 - i * 1.4, won });
+    });
+    return spots;
+  };
+
+  /** The end of a game with more than one player. places = [{ p, seat, score, note }], buttons = [[id, words, go]] */
+  const win = (stage, title, places, buttons, headline) => {
+    style();
+    const list = places.slice().sort((a, b) => b.score - a.score), top = list[0].score, first = list.filter((x) => x.score === top);
+    const head = headline || (top <= 0 ? "Nobody scored" : first.length > 1 ? `It's a tie: ${first.map((x) => x.p.name).join(" and ")}` : `${first[0].p.name} wins!`);
+    const spots = finish(list.map((x) => x.score));
+    const svg = `<svg class="gl-fan" viewBox="0 0 960 540" aria-hidden="true"><defs>${list.map((x, i) => `<linearGradient id="glf${i}" gradientUnits="userSpaceOnUse" x1="${START[0]}" y1="${START[1]}" x2="${spots[i].at[0]}" y2="${spots[i].at[1]}"><stop offset="0" stop-color="${colour(x.seat)}" stop-opacity=".35"/><stop offset=".55" stop-color="${colour(x.seat)}" stop-opacity=".8"/><stop offset="1" stop-color="${colour(x.seat)}"/></linearGradient>`).join("")}</defs>${spots.map((s, i) => `<path d="${ribbon(START, ...bends(s.at, i), s.at, s.width)}" fill="url(#glf${i})"/>`).join("")}</svg>`;
+    const el = page(stage, svg
+      + at(48, 46, 330, 0, words(head, head.length > 14 ? 28 : 40, "b", 30) + words(title, 18, "soft"))
+      + list.map((x, i) => { const s = spots[i], big = s.won && s.size > 66; return at(s.at[0] - 4, s.at[1] - s.size / 2, 940 - s.at[0], s.size, `${face(x.p, x.seat, 0).replace("--s:0px", `--s:calc(${s.size.toFixed(1)}*var(--u))`)}<div>${words(x.p.name, big ? 28 : 18, "b one", 20)}${words(x.note, big ? 18 : 15, "soft one", 16)}</div>`, "gl-place"); }).join("")
+      + at(48, 176, 190, 0, buttons.map(([id, label]) => `<button class="gl-b" id="${id}">${esc(label)}</button>`).join(""), "gl-acts"), "end");
+    buttons.forEach(([id, , go]) => { el.querySelector("#" + id).onclick = go; });
+    setTimeout(() => { const b = el.querySelector(".gl-b"); if (b) b.focus(); }, 300);
+  };
+
+  B.glook = { at, words, page, lives, yours, ribbon, win };
 })();
