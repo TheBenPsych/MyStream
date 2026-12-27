@@ -184,7 +184,7 @@ fun DiscoverItemCard(
                 // once the title's details have been looked up. Requests page only (Ben asked, 2026-11-02)
                 val adultFlags by AdultContentFlags.flagged.collectAsState()
                 val adult = showAdultBanner && item != null && "${item.type.name}-${item.id}" in adultFlags
-                // Benflix: orange "COULDN'T FIND" strip, also Requests page only
+                // Benflix: orange "NOT FOUND" strip, also Requests page only
                 val cantFindKeys by CantFindBlocked.keys.collectAsState()
                 val cantFind = showAdultBanner && item != null && "${item.type.name}-${item.id}" in cantFindKeys
                 if (adult) {

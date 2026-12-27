@@ -616,6 +616,45 @@ def rough():
     alive("in and out quickly")
 
 
+def requests():
+    """Requests with made-up asks in every place (pretend_asks.py): each tab's own asks, Your asks, Manage, a title"""
+    if not ONLY:
+        note("requests needs its own run (only = requests), it has a pretend Requests in front of the server")
+        return
+    if not d.open_place("Requests"):
+        j.problem("could not open a page from the menu", "Requests")
+        return
+    time.sleep(10)
+    j.step("rq-movies")
+    if MODE == "tv":
+        d.key("DPAD_DOWN", wait=2)
+        d.key("DPAD_RIGHT", wait=2)
+        j.step("rq-movies-lit")
+        d.key("DPAD_DOWN", wait=3)
+        j.step("rq-movies-second-row")
+    for word in ("Shows", "Anime", "Music", "Your asks", "Manage"):
+        if MODE == "tv" and word == "Shows":
+            d.key("BACK", wait=1.5)
+        n = d.find(d.dump(), rf"^{word}\b")
+        if n is None and word == "Manage":
+            n = d.find(d.dump(), r"waiting for you$")
+        if n is None:
+            note(f"Requests: no word {word} on the page")
+            continue
+        d.tap(n)
+        time.sleep(7)
+        j.step(f"rq-{word.lower().replace(' ', '-')}")
+        d.check_crash(f"Requests, {word}")
+        if word == "Manage" and MODE == "tv":
+            for key in ("DPAD_DOWN", "DPAD_DOWN", "DPAD_DOWN", "DPAD_DOWN"):
+                d.key(key, wait=0.8)
+            j.step("rq-manage-lower")
+            d.key("DPAD_CENTER", wait=1.5)
+            j.step("rq-manage-buttons")
+            d.key("BACK", wait=1.5)
+            j.step("rq-manage-back")
+
+
 def main():
     dens = d.sh("wm density")
     try:
@@ -649,6 +688,7 @@ def main():
         ("kids", kids),
         ("live tv", live_tv),
         ("rough handling", rough),
+        ("requests", requests),
     ):
         if ONLY and name != ONLY:
             continue

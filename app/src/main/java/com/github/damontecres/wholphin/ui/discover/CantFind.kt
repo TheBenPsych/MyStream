@@ -376,7 +376,7 @@ fun CantFindOnlyRow(
 @Composable
 fun CantFindStrip(modifier: Modifier = Modifier) {
     Text(
-        text = "COULDN'T FIND",
+        text = "NOT FOUND",
         fontSize = BenflixType.tag,
         fontWeight = FontWeight.Medium,
         letterSpacing = .5.sp,
