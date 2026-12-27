@@ -409,7 +409,7 @@ internal fun TvQuestion(
     wide: Int,
     big: Boolean = true,
 ) {
-    val fits = big && text.length * 15 < wide
+    val fits = big && text.length * 17 < wide
     Words(
         text,
         if (fits) 28.sp else 20.sp,
