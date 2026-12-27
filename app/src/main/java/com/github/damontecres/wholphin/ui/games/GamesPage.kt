@@ -622,8 +622,8 @@ fun GamesPage(
                             if (tab == TAB_TABLE) {
                                 GameRows(viewModel = viewModel, isTv = isTv, only = setOf("table"), board = board, onFocus = onFocus)
                                 InfoText(
-                                    "Table games play on this screen with the remote or by touch. Pass the remote to a friend, " +
-                                        "or play against Glowfin. Card games for phones are coming next.",
+                                    "Table games play on this screen with the remote or by touch. Play alone, with Glowfin, " +
+                                        "or with people next to you. The screen says whose turn it is.",
                                 )
                             }
                             if (tab == TAB_PARTY) {

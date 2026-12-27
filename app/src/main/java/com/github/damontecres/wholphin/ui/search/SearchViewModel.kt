@@ -1,8 +1,7 @@
 package com.github.damontecres.wholphin.ui.search
 
 import android.content.Context
-import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.datastore.core.DataStore
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -10,35 +9,20 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
-import com.github.damontecres.wholphin.preferences.AppPreferences
-import com.github.damontecres.wholphin.preferences.updateSearchPreferences
-import com.github.damontecres.wholphin.services.FavoriteWatchManager
-import com.github.damontecres.wholphin.services.KeyValueService
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.LiveTvService
-import com.github.damontecres.wholphin.services.MediaManagementService
-import com.github.damontecres.wholphin.services.NavDrawerService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
-import com.github.damontecres.wholphin.services.ServerReportService
 import com.github.damontecres.wholphin.services.UserPreferencesService
-import com.github.damontecres.wholphin.services.deleteItem
 import com.github.damontecres.wholphin.services.tvAccess
-import com.github.damontecres.wholphin.ui.ProgramItemFields
 import com.github.damontecres.wholphin.ui.SlimItemFields
-import com.github.damontecres.wholphin.ui.components.ContextMenuProvider
 import com.github.damontecres.wholphin.ui.components.VoiceInputManager
-import com.github.damontecres.wholphin.ui.components.baseItemKinds
-import com.github.damontecres.wholphin.ui.data.RowColumn
 import com.github.damontecres.wholphin.ui.detail.livetv.ProgramDialogState
-import com.github.damontecres.wholphin.ui.isNotNullOrBlank
+import com.github.damontecres.wholphin.ui.discover.requestKey
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
-import com.github.damontecres.wholphin.ui.showToast
-import com.github.damontecres.wholphin.ui.toBaseItems
 import com.github.damontecres.wholphin.util.DataLoadingState
-import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.FuzzyTitles
 import com.github.damontecres.wholphin.util.SearchRelevance
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -46,26 +30,52 @@ import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.personsApi
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
+import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
+import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
+/** What the page shows for the words you typed. It changes in one go, never a piece at a time. */
+internal data class SearchShown(
+    /** The words this is the answer to */
+    val typed: String = "",
+    /** The name it looked for instead, when what was typed was spelled wrong */
+    val fixed: String? = null,
+    val rows: List<SearchRowData> = emptyList(),
+    /** What an idea like "funny 90s movies" was understood as */
+    val plainWords: String? = null,
+    val askFailed: Boolean = false,
+    val failed: Boolean = false,
+    /** Newer words are being looked up; these rows stay until that answer is in */
+    val looking: Boolean = false,
+)
+
+/**
+ * One Search (Ben 2026-12-26). A letter press ([typing]) only looks through the names already on the device; Tower is
+ * asked once you pause ([search]), everything at the same time, and the page then changes once. An answer that takes
+ * longer joins at the end of its row or underneath, and typing again stops what was still running.
+ */
 @HiltViewModel
 class SearchViewModel
     @Inject
@@ -73,17 +83,11 @@ class SearchViewModel
         @param:ApplicationContext private val context: Context,
         val api: ApiClient,
         val navigationManager: NavigationManager,
-        val appPreferences: DataStore<AppPreferences>,
         private val seerrService: SeerrService,
         val voiceInputManager: VoiceInputManager,
         val userPreferencesService: UserPreferencesService,
         private val serverRepository: ServerRepository,
-        private val favoriteWatchManager: FavoriteWatchManager,
-        private val mediaManagementService: MediaManagementService,
-        private val serverReportService: ServerReportService,
         private val liveTvService: LiveTvService,
-        private val keyValueService: KeyValueService,
-        private val navDrawerService: NavDrawerService,
         private val doorData: com.github.damontecres.wholphin.ui.door.DoorDataService,
         private val gameLibrary: com.github.damontecres.wholphin.services.GameLibraryClient,
         private val music: com.github.damontecres.wholphin.services.BenflixMusic,
@@ -91,18 +95,565 @@ class SearchViewModel
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val cantFind: com.github.damontecres.wholphin.services.BenflixCantFind,
         private val subDub: com.github.damontecres.wholphin.services.AnimeSubDub,
-    ) : ViewModel(),
-        ContextMenuProvider {
+    ) : ViewModel() {
         /** Benflix: recent searches are kept per account */
         val recentAccount: String? get() = serverRepository.currentUser?.id?.toString()
 
-        // Benflix: never offer requests on the Kids profile
-        val seerrActive =
-            seerrService.active.combine(KidsMode.active) { active, kids -> active && !kids }.stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.Eagerly,
-                initialValue = false,
-            )
+        private val userId: UUID? get() = serverRepository.currentUser?.id
+
+        /** The cover opened last, so Back from its page lands on it again */
+        internal var lastOpened: CoverSpot? = null
+
+        init {
+            addCloseable(voiceInputManager)
+            // The list of names is fetched quietly once the page is open, so the names under the letters are there
+            // from the first letters on
+            viewModelScope.launchIO {
+                delay(NAMES_WARM_MS)
+                FuzzyTitles.warm(api, userId)
+            }
+            // The first look at what there is to ask for after a while is slow on Tower; this wakes it up
+            if (!KidsMode.isActive) {
+                viewModelScope.launchIO { quietly("what couldn't be found", Unit) { cantFind.refresh() } }
+            }
+        }
+
+        // ---- While you type ----
+
+        private val _names = MutableStateFlow<List<String>>(emptyList())
+
+        /** Whole names for the letters typed so far, under the letters */
+        val names: StateFlow<List<String>> = _names
+        private var namesJob: Job? = null
+
+        /** Every letter: only the names that are on the device already, and an older look-up stops */
+        fun typing(text: String) {
+            if (text.trim() != asked) stop()
+            namesJob?.cancel()
+            namesJob = viewModelScope.launchDefault { _names.value = FuzzyTitles.names(userId, text, MAX_NAMES) }
+        }
+
+        // ---- After you pause ----
+
+        private val shownNow = MutableStateFlow(SearchShown())
+        internal val shown: StateFlow<SearchShown> = shownNow
+
+        /** The words being looked up, or that were looked up last */
+        @Volatile
+        private var asked: String? = null
+        private var running: Job? = null
+
+        /** Everything found for the words on screen */
+        @Volatile
+        private var foundNow: SearchFound? = null
+
+        /** Answers from the last couple of minutes, so going back to words already searched is instant */
+        private val answers = RecentAnswers<SearchFound>()
+
+        private fun stop() {
+            if (running?.isActive != true) return
+            running?.cancel()
+            asked = null
+            shownNow.update { it.copy(looking = false) }
+        }
+
+        fun search(text: String) {
+            val words = text.trim()
+            if (words == asked && !shownNow.value.failed) return
+            running?.cancel()
+            asked = words
+            if (words.isEmpty()) {
+                foundNow = null
+                shownNow.value = SearchShown()
+                return
+            }
+            shownNow.update { it.copy(looking = true) }
+            running =
+                viewModelScope.launchDefault {
+                    val kept = answers.get(words)
+                    if (kept != null) {
+                        show(words, kept)
+                        return@launchDefault
+                    }
+                    val fixed = lookUp(typed = words, words = words, mayFix = true)
+                    if (fixed != null) lookUp(typed = words, words = fixed, mayFix = false)
+                }
+        }
+
+        /**
+         * Looks for [words] everywhere at once and shows it. Returns the right name, and shows nothing, when nothing
+         * anywhere has these words in it but a well-known name is only a typing mistake away.
+         */
+        private suspend fun lookUp(
+            typed: String,
+            words: String,
+            mayFix: Boolean,
+        ): String? =
+            coroutineScope {
+                val startedAt = SystemClock.elapsedRealtime()
+                val found = MutableStateFlow(SearchFound(words))
+                val kids = KidsMode.isActive
+                val library = launch(WholphinDispatchers.IO) { findOnGlowfin(words, found) }
+                val others =
+                    if (kids) {
+                        emptyList()
+                    } else {
+                        listOf<suspend () -> Unit>(
+                            { findToAskFor(words, found) },
+                            { findMusicToAskFor(words, found) },
+                            { findBooksToAskFor(words, found) },
+                            { findMangaToAskFor(words, found) },
+                            { findBooks(words, found) },
+                            { findGames(words, found) },
+                        ).map { look -> launch(WholphinDispatchers.IO) { look() } }
+                    }
+                withTimeoutOrNull(LIBRARY_WAIT_MS) { library.join() }
+                val left = TOGETHER_MS - (SystemClock.elapsedRealtime() - startedAt)
+                if (left > 0) withTimeoutOrNull(left) { others.joinAll() }
+                if (mayFix && !found.value.spelledRight()) {
+                    library.join()
+                    others.joinAll()
+                    if (!found.value.spelledRight()) {
+                        val right = rightSpelling(words)
+                        if (right != null) return@coroutineScope right
+                    }
+                }
+                val late =
+                    launch {
+                        found.collect {
+                            show(typed, it)
+                            // (answers that come close together join together)
+                            delay(LATE_TOGETHER_MS)
+                        }
+                    }
+                library.join()
+                others.joinAll()
+                if (!mayFix) findMoreLike(found, kids)
+                late.cancel()
+                late.join()
+                show(typed, found.value)
+                if (!found.value.failed && !found.value.askFailed) answers.put(typed, found.value)
+                topUpNames(typed, words)
+                null
+            }
+
+        @Synchronized
+        private fun show(
+            typed: String,
+            found: SearchFound,
+        ) {
+            if (typed != asked) return
+            foundNow = found
+            val rows = searchRows(found, KidsMode.isActive)
+            shownNow.update { old ->
+                SearchShown(
+                    typed = typed,
+                    fixed = found.words.takeIf { it != typed },
+                    rows = if (old.typed == typed) keepPlaces(old.rows, rows) else rows,
+                    plainWords = found.plainWords,
+                    askFailed = found.askFailed,
+                    failed = found.failed,
+                )
+            }
+        }
+
+        /** The names under the letters: when fewer than three of your own fit, names that were found fill up the rest */
+        private fun topUpNames(
+            typed: String,
+            words: String,
+        ) {
+            if (typed != asked || _names.value.size >= MAX_NAMES) return
+            val more =
+                suggestionsFor(
+                    words,
+                    shownNow.value.rows
+                        .filter { it.kind != SearchKind.PEOPLE && it.kind != SearchKind.MORE_LIKE }
+                        .flatMap { row -> row.lines.map { it.name } },
+                )
+            _names.update { old -> (old + more).distinctBy { searchPlain(it) }.take(MAX_NAMES) }
+        }
+
+        // ---- What is on Glowfin ----
+
+        private suspend fun findOnGlowfin(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) = coroutineScope {
+            val kids = KidsMode.isActive
+            val idea = PlainWordsQuery.parse(words)
+            // Asked for apart from each other, so a word like "star" can't fill every place with movies
+            val titles = async { find(words, TITLE_TYPES, SearchRowFields) }
+            val songs =
+                async { if (kids) emptyList() else quietly("music", emptyList()) { find(words, MUSIC_KINDS.toList(), SlimItemFields) } }
+            val rest =
+                async {
+                    val live = if (serverRepository.currentUserDto?.tvAccess == true && !kids) LIVE_TYPES else emptyList()
+                    val types = listOf(BaseItemKind.EPISODE) + (if (kids) emptyList() else listOf(BaseItemKind.PERSON)) + live
+                    quietly("episodes, live TV and people", emptyList()) { find(words, types, SearchRowFields) }
+                }
+            val byIdea =
+                async {
+                    if (!idea.understood) return@async emptyList()
+                    // Sub and dub D7: "dubbed" and "subbed" read Tower's sub and dub list
+                    if (idea.voices != null) subDub.ensure()
+                    quietly("an idea", emptyList()) { PlainWordsQuery.search(api, userId, idea) }
+                }
+            try {
+                val named = withCloseMatches(words, titles.await())
+                val byScore = compareBy<BaseItem> { SearchRelevance.score(it, words) }
+                val sorted = (named + rest.await() + songs.await()).sortedWith(byScore)
+                val meant = byIdea.await()
+                val all =
+                    when {
+                        meant.isEmpty() -> sorted
+
+                        // Few titles have the words in their name: what the words describe comes first
+                        sorted.size < FEW -> meant + sorted
+
+                        else -> sorted + meant
+                    }.distinctBy { it.id }
+                found.update {
+                    it.copy(items = all, plainWords = idea.label.takeIf { meant.isNotEmpty() && idea.label.isNotBlank() })
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                if (ex.isCancellation()) return@coroutineScope
+                Timber.w(ex, "Search: what is on Glowfin")
+                found.update { it.copy(failed = true) }
+            }
+        }
+
+        /** One search of Tower for these kinds, without the slow "how many are there in total" count */
+        private suspend fun find(
+            words: String,
+            types: List<BaseItemKind>,
+            fields: List<ItemFields>,
+        ): List<BaseItem> =
+            api.itemsApi
+                .getItems(
+                    GetItemsRequest(
+                        searchTerm = words,
+                        recursive = true,
+                        includeItemTypes = types,
+                        fields = fields,
+                        limit = SEARCH_LIMIT,
+                        enableTotalRecordCount = false,
+                    ),
+                ).content.items
+                .map { BaseItem(it, false) }
+
+        private suspend fun byIds(ids: List<UUID>): List<BaseItem> =
+            api.itemsApi
+                .getItems(
+                    GetItemsRequest(userId = userId, ids = ids, fields = SearchRowFields, enableTotalRecordCount = false),
+                ).content.items
+                .map { BaseItem(it, false) }
+                .sortedBy { ids.indexOf(it.id) }
+
+        /** With fewer than 3 titles found, titles that are only a letter or two off are added ("avengrs" finds Avengers) */
+        private suspend fun withCloseMatches(
+            words: String,
+            items: List<BaseItem>,
+        ): List<BaseItem> {
+            if (items.size >= FEW) return items
+            return items +
+                quietly("close names", emptyList()) {
+                    val have = items.map { it.id }.toSet()
+                    val ids = FuzzyTitles.closeMatches(api, userId, words, TITLE_TYPES).filter { it !in have }
+                    if (ids.isEmpty()) emptyList() else byIds(ids)
+                }
+        }
+
+        private var bookLibrary: List<com.github.damontecres.wholphin.services.BookTile>? = null
+
+        private suspend fun findBooks(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            val q = searchPlain(words)
+            if (q.isEmpty()) return
+            val all = bookLibrary ?: quietly("books", null) { bookShelf.library().titles.also { bookLibrary = it } }.orEmpty()
+            val books =
+                all
+                    .filter { !it.notHere }
+                    .filter { t -> listOf(t.name, t.author, t.series).any { searchPlain(it).contains(q) } }
+                    .sortedWith(
+                        compareBy({ !searchPlain(it.name).startsWith(q) }, { !searchPlain(it.name).contains(q) }, { it.name.length }),
+                    ).take(SEARCH_LIMIT)
+            found.update { it.copy(books = books) }
+        }
+
+        private var romGames: List<SearchGame>? = null
+
+        private suspend fun romGames(): List<SearchGame> {
+            romGames?.let { return it }
+            val power =
+                com.github.damontecres.wholphin.games.DevicePower
+                    .get(context)
+            val list =
+                gameLibrary
+                    .savedLibrary()
+                    .orEmpty()
+                    .flatMap { c ->
+                        val local =
+                            com.github.damontecres.wholphin.games.LocalConsole
+                                .forSlug(c.slug)
+                        if (local == null ||
+                            power.fit(local.power) == com.github.damontecres.wholphin.games.DevicePower.Fit.TOO_MUCH
+                        ) {
+                            emptyList()
+                        } else {
+                            c.games.map { g ->
+                                SearchGame(
+                                    key = "rom-${g.id}",
+                                    title = g.name,
+                                    kind = c.name,
+                                    coverUrl = g.coverUrl,
+                                    token = gameLibrary.token,
+                                    romId = g.id,
+                                )
+                            }
+                        }
+                    }
+            romGames = list
+            return list
+        }
+
+        private suspend fun findGames(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            val q = words.lowercase()
+            val own =
+                com.github.damontecres.wholphin.ui.games.MovieGame.entries
+                    .filter { it.visibleNow(false) }
+                    .map {
+                        SearchGame(
+                            key = "movie-${it.name}",
+                            title = it.title,
+                            kind = "Glowfin game",
+                            destination = Destination.GameInfo("movie:${it.name}"),
+                            colors = it.colors,
+                            icon = it.icon,
+                        )
+                    } + SearchGame(key = "ember", title = "Ember Road", kind = "Adventure", destination = Destination.EmberRoad)
+            val games =
+                (own + quietly("your games", emptyList()) { romGames() })
+                    .filter { it.title.lowercase().contains(q) }
+                    .sortedWith(compareBy({ !it.title.lowercase().startsWith(q) }, { it.title.length }))
+            found.update { it.copy(games = games) }
+        }
+
+        // ---- What can be asked for ----
+
+        private suspend fun findToAskFor(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            if (!seerrService.active.first()) return
+            try {
+                // What's really on Glowfin comes from Tower's own list too, since Requests often runs behind and
+                // offered titles you already have
+                val owned = quietly("what's on Glowfin", emptyMap()) { libraryTmdb.keys() }
+                var titles =
+                    seerrService
+                        .search(words)
+                        .map { seerrService.createDiscoverItem(it) }
+                        .filter { it.type == SeerrItemType.MOVIE || it.type == SeerrItemType.TV }
+                val exact: (DiscoverItem) -> Boolean = { Closeness.of(it.title, words) == Closeness.EXACT }
+                // Porn and hentai only by their exact name (Ben 2026-12-26), and only when that name isn't something else
+                if (words.length >= EXPLICIT_LEAST && titles.none(exact)) {
+                    titles = quietly("exact names", emptyList()) { seerrService.explicitCalled(words) }.filter(exact) + titles
+                }
+                val ask =
+                    titles
+                        .filter { !it.explicit || exact(it) }
+                        .filter { it.availability != SeerrAvailability.AVAILABLE && it.availability != SeerrAvailability.BLOCKLISTED }
+                        .filter { "${it.type.name}-${it.id}" !in owned }
+                        .distinctBy { it.requestKey() }
+                found.update { it.copy(ask = ask) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                if (ex.isCancellation()) return
+                Timber.w(ex, "Search: ask for it")
+                found.update { it.copy(askFailed = true) }
+            }
+        }
+
+        private suspend fun findMusicToAskFor(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            if (words.length < 2) return
+            val f = quietly("music catalogue", null) { music.search(words) } ?: return
+            val songs =
+                f.songs.filter { !it.have }.take(MUSIC_ASK_SONGS).map {
+                    SearchMusicAsk("song", it.id, it.title, it.artist, it.cover, it.asked, it.albumId, it.album)
+                }
+            val albums =
+                f.albums.take(MUSIC_ASK_ALBUMS).map {
+                    SearchMusicAsk("album", it.id, it.title, it.artist, it.cover, it.asked, it.id, it.title)
+                }
+            found.update { it.copy(music = (albums + songs).filter { m -> m.asked != "In your music" }) }
+        }
+
+        private suspend fun findBooksToAskFor(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            if (words.length < 2) return
+            val books =
+                quietly("book catalogue", emptyList()) {
+                    bookShelf.search(words).take(READ_ASK_MAX).map {
+                        SearchReadAsk(false, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
+                    }
+                }
+            found.update { old -> old.copy(read = old.read.filter { it.manga } + books) }
+        }
+
+        private suspend fun findMangaToAskFor(
+            words: String,
+            found: MutableStateFlow<SearchFound>,
+        ) {
+            if (words.length < 2) return
+            val manga =
+                quietly("manga catalogue", emptyList()) {
+                    bookShelf.mangaSearch(words).take(READ_ASK_MAX).map {
+                        SearchReadAsk(true, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
+                    }
+                }
+            found.update { old -> old.copy(read = old.read.filter { !it.manga } + manga) }
+        }
+
+        /** Marks titles that were just asked for from here, so their covers say so straight away */
+        fun asked(keys: Set<String>) {
+            val now = foundNow ?: return
+            if (keys.isEmpty()) return
+            val ask =
+                now.ask.map {
+                    if (it.availability == SeerrAvailability.UNKNOWN && it.requestKey() in keys) {
+                        it.copy(availability = SeerrAvailability.PENDING)
+                    } else {
+                        it
+                    }
+                }
+            if (ask != now.ask) changed(now.copy(ask = ask))
+        }
+
+        private fun changed(found: SearchFound) {
+            val typed = asked ?: return
+            answers.put(typed, found)
+            show(typed, found)
+        }
+
+        /** A short line after asking for music, shown as a pill */
+        val musicNote = MutableStateFlow<String?>(null)
+
+        private val admin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
+
+        /** [kind] is "song" or "album" */
+        fun askForMusic(
+            item: SearchMusicAsk,
+            kind: String = item.kind,
+        ) {
+            viewModelScope.launchIO {
+                try {
+                    val id = if (kind == "album") item.albumId else item.id
+                    music.ask(kind, id)
+                    val name = if (kind == "album") item.albumTitle else item.title
+                    musicNote.value =
+                        if (admin) "Asked for $name. Tower is getting it." else "Asked Ben for $name. He says yes before it downloads."
+                    foundNow?.let { now ->
+                        changed(
+                            now.copy(
+                                music =
+                                    now.music.map {
+                                        if (it.key == item.key || (kind == "album" && it.albumId == item.albumId)) {
+                                            it.copy(asked = "Asked")
+                                        } else {
+                                            it
+                                        }
+                                    },
+                            ),
+                        )
+                    }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Search: ask for music")
+                    musicNote.value = ex.message ?: "Couldn't ask Tower for it."
+                }
+            }
+        }
+
+        /** A book or manga to ask for: its page on Glowfin when it's here, its Requests page when not */
+        fun openReadAsk(item: SearchReadAsk) {
+            val have = item.have
+            when {
+                have != null -> {
+                    navigationManager.navigateTo(Destination.BookTitle(have))
+                }
+
+                item.manga -> {
+                    item.id
+                        .removePrefix("al:")
+                        .toIntOrNull()
+                        ?.let { navigationManager.navigateTo(Destination.MangaAbout(it, item.title)) }
+                }
+
+                else -> {
+                    navigationManager.navigateTo(Destination.BookAbout(item.id, item.title, item.author))
+                }
+            }
+        }
+
+        // ---- Spelled wrong ----
+
+        /** The name that was meant: one of your own, or a well-known one from Tower's list, whichever is closer */
+        private suspend fun rightSpelling(words: String): String? {
+            if (words.length < SPELLING_LEAST) return null
+            val mine = quietly("close names", null) { FuzzyTitles.closest(api, userId, words) }
+            if (KidsMode.isActive || mine?.second == 1) return mine?.first
+            val known =
+                quietly("spelling", null) {
+                    val answer = gameLibrary.getJson("/api/search/spelling?q=" + android.net.Uri.encode(words))
+                    answer.optString("name").takeIf { it.isNotBlank() }?.let { it to answer.optInt("off", FAR_OFF) }
+                }
+            return listOfNotNull(mine, known).minByOrNull { it.second }?.first
+        }
+
+        private suspend fun findMoreLike(
+            found: MutableStateFlow<SearchFound>,
+            kids: Boolean,
+        ) {
+            val best = searchRows(found.value, kids).firstOrNull { it.kind == SearchKind.TITLES }?.lines?.firstOrNull() ?: return
+            val more: List<ResultLine> =
+                quietly("more like it", emptyList()) {
+                    when (best) {
+                        is ResultLine.Item -> {
+                            api.libraryApi
+                                .getSimilarItems(
+                                    GetSimilarItemsRequest(userId = userId, itemId = best.item.id, fields = SlimItemFields, limit = 20),
+                                ).content.items
+                                .map { ResultLine.Item(BaseItem(it, false)) }
+                        }
+
+                        is ResultLine.Ask -> {
+                            val title = (best.entry as? AskEntry.Title)?.item
+                            title?.let { seerrService.like(it) }.orEmpty().map { ResultLine.Ask(AskEntry.Title(it)) }
+                        }
+
+                        else -> {
+                            emptyList()
+                        }
+                    }
+                }
+            found.update { it.copy(moreLike = best.name, more = more) }
+        }
+
+        // ---- Before you type ----
 
         private val _popular = MutableStateFlow<List<BaseItem>>(emptyList())
 
@@ -149,896 +700,91 @@ class SearchViewModel
             }
         }
 
-        private val _books = MutableStateFlow<List<com.github.damontecres.wholphin.services.BookTile>>(emptyList())
+        private val latelyNow = MutableStateFlow<List<ResultLine>>(emptyList())
 
-        /** Redesign 2 search: books and audiobooks on Tower are their own door (never on Kids) */
-        val books: StateFlow<List<com.github.damontecres.wholphin.services.BookTile>> = _books
-        private var bookLibrary: List<com.github.damontecres.wholphin.services.BookTile>? = null
+        /** The covers you opened from Search, newest first */
+        internal val lately: StateFlow<List<ResultLine>> = latelyNow
 
-        private fun searchBooks(query: String?) {
-            val q = searchPlain(query)
-            if (q.isEmpty() || KidsMode.isActive) {
-                _books.value = emptyList()
-                return
-            }
-            viewModelScope.launch(WholphinDispatchers.IO) {
-                val all =
-                    bookLibrary ?: try {
-                        bookShelf.library().titles.also { bookLibrary = it }
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        Timber.i("Search: no books (%s)", ex.message)
-                        emptyList()
-                    }
-                val found =
-                    all
-                        .filter { !it.notHere }
-                        .filter { t -> listOf(t.name, t.author, t.series).any { searchPlain(it).contains(q) } }
-                        .sortedWith(
-                            compareBy({ !searchPlain(it.name).startsWith(q) }, { !searchPlain(it.name).contains(q) }, { it.name.length }),
-                        ).take(SEARCH_LIMIT)
-                if (searchPlain(currentQuery) == q) _books.value = found
-            }
-        }
+        private val _newest = MutableStateFlow<List<BaseItem>>(emptyList())
 
-        private val _suggestions = MutableStateFlow<List<String>>(emptyList())
+        /** Movies and shows that arrived this week */
+        val newest: StateFlow<List<BaseItem>> = _newest
 
-        /**
-         * Redesign 2 search: whole names that start with (or have) what was typed. On TV they're the left column,
-         * on phones and the web a row of chips. They only change with the typed words, not while you try one.
-         */
-        val suggestions: StateFlow<List<String>> = _suggestions
-        private var typedQuery: String? = null
-
-        private val _games = MutableStateFlow<List<SearchGame>>(emptyList())
-
-        /** Approved search: games are their own door (Benflix games and your own games on Tower) */
-        val games: StateFlow<List<SearchGame>> = _games
-        private var romGames: List<SearchGame>? = null
-
-        private suspend fun romGames(): List<SearchGame> {
-            romGames?.let { return it }
-            val power =
-                com.github.damontecres.wholphin.games.DevicePower
-                    .get(context)
-            val list =
-                gameLibrary
-                    .savedLibrary()
-                    .orEmpty()
-                    .flatMap { c ->
-                        val local =
-                            com.github.damontecres.wholphin.games.LocalConsole
-                                .forSlug(c.slug)
-                        if (local == null ||
-                            power.fit(local.power) == com.github.damontecres.wholphin.games.DevicePower.Fit.TOO_MUCH
-                        ) {
-                            emptyList()
-                        } else {
-                            c.games.map { g ->
-                                SearchGame(
-                                    key = "rom-${g.id}",
-                                    title = g.name,
-                                    kind = c.name,
-                                    coverUrl = g.coverUrl,
-                                    token = gameLibrary.token,
-                                    romId = g.id,
-                                )
-                            }
-                        }
-                    }
-            romGames = list
-            return list
-        }
-
-        /** Steady Search: opened from Requests, so books and manga to ask for are searched too */
-        var requestsMode = false
-
-        private val _readAsk = MutableStateFlow<List<SearchReadAsk>>(emptyList())
-
-        /** Books and manga found in Tower's catalogues (Requests search only) */
-        val readAsk: StateFlow<List<SearchReadAsk>> = _readAsk
-
-        private fun searchReadAsk(query: String?) {
-            val q = query?.trim().orEmpty()
-            if (!requestsMode || q.length < 2 || KidsMode.isActive) {
-                _readAsk.value = emptyList()
-                return
-            }
-            // Each catalogue answers by itself, so a slow or missing one never holds the other back
-            searchJobs +=
-                viewModelScope.launchIO {
-                    val found =
-                        try {
-                            bookShelf.search(q).take(READ_ASK_MAX).map {
-                                SearchReadAsk(false, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
-                            }
-                        } catch (ex: CancellationException) {
-                            throw ex
-                        } catch (ex: Exception) {
-                            if (!ex.isCancellation()) Timber.w(ex, "Search: book catalogue")
-                            emptyList()
-                        }
-                    if (currentQuery?.trim() == q) _readAsk.update { old -> old.filter { it.manga } + found }
-                }
-            searchJobs +=
-                viewModelScope.launchIO {
-                    val found =
-                        try {
-                            bookShelf.mangaSearch(q).take(READ_ASK_MAX).map {
-                                SearchReadAsk(true, it.key, it.name, it.author, it.year, it.cover, it.asked, it.have)
-                            }
-                        } catch (ex: CancellationException) {
-                            throw ex
-                        } catch (ex: Exception) {
-                            if (!ex.isCancellation()) Timber.w(ex, "Search: manga catalogue")
-                            emptyList()
-                        }
-                    if (currentQuery?.trim() == q) _readAsk.update { old -> old.filter { !it.manga } + found }
-                }
-        }
-
-        /** A book or manga from the Requests search: its page on Glowfin when it's here, its Requests page when not */
-        fun openReadAsk(item: SearchReadAsk) {
-            val have = item.have
-            when {
-                have != null -> {
-                    navigationManager.navigateTo(Destination.BookTitle(have))
-                }
-
-                item.manga -> {
-                    item.id
-                        .removePrefix("al:")
-                        .toIntOrNull()
-                        ?.let { navigationManager.navigateTo(Destination.MangaAbout(it, item.title)) }
-                }
-
-                else -> {
-                    navigationManager.navigateTo(Destination.BookAbout(item.id, item.title, item.author))
-                }
-            }
-        }
-
-        private val _musicAsk = MutableStateFlow<List<SearchMusicAsk>>(emptyList())
-
-        /** Benflix: songs and albums that aren't on Benflix yet, for the Ask for it door (every profile but Kids) */
-        val musicAsk: StateFlow<List<SearchMusicAsk>> = _musicAsk
-
-        /** A short line after asking for music, shown as a toast */
-        val musicNote = MutableStateFlow<String?>(null)
-
-        // Ben 2026-11-15: every account but Kids can ask (family asks wait for Ben's yes). Guest borrows the owner's
-        // sign-in, so it would skip Ben's yes: no asking there.
-        private fun canAskForMusic(): Boolean = !KidsMode.isActive
-
-        private val musicAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
-
-        private fun searchMusicAsk(query: String?) {
-            val q = query?.trim().orEmpty()
-            if (q.length < 2 || !canAskForMusic()) {
-                _musicAsk.value = emptyList()
-                return
-            }
-            searchJobs +=
-                viewModelScope.launchIO {
-                    val found =
-                        try {
-                            music.search(q)
-                        } catch (ex: CancellationException) {
-                            throw ex
-                        } catch (ex: Exception) {
-                            // Music requests aren't set up on Tower (or Tower is away): just no music to ask for
-                            if (!ex.isCancellation()) Timber.w(ex, "Search: music catalogue")
-                            null
-                        }
-                    if (currentQuery?.trim() != q) return@launchIO
-                    _musicAsk.value =
-                        found
-                            ?.let { f ->
-                                f.songs.filter { !it.have }.take(MUSIC_ASK_SONGS).map {
-                                    SearchMusicAsk("song", it.id, it.title, it.artist, it.cover, it.asked, it.albumId, it.album)
-                                } +
-                                    f.albums.take(MUSIC_ASK_ALBUMS).map {
-                                        SearchMusicAsk("album", it.id, it.title, it.artist, it.cover, it.asked, it.id, it.title)
-                                    }
-                            }.orEmpty()
-                            .filter { it.asked != "In your music" }
-                }
-        }
-
-        /** [kind] is "song" or "album" */
-        fun askForMusic(
-            item: SearchMusicAsk,
-            kind: String = item.kind,
-        ) {
+        fun loadStart() {
+            loadPopular()
             viewModelScope.launchIO {
-                try {
-                    val id = if (kind == "album") item.albumId else item.id
-                    music.ask(kind, id)
-                    val name = if (kind == "album") item.albumTitle else item.title
-                    musicNote.value =
-                        if (musicAdmin) "Asked for $name. Tower is getting it." else "Asked Ben for $name. He says yes before it downloads."
-                    _musicAsk.value =
-                        _musicAsk.value.map {
-                            if (it.key == item.key || (kind == "album" && it.albumId == item.albumId)) it.copy(asked = "Asked") else it
+                val kept = FoundLately.get(context, recentAccount)
+                val ids = kept.mapNotNull { it.item?.toUUIDOrNull() }
+                val items = if (ids.isEmpty()) emptyMap() else quietly("found lately", emptyList()) { byIds(ids) }.associateBy { it.id }
+                latelyNow.value =
+                    kept.mapNotNull { entry ->
+                        when {
+                            entry.item != null -> items[entry.item.toUUIDOrNull()]?.let { ResultLine.Item(it) }
+                            entry.ask != null -> ResultLine.Ask(AskEntry.Title(entry.ask))
+                            entry.read != null -> ResultLine.Ask(AskEntry.Read(entry.read))
+                            else -> null
                         }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Search: ask for music")
-                    musicNote.value = ex.message ?: "Couldn't ask Tower for it."
+                    }
+            }
+            if (_newest.value.isEmpty()) {
+                viewModelScope.launchIO {
+                    val since = LocalDateTime.now().minusDays(7)
+                    _newest.value =
+                        quietly("new this week", emptyList()) {
+                            api.itemsApi
+                                .getItems(
+                                    GetItemsRequest(
+                                        userId = userId,
+                                        recursive = true,
+                                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                                        sortBy = listOf(ItemSortBy.DATE_CREATED),
+                                        sortOrder = listOf(SortOrder.DESCENDING),
+                                        fields = SlimItemFields,
+                                        limit = POPULAR_MAX,
+                                        enableTotalRecordCount = false,
+                                    ),
+                                ).content.items
+                                .filter { it.dateCreated?.isAfter(since) == true }
+                                .map { BaseItem(it, false) }
+                        }
                 }
             }
         }
 
-        private fun searchGames(query: String?) {
-            val q = query?.trim()?.lowercase().orEmpty()
-            // (Kids has no games)
-            if (q.isEmpty() || KidsMode.isActive) {
-                _games.value = emptyList()
-                return
-            }
-            viewModelScope.launch(WholphinDispatchers.IO) {
-                val benflix =
-                    com.github.damontecres.wholphin.ui.games.MovieGame.entries
-                        .filter { it.visibleNow(false) }
-                        .map {
-                            SearchGame(
-                                key = "movie-${it.name}",
-                                title = it.title,
-                                kind = "Glowfin game",
-                                destination = Destination.GameInfo("movie:${it.name}"),
-                                colors = it.colors,
-                                icon = it.icon,
-                            )
-                        } +
-                        SearchGame(
-                            key = "ember",
-                            title = "Ember Road",
-                            kind = "Adventure",
-                            destination = Destination.EmberRoad,
-                        )
-                val all =
-                    try {
-                        benflix + romGames()
-                    } catch (e: Exception) {
-                        Timber.w(e, "Search: couldn't read the game list")
-                        benflix
+        /** Remembers a cover that was opened from Search, and where it stood */
+        internal fun opened(
+            line: ResultLine,
+            spot: CoverSpot?,
+        ) {
+            lastOpened = spot
+            val entry =
+                when (line) {
+                    is ResultLine.Item -> {
+                        FoundLately(item = line.item.id.toString()).takeIf { line.item.type !in LIVE_TYPES }
                     }
-                val found =
-                    all
-                        .filter { it.title.lowercase().contains(q) }
-                        .sortedWith(compareBy({ !it.title.lowercase().startsWith(q) }, { it.title.length }))
-                if (currentQuery?.trim()?.lowercase() == q) _games.value = found
-            }
+
+                    is ResultLine.Book -> {
+                        val b = line.book
+                        FoundLately(read = SearchReadAsk(b.isManga, b.id, b.name, b.author, b.year, b.cover, null, b.id))
+                    }
+
+                    is ResultLine.Ask -> {
+                        when (val e = line.entry) {
+                            is AskEntry.Title -> if (e.item.explicit) null else FoundLately(ask = e.item)
+                            is AskEntry.Read -> FoundLately(read = e.item)
+                            is AskEntry.Music -> null
+                        }
+                    }
+
+                    is ResultLine.Game -> {
+                        null
+                    }
+                } ?: return
+            FoundLately.add(context, recentAccount, entry)
         }
-
-        private val _state = MutableStateFlow(SearchState())
-        val state: StateFlow<SearchState> = _state
-        val position = MutableStateFlow(RowColumn(0, 0))
-
-        private var currentQuery: String? = null
-        private var combinedMode = false
-
-        /** Benflix speed: the searches still running, stopped when the words change */
-        private val searchJobs: MutableList<kotlinx.coroutines.Job> = java.util.Collections.synchronizedList(mutableListOf())
-
-        /** Search speed: answers from the last couple of minutes, so going back to words already searched is instant */
-        private val libraryAnswers = RecentAnswers<LibraryAnswer>()
-        private val askAnswers = RecentAnswers<List<DiscoverItem>>()
 
         private val _programDialogState = MutableStateFlow(ProgramDialogState())
         val programDialogState: StateFlow<ProgramDialogState> = _programDialogState
-
-        private var userLibraryTypes: Set<BaseItemKind> = emptySet()
-
-        init {
-            // Glowfin new look (Ben 2026-11-22): Search opens nearly empty, so nothing (not even Popular) loads
-            init()
-        }
-
-        /** Glowfin new look: the result opened last, so Back from its page lands on it again */
-        var lastOpened: String? = null
-
-        /** Glowfin new look: the letters were tucked away (you were in the results) when you left */
-        var resultsWereFocused = false
-
-        private fun init() {
-            viewModelScope.launchDefault {
-                userLibraryTypes =
-                    navDrawerService.state.value.allLibraries
-                        .flatMap { it.collectionType.baseItemKinds }
-                        .toSet()
-
-                val excludedSearchableTypes =
-                    serverRepository.currentUser?.id?.let { userId ->
-                        try {
-                            keyValueService
-                                .get<List<BaseItemKind>>(
-                                    userId,
-                                    EXCLUDED_SEARCHABLE_TYPES_KEY,
-                                    emptyList(),
-                                ).firstOrNull()
-                        } catch (ex: Exception) {
-                            Timber.e(ex, "Error occurred fetching excluded search types")
-                            emptyList()
-                        }
-                    } ?: emptyList()
-                val discoverEnabled =
-                    serverRepository.currentUser?.id?.let { userId ->
-                        try {
-                            keyValueService
-                                .get(
-                                    userId,
-                                    INCLUDE_DISCOVER_KEY,
-                                    true,
-                                ).firstOrNull()
-                        } catch (ex: Exception) {
-                            Timber.e(ex, "Error occurred fetching excluded search types")
-                            true
-                        }
-                    } ?: true
-                val searchableTypes = determineSearchableTypes(excludedSearchableTypes)
-                val possibleSearchableTypes = determineSearchableTypes(emptyList())
-                _state.update {
-                    it.copy(
-                        discoverEnabled = discoverEnabled,
-                        includedSearchableTypes = searchableTypes,
-                        possibleSearchableTypes = possibleSearchableTypes,
-                        excludedSearchableTypes = excludedSearchableTypes,
-                        results =
-                            SnapshotStateMap<BaseItemKind, SearchResult>().apply {
-                                searchableTypes.forEach { put(it, SearchResult.NoQuery) }
-                            },
-                    )
-                }
-            }
-        }
-
-        private fun determineSearchableTypes(excludedSearchableTypes: List<BaseItemKind>): List<BaseItemKind> {
-            val tvAccess = serverRepository.currentUserDto?.tvAccess == true
-            val searchableTypes =
-                allSearchableTypes.filter {
-                    val excluded = excludedSearchableTypes.contains(it)
-                    // Only include if there's a relevant, accessible library
-                    val hasLibrary = userLibraryTypes.contains(it)
-                    when (it) {
-                        // No library type for person
-                        BaseItemKind.PERSON -> !excluded
-
-                        // Remove live tv search if user doesn't have access
-                        BaseItemKind.TV_CHANNEL,
-                        BaseItemKind.LIVE_TV_PROGRAM,
-                        BaseItemKind.TV_PROGRAM,
-                        BaseItemKind.PROGRAM,
-                        -> tvAccess && !excluded
-
-                        else -> hasLibrary && !excluded
-                    }
-                }
-            return searchableTypes
-        }
-
-        fun search(
-            query: String?,
-            combined: Boolean = false,
-            force: Boolean = false,
-            /** Trying a suggestion (landing on it): the suggestions stay as they are */
-            preview: Boolean = false,
-            /**
-             * Search speed (Ben 2026-11-21): while typing, what was found for the letters before stays on screen
-             * until the new answer is in, so the page doesn't blink to "Searching" on every letter
-             */
-            keepShowing: Boolean = false,
-        ) {
-            if (!preview) {
-                if (typedQuery != query) _suggestions.value = _suggestions.value.takeIf { query.isNotNullOrBlank() }.orEmpty()
-                typedQuery = query
-            }
-            if (currentQuery == query && combinedMode == combined && !force) {
-                return
-            }
-            currentQuery = query
-            combinedMode = combined
-            if (force) {
-                libraryAnswers.clear()
-                askAnswers.clear()
-            }
-            searchGames(query)
-            searchBooks(query)
-            // Benflix speed: stop searching for what was typed before, so the server only works on
-            // the newest words (and an older, slower answer can't replace the new one)
-            synchronized(searchJobs) {
-                searchJobs.forEach { it.cancel() }
-                searchJobs.clear()
-            }
-            if (query.isNotNullOrBlank()) {
-                // Searched a moment ago (a letter deleted, or a suggestion tried again): it's shown straight away
-                val known = if (combined) libraryAnswers.get(query) else null
-                _state.update {
-                    it.copy(
-                        results =
-                            SnapshotStateMap<BaseItemKind, SearchResult>().apply {
-                                it.includedSearchableTypes.forEach {
-                                    put(it, SearchResult.Searching)
-                                }
-                            },
-                        combinedResults =
-                            when {
-                                known != null -> SearchResult.Success(known.items)
-                                keepShowing && it.combinedResults is SearchResult.Success -> it.combinedResults
-                                else -> SearchResult.Searching
-                            },
-                        didYouMean = if (known != null) known.didYouMean else it.didYouMean,
-                        plainWords = if (known != null) known.plainWords else it.plainWords,
-                    )
-                }
-                if (known != null) {
-                    if (query == typedQuery) _suggestions.value = suggestionsFor(query, known.names + _books.value.map { it.name })
-                } else if (combined) {
-                    searchCombined(query)
-                } else {
-                    state.value.includedSearchableTypes.forEach { type ->
-                        searchType(query, type)
-                    }
-                }
-                searchSeerr(query, keepShowing)
-                searchMusicAsk(query)
-                if (!keepShowing) _readAsk.value = emptyList()
-                searchReadAsk(query)
-            } else {
-                _musicAsk.value = emptyList()
-                _readAsk.value = emptyList()
-                _state.update {
-                    it.copy(
-                        results =
-                            SnapshotStateMap<BaseItemKind, SearchResult>().apply {
-                                it.includedSearchableTypes.forEach {
-                                    put(it, SearchResult.NoQuery)
-                                }
-                            },
-                        combinedResults = SearchResult.NoQuery,
-                    )
-                }
-            }
-        }
-
-        private fun searchType(
-            query: String,
-            type: BaseItemKind,
-        ) {
-            searchJobs +=
-                viewModelScope.launchIO {
-                    try {
-                        val items: List<BaseItem> =
-                            when (type) {
-                                BaseItemKind.LIVE_TV_PROGRAM -> {
-                                    val request =
-                                        GetItemsRequest(
-                                            searchTerm = query,
-                                            recursive = true,
-                                            includeItemTypes = listOf(type),
-                                            fields = ProgramItemFields,
-                                            limit = SEARCH_LIMIT,
-                                            enableTotalRecordCount = false,
-                                        )
-                                    api.itemsApi.getItems(request).toBaseItems(api, false)
-                                }
-
-                                BaseItemKind.MUSIC_ARTIST -> {
-                                    api.artistsApi
-                                        .getArtists(
-                                            searchTerm = query,
-                                            fields = SlimItemFields,
-                                            limit = SEARCH_LIMIT,
-                                            enableTotalRecordCount = false,
-                                        ).toBaseItems(api, false)
-                                }
-
-                                BaseItemKind.PERSON -> {
-                                    api.personsApi
-                                        .getPersons(
-                                            searchTerm = query,
-                                            fields = SlimItemFields,
-                                            limit = SEARCH_LIMIT,
-                                        ).toBaseItems(api, false)
-                                }
-
-                                else -> {
-                                    val request =
-                                        GetItemsRequest(
-                                            searchTerm = query,
-                                            recursive = true,
-                                            includeItemTypes = listOf(type),
-                                            fields = SlimItemFields,
-                                            limit = SEARCH_LIMIT,
-                                            enableTotalRecordCount = false,
-                                        )
-                                    withCloseMatches(
-                                        query,
-                                        listOf(type),
-                                        api.itemsApi.getItems(request).toBaseItems(api, false),
-                                    )
-                                }
-                            }
-                        val sorted =
-                            items.sortedWith(
-                                compareBy<BaseItem> { SearchRelevance.score(it, query) },
-                            )
-                        Timber.v("Search finished for %s, %s results", type, sorted.size)
-                        _state.value.results[type] = SearchResult.Success(sorted)
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        if (ex.isCancellation()) return@launchIO
-                        Timber.e(ex, "Exception searching for $type")
-                        _state.value.results[type] = SearchResult.Error(ex)
-                    }
-                }
-        }
-
-        private fun searchCombined(query: String) {
-            searchJobs +=
-                viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-                    try {
-                        Timber.v("Starting searchCombined")
-                        // Search speed (Ben 2026-11-21): everything is asked for at the same time, and movies and
-                        // shows are shown the moment Tower answers. Before, they waited for episodes, live TV,
-                        // people, music and the plain-words search to all finish first.
-                        // Music is looked up on its own (Ben, 2026-11-09): in one shared list of 50, a word like
-                        // "star" filled every spot with movies, shows and episodes, so Music always said "Nothing".
-                        val types = state.value.includedSearchableTypes
-                        val musicTypes = types.filter { it in COMBINED_MUSIC_TYPES }
-                        val titleTypes = types.filter { it in FUZZY_TYPES }
-                        // Only kinds that have a row (videos and photos were searched but never shown)
-                        val otherTypes = types.filter { it in COMBINED_OTHER_TYPES }
-                        val musicJob =
-                            async {
-                                if (musicTypes.isEmpty() || KidsMode.isActive) return@async emptyList()
-                                quietly("music") { find(query, musicTypes, SlimItemFields) }
-                            }
-                        val otherJob =
-                            async {
-                                if (otherTypes.isEmpty()) return@async emptyList()
-                                quietly("episodes, live TV and people") { find(query, otherTypes, SearchRowFields) }
-                            }
-                        // Benflix "Search in plain words": "funny 90s movie under 2 hours" becomes filters
-                        val words = PlainWordsQuery.parse(query)
-                        val wordsJob =
-                            async {
-                                if (!words.understood) return@async emptyList()
-                                // Sub and dub D7: "dubbed" and "subbed" read Tower's sub and dub list
-                                if (words.voices != null) subDub.ensure()
-                                quietly("plain words") { PlainWordsQuery.search(api, serverRepository.currentUser?.id, words) }
-                            }
-                        val byScore = compareBy<BaseItem> { SearchRelevance.score(it, query) }
-                        // Speed batch 7 (G3): names already on the device show at once; Tower's answer swaps in after
-                        val local =
-                            FuzzyTitles
-                                .instant(serverRepository.currentUser?.id, query, titleTypes)
-                                .map { BaseItem(it, false) }
-                        if (local.isNotEmpty() && query == typedQuery) {
-                            _state.update {
-                                it.copy(
-                                    combinedResults = SearchResult.Success(local.sortedWith(byScore)),
-                                    didYouMean = null,
-                                    plainWords = null,
-                                )
-                            }
-                        }
-                        val titles = if (titleTypes.isEmpty()) emptyList() else find(query, titleTypes, SearchRowFields)
-                        if (titles.isNotEmpty()) {
-                            // First look: the movies and shows, in the same order they will end up in
-                            val first = titles.sortedWith(byScore)
-                            if (query == typedQuery) {
-                                _suggestions.value = suggestionsFor(query, first.mapNotNull { it.name } + _books.value.map { it.name })
-                            }
-                            _state.update {
-                                it.copy(combinedResults = SearchResult.Success(first), didYouMean = null, plainWords = null)
-                            }
-                        }
-                        val items = withCloseMatches(query, titleTypes, titles) + otherJob.await() + musicJob.await()
-                        val sorted = items.sortedWith(byScore)
-                        Timber.v("searchCombined complete %s results", sorted.size)
-                        // Nothing has what was typed in its name: the results are close matches for a typo
-                        val plain = query.trim().lowercase()
-                        val didYouMean =
-                            sorted
-                                .takeIf { list -> plain.length >= 3 && list.none { it.title?.lowercase()?.contains(plain) == true } }
-                                ?.firstOrNull { it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.SERIES }
-                                ?.title
-                        val understood = wordsJob.await()
-                        val combined =
-                            when {
-                                understood.isEmpty() -> sorted
-
-                                // Few title matches: what the words describe comes first
-                                sorted.size < 3 -> (understood + sorted).distinctBy { it.id }
-
-                                else -> (sorted + understood).distinctBy { it.id }
-                            }
-                        val plainWords = words.label.takeIf { understood.isNotEmpty() && it.isNotBlank() }
-                        val names = sorted.mapNotNull { it.name }
-                        if (query == typedQuery) {
-                            _suggestions.value = suggestionsFor(query, names + _books.value.map { it.name })
-                        }
-                        val meant = didYouMean.takeIf { plainWords == null }
-                        libraryAnswers.put(query, LibraryAnswer(combined, meant, plainWords, names))
-                        _state.update {
-                            it.copy(
-                                combinedResults = SearchResult.Success(combined),
-                                didYouMean = meant,
-                                plainWords = plainWords,
-                            )
-                        }
-                    } catch (ex: CancellationException) {
-                        // A newer search (the next letter typed) replaced this one: stay quiet
-                        throw ex
-                    } catch (ex: Exception) {
-                        if (ex.isCancellation()) return@launch
-                        Timber.e(ex, "Exception in combined search")
-                        _state.update { it.copy(combinedResults = SearchResult.Error(ex)) }
-                    }
-                }
-        }
-
-        /** One search of Tower for these kinds, without the slow "how many are there in total" count */
-        private suspend fun find(
-            query: String,
-            types: List<BaseItemKind>,
-            fields: List<org.jellyfin.sdk.model.api.ItemFields>,
-        ): List<BaseItem> =
-            api.itemsApi
-                .getItems(
-                    GetItemsRequest(
-                        searchTerm = query,
-                        recursive = true,
-                        includeItemTypes = types,
-                        fields = fields,
-                        limit = SEARCH_LIMIT,
-                        enableTotalRecordCount = false,
-                    ),
-                ).content.items
-                .map { BaseItem(it, false) }
-
-        /** A side search that fails just finds nothing; the movies and shows still show */
-        private suspend fun quietly(
-            what: String,
-            block: suspend () -> List<BaseItem>,
-        ): List<BaseItem> =
-            try {
-                block()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                if (!ex.isCancellation()) Timber.w(ex, "Search: %s", what)
-                emptyList()
-            }
-
-        /**
-         * Benflix typo-forgiving search: when the server finds fewer than 3 movies or shows,
-         * add titles that are only a letter or two off ("avengrs" finds Avengers)
-         */
-        private suspend fun withCloseMatches(
-            query: String,
-            types: List<BaseItemKind>,
-            items: List<BaseItem>,
-        ): List<BaseItem> {
-            val wanted = types.filter { it in FUZZY_TYPES }
-            if (wanted.isEmpty() || items.count { it.type in wanted } >= 3) return items
-            return try {
-                val have = items.map { it.id }.toSet()
-                val ids =
-                    FuzzyTitles
-                        .closeMatches(api, serverRepository.currentUser?.id, query, wanted)
-                        .filter { it !in have }
-                if (ids.isEmpty()) {
-                    items
-                } else {
-                    val extra =
-                        api.itemsApi
-                            .getItems(
-                                GetItemsRequest(
-                                    enableTotalRecordCount = false,
-                                    userId = serverRepository.currentUser?.id,
-                                    ids = ids,
-                                    fields = SearchRowFields,
-                                ),
-                            ).toBaseItems(api, false)
-                    items + extra.sortedBy { ids.indexOf(it.id) }
-                }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Typo-forgiving search failed")
-                items
-            }
-        }
-
-        fun setCombinedResults(enabled: Boolean) {
-            viewModelScope.launchIO {
-                appPreferences.updateData {
-                    it.updateSearchPreferences {
-                        combinedSearchResults = enabled
-                    }
-                }
-            }
-        }
-
-        fun setVoiceSearchButtonVisible(visible: Boolean) {
-            viewModelScope.launchIO {
-                appPreferences.updateData {
-                    it.updateSearchPreferences {
-                        showVoiceSearchButton = visible
-                    }
-                }
-            }
-        }
-
-        private fun searchSeerr(
-            query: String,
-            keepShowing: Boolean = false,
-        ) {
-            askAnswers.get(query)?.let { known ->
-                _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(known), askFailed = false) }
-                return
-            }
-            searchJobs +=
-                viewModelScope.launchIO {
-                    if (seerrActive.first() && state.value.discoverEnabled) {
-                        _state.update {
-                            // While typing, the Ask for it row stays until the new one is in
-                            val keep = keepShowing && it.seerrResults is SearchResult.SuccessSeerr
-                            if (keep) it else it.copy(seerrResults = SearchResult.Searching)
-                        }
-                        // Benflix "Ask for it": only things that are not on Benflix yet. Find it or ask for it (Ben
-                        // 2026-12-12): what's really on Glowfin comes from Tower's own list too, since Seerr often
-                        // runs behind and offered titles you already have.
-                        var failed = false
-                        // Bug batch 1 (N7): Search knows what Ben couldn't find without Requests being opened first
-                        // (the list looks itself up at most every few minutes)
-                        viewModelScope.launch(WholphinDispatchers.IO) {
-                            try {
-                                cantFind.refresh()
-                            } catch (ex: CancellationException) {
-                                throw ex
-                            } catch (ex: Exception) {
-                                Timber.v(ex, "Search: couldn't load the Couldn't find it list")
-                            }
-                        }
-                        val results =
-                            try {
-                                val owned =
-                                    try {
-                                        libraryTmdb.keys()
-                                    } catch (ex: CancellationException) {
-                                        throw ex
-                                    } catch (ex: Exception) {
-                                        emptyMap()
-                                    }
-                                seerrService
-                                    .search(query)
-                                    .map { seerrService.createDiscoverItem(it) }
-                                    .filter { it.type == SeerrItemType.MOVIE || it.type == SeerrItemType.TV }
-                                    .filter { it.availability != SeerrAvailability.AVAILABLE }
-                                    .filter { "${it.type.name}-${it.id}" !in owned }
-                                    // (an empty answer isn't kept: the next look asks again)
-                                    .also { if (it.isNotEmpty()) askAnswers.put(query, it) }
-                            } catch (ex: CancellationException) {
-                                throw ex
-                            } catch (ex: Exception) {
-                                if (ex.isCancellation()) return@launchIO
-                                Timber.w(ex, "Search: ask for it")
-                                failed = true
-                                emptyList()
-                            }
-                        if (currentQuery != query) return@launchIO
-                        _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(results), askFailed = failed) }
-                    }
-                }
-        }
-
-        init {
-            addCloseable(voiceInputManager)
-            // Search speed: the list of names used for typo-forgiving search is fetched quietly once the page is
-            // open, so the first misspelled search doesn't wait for it
-            viewModelScope.launchIO {
-                kotlinx.coroutines.delay(FUZZY_WARM_DELAY_MS)
-                FuzzyTitles.warm(api, serverRepository.currentUser?.id)
-            }
-        }
-
-        override fun navigateTo(destination: Destination) {
-            navigationManager.navigateTo(destination)
-        }
-
-        override fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        override fun deleteItem(
-            index: Int,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    refreshItem(item.id)
-                }
-            }
-        }
-
-        private suspend fun refreshItem(itemId: UUID) {
-            try {
-                val position = position.value
-                val searchResult =
-                    if (combinedMode) {
-                        state.value.combinedResults
-                    } else {
-                        state.value.includedSearchableTypes.getOrNull(position.row)?.let {
-                            state.value.results[it]
-                        }
-                    } ?: return
-                val items = (searchResult as? SearchResult.Success)?.items ?: return
-
-                Timber.v("Item refresh: position=%s", position)
-                val item = items.getOrNull(position.column)
-                // Exact item deleted (eg a movie) or deleted item was within the series
-                if (item != null && item.id == itemId) {
-                    val newItem =
-                        api.userLibraryApi
-                            .getItem(item.id)
-                            .content
-                            .let { BaseItem(it) }
-                    val newList =
-                        SearchResult.Success(
-                            items.toMutableList().apply {
-                                set(position.column, newItem)
-                            },
-                        )
-                    if (combinedMode) {
-                        _state.update {
-                            it.copy(
-                                combinedResults = newList,
-                            )
-                        }
-                    } else {
-                        state.value.includedSearchableTypes.getOrNull(position.row)?.let { type ->
-                            state.value.results[type] = newList
-                        }
-                    }
-                }
-            } catch (ex: Exception) {
-                Timber.e(ex, "Error refreshing item %s", itemId)
-                showToast(context, "This page didn't refresh. Go back and open it again.")
-            }
-        }
-
-        override fun setWatched(
-            position: Int,
-            itemId: UUID,
-            played: Boolean,
-        ) {
-            viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-                favoriteWatchManager.setWatched(itemId, played)
-                refreshItem(itemId)
-            }
-        }
-
-        override fun setFavorite(
-            position: Int,
-            itemId: UUID,
-            favorite: Boolean,
-        ) {
-            viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-                favoriteWatchManager.setFavorite(itemId, favorite)
-                refreshItem(itemId)
-            }
-        }
-
-        override fun isAdministrator(): Boolean = serverRepository.currentUserDto?.policy?.isAdministrator == true
-
-        override fun sendReportFor(itemId: UUID) = serverReportService.sendMediaReportFor(itemId)
 
         fun fetchProgramForDialog(programId: UUID) {
             _programDialogState.update { it.copy(loading = DataLoadingState.Loading) }
@@ -1055,191 +801,43 @@ class SearchViewModel
             }
         }
 
-        fun cancelRecording(
-            series: Boolean,
-            timerId: String?,
-        ) {
-            viewModelScope.launchIO(ExceptionHandler(autoToast = true)) {
-                try {
-                    val result = liveTvService.cancelRecording(series, timerId)
-                    // TODO update program card?
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error canceling timer %s, series=%s", timerId, series)
-                    showToast(context, "Couldn't cancel that recording. Try again.")
-                }
+        /** A side search that fails just finds nothing; everything else still shows */
+        private suspend fun <T> quietly(
+            what: String,
+            none: T,
+            block: suspend () -> T,
+        ): T =
+            try {
+                block()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                if (!ex.isCancellation()) Timber.w(ex, "Search: %s", what)
+                none
             }
-        }
-
-        fun record(
-            programId: UUID,
-            series: Boolean,
-        ) {
-            viewModelScope.launchIO {
-                try {
-                    liveTvService.record(programId, series)
-                    // TODO update program card?
-                    refreshItem(programId)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error recording %s, series=%s", programId, series)
-                    showToast(context, "Couldn't start that recording. Try again.")
-                }
-            }
-        }
-
-        fun onClickExcludeSearchableType(type: BaseItemKind) {
-            viewModelScope.launchIO {
-                try {
-                    val state = state.value
-                    val updateSearch: Boolean
-                    val newExcludes =
-                        state.excludedSearchableTypes.toMutableList().apply {
-                            if (type in this) {
-                                updateSearch = true
-                                remove(type)
-                            } else {
-                                // If combined, need to update, otherwise just hide the newly excluded results
-                                updateSearch = combinedMode
-                                add(type)
-                            }
-                        }
-                    Timber.v("newExcludes=%s", newExcludes)
-                    serverRepository.currentUser?.id?.let { userId ->
-                        keyValueService.save(userId, EXCLUDED_SEARCHABLE_TYPES_KEY, newExcludes)
-                    }
-                    val searchableTypes = determineSearchableTypes(newExcludes)
-                    _state.update {
-                        it.copy(
-                            includedSearchableTypes = searchableTypes,
-                            excludedSearchableTypes = newExcludes,
-                        )
-                    }
-                    if (updateSearch && currentQuery.isNotNullOrBlank()) {
-                        Timber.d("Need to update search")
-                        search(currentQuery, combinedMode, true)
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Exception toggling %s", type)
-                    showToast(context, "Couldn't search right now. Check your connection and try again.")
-                }
-            }
-        }
-
-        fun onClickExcludeDiscover() {
-            viewModelScope.launchIO {
-                try {
-                    val newIncludeDiscover = state.value.discoverEnabled.not()
-                    Timber.v("newIncludeDiscover=%s", newIncludeDiscover)
-                    serverRepository.currentUser?.id?.let { userId ->
-                        keyValueService.save(userId, INCLUDE_DISCOVER_KEY, newIncludeDiscover)
-                    }
-                    _state.update {
-                        it.copy(
-                            discoverEnabled = newIncludeDiscover,
-                        )
-                    }
-                    if (newIncludeDiscover) {
-                        currentQuery?.takeIf { it.isNotNullOrBlank() }?.let { query ->
-                            searchSeerr(query)
-                        }
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Exception discover")
-                    showToast(context, "Couldn't search right now. Check your connection and try again.")
-                }
-            }
-        }
-
-        companion object {
-            private const val EXCLUDED_SEARCHABLE_TYPES_KEY = "excludedSearchableTypes"
-            private const val INCLUDE_DISCOVER_KEY = "searchIncludeDiscover"
-        }
     }
 
-sealed interface SearchResult {
-    data object NoQuery : SearchResult
+/** How many finished names stand under the letters */
+internal const val MAX_NAMES = 3
 
-    data object Searching : SearchResult
+/** Everything found within this time shows together; what takes longer joins at the end */
+private const val TOGETHER_MS = 900L
 
-    data class Error(
-        val ex: Exception,
-    ) : SearchResult
-
-    data class Success(
-        val items: List<BaseItem?>,
-    ) : SearchResult
-
-    data class SuccessSeerr(
-        val items: List<DiscoverItem>,
-    ) : SearchResult
-}
-
-data class SearchState(
-    val results: SnapshotStateMap<BaseItemKind, SearchResult> = SnapshotStateMap(),
-    val seerrResults: SearchResult = SearchResult.NoQuery,
-    /** Requests couldn't be reached for this search (so "nothing to ask for" isn't what happened) */
-    val askFailed: Boolean = false,
-    val combinedResults: SearchResult = SearchResult.NoQuery,
-    val possibleSearchableTypes: List<BaseItemKind> = emptyList(),
-    val includedSearchableTypes: List<BaseItemKind> = emptyList(),
-    val excludedSearchableTypes: List<BaseItemKind> = emptyList(),
-    val discoverEnabled: Boolean = true,
-    /** Benflix: the closest name, when nothing matched what was typed exactly */
-    val didYouMean: String? = null,
-    /** Benflix: what a plain-words search understood, like "Comedy · Movies · 1990s" */
-    val plainWords: String? = null,
-)
-
-private val allSearchableTypes =
-    listOf(
-        BaseItemKind.MOVIE,
-        BaseItemKind.SERIES,
-        BaseItemKind.EPISODE,
-        BaseItemKind.BOX_SET,
-        BaseItemKind.PERSON,
-        BaseItemKind.TV_CHANNEL,
-        BaseItemKind.LIVE_TV_PROGRAM,
-        BaseItemKind.MUSIC_ALBUM,
-        BaseItemKind.MUSIC_ARTIST,
-        BaseItemKind.AUDIO,
-        BaseItemKind.MUSIC_VIDEO,
-        BaseItemKind.PLAYLIST,
-        BaseItemKind.VIDEO,
-        BaseItemKind.PHOTO,
-        BaseItemKind.PHOTO_ALBUM,
-    )
-
+/** How long the page waits for what is on Glowfin before it shows the rest */
+private const val LIBRARY_WAIT_MS = 4_000L
+private const val LATE_TOGETHER_MS = 300L
+private const val NAMES_WARM_MS = 300L
 private const val SEARCH_LIMIT = 50
+private const val FEW = 3
+private const val EXPLICIT_LEAST = 4
+private const val SPELLING_LEAST = 4
+private const val FAR_OFF = 9
 
-/** Search rows also need where a title lives and its genres, to put anime in its own row */
-private val SearchRowFields = SlimItemFields + org.jellyfin.sdk.model.api.ItemFields.PATH + org.jellyfin.sdk.model.api.ItemFields.GENRES
+/** Search rows also need where a title lives and its genres */
+private val SearchRowFields = SlimItemFields + ItemFields.PATH + ItemFields.GENRES
 
-/** Searched on their own in the combined search, so movies and shows can't crowd them out */
-private val COMBINED_MUSIC_TYPES =
-    setOf(BaseItemKind.AUDIO, BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST)
-private val FUZZY_TYPES = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET)
-
-/** Searched beside the movies and shows, and added to the rows when they answer */
-private val COMBINED_OTHER_TYPES =
-    setOf(BaseItemKind.EPISODE, BaseItemKind.PERSON, BaseItemKind.TV_CHANNEL, BaseItemKind.LIVE_TV_PROGRAM)
-
-private const val FUZZY_WARM_DELAY_MS = 1500L
-
-/** What one search of the library found, kept for a short while */
-private class LibraryAnswer(
-    val items: List<BaseItem>,
-    val didYouMean: String?,
-    val plainWords: String?,
-    /** Names for the whole-name suggestions */
-    val names: List<String>,
-)
+private val TITLE_TYPES = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET)
+private val LIVE_TYPES = listOf(BaseItemKind.TV_CHANNEL, BaseItemKind.LIVE_TV_PROGRAM)
 
 /** A small memory of the newest answers; each is forgotten after [keepMs] */
 internal class RecentAnswers<T>(
@@ -1315,7 +913,8 @@ private fun suggestionRank(
         else -> 2
     }
 
-/** A book or manga in the Requests search ([have]: its id on Glowfin when it's already here) */
+/** A book or manga to ask for ([have]: its id on Glowfin when it's already here) */
+@Serializable
 data class SearchReadAsk(
     val manga: Boolean,
     val id: String,
@@ -1329,7 +928,7 @@ data class SearchReadAsk(
     val key get() = (if (manga) "manga-" else "book-") + id
 }
 
-/** Most books, and most manga, in the Requests search */
+/** Most books, and most manga, to ask for */
 private const val READ_ASK_MAX = 30
 
 /** A song or album from the music catalogue that can be asked for from search */
