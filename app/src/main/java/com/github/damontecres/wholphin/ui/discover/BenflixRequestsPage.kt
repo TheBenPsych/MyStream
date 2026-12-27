@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1557,34 +1558,51 @@ internal fun RequestsTvLayout(
     content: @Composable (top: Dp) -> Unit,
 ) {
     val overlap = LocalTopBarOverlap.current
+    val opening = remember { RequestsOpening() }
     Box(modifier.fillMaxSize()) {
         // The page is its own focus group that remembers where you were in it (like the Movies tabs' pages), so
         // the remote going into it never bounces back to the tabs
         Box(
             Modifier
                 .fillMaxSize()
+                .onFocusChanged { if (it.hasFocus) opening.over = true }
                 .focusRequester(page)
                 .focusRestorer()
                 .focusGroup(),
         ) {
-            content(overlap)
+            CompositionLocalProvider(LocalRequestsOpening provides opening) { content(overlap) }
         }
         RequestsPillBar(
             tabs = tabs,
             selected = selected,
-            onTab = onTab,
+            onTab = {
+                opening.over = true
+                opening.onWords = false
+                onTab(it)
+            },
             waitingCount = waitingCount,
             onWaiting = {},
             wide = true,
             down = page,
             modifier =
                 Modifier
+                    .onFocusChanged { opening.onWords = it.hasFocus && !opening.over }
                     .align(Alignment.TopStart)
                     .padding(top = PILLS_TOP, end = CLOCK_ROOM)
                     .height((overlap - PILLS_GAP).coerceAtLeast(40.dp)),
         )
     }
 }
+
+/** Requests was just opened: the remote is on the words only because nothing under them had loaded yet */
+internal class RequestsOpening {
+    var onWords by mutableStateOf(false)
+
+    /** The remote has been in the page, or someone picked a word: from then on it stays where they put it */
+    var over = false
+}
+
+internal val LocalRequestsOpening = staticCompositionLocalOf { RequestsOpening() }
 
 /** The TV header's row: 18dp from the top, with 6dp under it (see BenflixPageHeader) */
 private val PILLS_TOP = 18.dp

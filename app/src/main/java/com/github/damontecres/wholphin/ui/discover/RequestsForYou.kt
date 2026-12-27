@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
@@ -86,6 +89,7 @@ import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -146,6 +150,14 @@ internal fun RequestsForYou(
     val discover by music.discover.collectAsState()
     val shelves by books.shelves.collectAsState()
 
+    // What arrived stands before the picks, so the row waits a moment for the asks: a cover put in front of the others
+    // later would push the row out from under the remote
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(WAIT_FOR_ASKS_MS)
+        waited = true
+    }
+    val ready = page != null && (requests != null || waited)
     val arrivals = remember(requests, myId) { arrivedFor(requests.orEmpty(), viewModel.isAdmin, myId) }
     val picks =
         remember(page, arrivals, hidden, gone, explicit, asked) {
@@ -156,7 +168,9 @@ internal fun RequestsForYou(
                 }
             (arrivals + chosen).distinctBy { it.item.requestKey() }.map { pick ->
                 val now = pick.item.requestKey() in asked && pick.item.availability == SeerrAvailability.UNKNOWN
-                if (now) ForYouPick(pick.item.copy(availability = SeerrAvailability.PENDING), pick.reason) else pick
+                // (what an admin asks for needs no yes)
+                val state = if (viewModel.isAdmin) SeerrAvailability.PROCESSING else SeerrAvailability.PENDING
+                if (now) ForYouPick(pick.item.copy(availability = state), pick.reason) else pick
             }
         }
     LaunchedEffect(page) { viewModel.loadRatings(page?.picks.orEmpty().map { it.item }) }
@@ -260,6 +274,16 @@ internal fun RequestsForYou(
         }
     }
 
+    // Opening Requests puts the remote on the first pick, as soon as there is one (it opened on the words meanwhile)
+    val firstPick = remember { FocusRequester() }
+    val picksAt = rememberLazyListState()
+    val opening = LocalRequestsOpening.current
+    LaunchedEffect(ready, picks.isEmpty(), opening.onWords) {
+        if (!ready || picks.isEmpty() || !isTv || !opening.onWords) return@LaunchedEffect
+        picksAt.scrollToItem(0)
+        firstPick.focusSoon()
+    }
+
     // ---- the page
     val name = viewModel.myName
     val describePick: (ForYouPick) -> OnForYou = { pick ->
@@ -303,7 +327,7 @@ internal fun RequestsForYou(
                             )
                         }
                     }
-                    if (picks.isNotEmpty()) {
+                    if (picks.isNotEmpty() && ready) {
                         val row = if (page?.newHere == true) "Popular picks to start with" else named("Movies and shows", name)
                         if (!isTv) {
                             item(key = "first") { FirstPick(picks.first(), facts(picks.first().item)) { onPick(picks.first().item) } }
@@ -311,9 +335,9 @@ internal fun RequestsForYou(
                         item(key = "picks") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                                 DimmedRow("picks", litRow) {
-                                    CoversRow(row, isTv) {
+                                    CoversRow(row, isTv, picksAt) {
                                         val shown = if (isTv) picks else picks.drop(1)
-                                        itemsIndexed(shown, key = { _, p -> p.item.requestKey() }) { _, pick ->
+                                        itemsIndexed(shown, key = { _, p -> p.item.requestKey() }) { i, pick ->
                                             RequestPoster(
                                                 item = pick.item,
                                                 width = LIGHT_COVER,
@@ -331,6 +355,7 @@ internal fun RequestsForYou(
                                                     }
                                                 },
                                                 onFocus = { focused.value = describePick(pick) },
+                                                modifier = if (i == 0) Modifier.focusRequester(firstPick) else Modifier,
                                             )
                                         }
                                     }
@@ -547,6 +572,8 @@ private fun ForYouWords(
         fontWeight = FontWeight.Light,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
+        // (two lines of about the same length, never one word alone)
+        style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
     )
     Text(
         text = now.title,
@@ -661,12 +688,14 @@ private fun FirstPick(
 private fun CoversRow(
     name: String,
     isTv: Boolean,
+    state: LazyListState,
     covers: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
         RequestRowName(name, isTv)
         CoverRowMotion(BenflixSpace.tvEdge) {
             LazyRow(
+                state = state,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(horizontal = BenflixSpace.tvEdge),
                 content = covers,
@@ -771,8 +800,8 @@ private fun SetPage(
     val partFacts: (SetPart) -> OnForYou = { part ->
         OnForYou(
             reason = set.reason,
-            title = part.item.title.orEmpty(),
-            facts = if (part.season != null) part.year else facts(part.item).withYear(part.year),
+            title = if (part.season != null) set.title else part.item.title.orEmpty(),
+            facts = if (part.season != null) part.seasonFacts() else facts(part.item).withYear(part.year),
             story = null,
             picture = part.item.backDropUrl ?: part.item.posterUrl.takeIf { !isTv },
         )
@@ -809,7 +838,7 @@ private fun SetPage(
                                 if (!all && part === firstMissing) Modifier.focusRequester(into) else Modifier,
                         )
                         Text(
-                            text = listOf(part.year, part.words(ask)).filter { it.isNotBlank() }.joinToString(" · "),
+                            text = part.under(ask),
                             color = if (ask) BenflixColors.Text else BenflixColors.Muted,
                             fontSize = BenflixType.tag,
                             fontWeight = if (ask) FontWeight.Medium else FontWeight.Normal,
@@ -885,8 +914,16 @@ private fun SetPart.words(missing: Boolean): String {
             missing -> "Missing"
             else -> "Asked for"
         }
-    return if (season != null) "Season $season · $now" else now
+    return now
 }
+
+/** The two lines under a cover: "Season 4", then "Missing" */
+private fun SetPart.under(missing: Boolean): String {
+    val first = if (season != null) "Season $season" else year
+    return listOf(first, words(missing)).filter { it.isNotBlank() }.joinToString("\n")
+}
+
+private fun SetPart.seasonFacts() = listOf("Season $season", year).filter { it.isNotBlank() }.joinToString(" · ")
 
 private fun SetToFinish.described(
     asked: Set<String>,
@@ -895,8 +932,8 @@ private fun SetToFinish.described(
     val part = stillMissing(asked).firstOrNull() ?: return null
     return OnForYou(
         reason = reason,
-        title = part.item.title.orEmpty(),
-        facts = if (part.season != null) part.year else facts(part.item).withYear(part.year),
+        title = if (part.season != null) title else part.item.title.orEmpty(),
+        facts = if (part.season != null) part.seasonFacts() else facts(part.item).withYear(part.year),
         story = part.item.overview,
         picture = part.item.backDropUrl,
     )
@@ -1055,5 +1092,6 @@ private const val MOST_ARRIVALS = 3
 private const val MOST_AT_ONCE = 3
 private val SET_CARD = 262.dp
 private val SET_COVER = 54.dp
-private val PART_COVER = 96.dp
+private val PART_COVER = 92.dp
+private const val WAIT_FOR_ASKS_MS = 2_500L
 private val WORDS_GAP = 20.dp

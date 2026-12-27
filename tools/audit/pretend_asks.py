@@ -130,6 +130,50 @@ def for_you():
     return {"at": int(time.time()), "new": False, "building": False, "picks": picks, "sets": sets}
 
 
+def cover(i):
+    return "https://image.tmdb.org/t/p/w342" + TITLES[i % len(TITLES)][4]
+
+
+def songs(first, many):
+    return [{"id": first + i, "title": f"Song {first + i}", "artist": f"The Band {i % 4 + 1}", "album": "An album", "album_id": 50 + i, "cover": cover(i), "seconds": 200} for i in range(many)]
+
+
+def book(i):
+    return {"key": f"b{i}", "name": f"Book {i}", "author": f"Writer {i % 3 + 1}", "year": 2020, "cover": cover(i), "line": f"The Tide, book {i + 2}", "desc": "A quiet book about the sea."}
+
+
+def manga(i):
+    return {"id": i + 1, "name": f"Manga {i + 1}", "cover": cover(i), "year": 2020, "desc": "A story."}
+
+
+def anime(i):
+    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "TV", "year": 2026, "score": 80, "malScore": 8.1, "episodes": 12,
+            "status": "RELEASING", "cover": cover(i), "banner": None, "story": "A story.", "age": "R+" if i % 7 == 4 else "PG-13"}
+
+
+def lists(path, query):
+    """Requests' music, books, manga and anime lists, which Tower makes; None = not one of them"""
+    if path == "/api/music/discover":
+        return {"songs": songs(1, 20), "trending": [{"id": 1, "genre": "Rock", "songs": songs(30, 20)}], "new": [], "picks": [], "artists": [], "albums": [],
+                "because": [{"artist": "The Band 1", "played": True, "song": "Song 1", "songs": songs(60, 6)}], "genres": [{"id": 1, "name": "Rock"}, {"id": 2, "name": "Pop"}, {"id": 3, "name": "Jazz"}]}
+    if path == "/api/music/status":
+        return {"requests": [], "playlists": [], "problems": []}
+    if path == "/api/books/discover":
+        return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
+            {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
+            {"key": "genres", "title": "Genres", "genres": [{"slug": "f", "name": "Fantasy", "color": "#333344"}, {"slug": "r", "name": "Romance", "color": "#443333"}]}]}
+    if path in ("/api/books/requests", "/api/books/manga/requests"):
+        return {"mine": [], "waiting": [], "others": [], "connected": True}
+    if path == "/api/books/manga/discover":
+        return {"rows": [{"name": "Trending", "items": [manga(i) for i in range(20)]}, {"name": "Popular", "items": [manga(i) for i in range(20, 40)]}], "genres": ["Action", "Comedy", "Romance"]}
+    if path == "/api/books/manga/genre":
+        return {"items": [manga(i) for i in range(20)]}
+    if path == "/api/anime/requests":
+        first = {"top": 0, "upcoming": 40}.get(query.get("list", [""])[0], 100)
+        return {"items": [] if query.get("list") == ["week"] else [anime(first + i) for i in range(30)]}
+    return None
+
+
 class Front(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -156,6 +200,9 @@ class Front(BaseHTTPRequestHandler):
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no":
             return self.say(200, b'{"ok": true}', [("Content-Type", "application/json")])
+        listed = lists(at.path, parse_qs(at.query)) if self.command == "GET" else None
+        if listed is not None:
+            return self.say(200, json.dumps(listed).encode(), [("Content-Type", "application/json")])
         skip = ("host", "connection", "accept-encoding", "content-length")
         ask = urllib.request.Request(BEHIND[self.server.server_port] + self.path, data=body or None, method=self.command, headers={k: v for k, v in self.headers.items() if k.lower() not in skip})
         try:

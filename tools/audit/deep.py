@@ -628,7 +628,7 @@ def requests():
     time.sleep(10)
     j.step("rq-for-you")
     if tv:
-        d.key("DPAD_DOWN", wait=2)
+        # (it opens on the first cover, not on the words)
         d.key("DPAD_RIGHT", wait=2.5)
         j.step("rq-for-you-lit")
         d.key("DPAD_CENTER", wait=2)
