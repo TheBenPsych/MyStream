@@ -161,7 +161,7 @@ def lists(path, query):
         song = {"artist": "The Band 1", "album": "An album", "bar": 0, "bad": False, "can_retry": True, "why": ""}
         return {"requests": [
             dict(song, id="m1", kind="album", title="Low Season", cover=cover(4), words="Looking for a good copy", pill="looking", who="demo", days=2, ready=False, waiting=False),
-            dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", who="demo", days=1, ready=True, waiting=False),
+            dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", state="ready", who="demo", days=1, ready=True, waiting=False),
             dict(song, id="m3", kind="song", title="Static", cover=cover(2), words="Asked", pill="asked", who="Ann", days=0, ready=False, waiting=True)],
             "playlists": [], "problems": []}
     if path == "/api/books/discover":

@@ -45,6 +45,7 @@ js/media.js
 js/music.js
 js/player.js
 js/reader.js
+js/asks.js
 js/foryou.js
 js/requests.js
 js/search.js
