@@ -4473,13 +4473,13 @@ html.touch .np .volw { display: none; }
   .np-main { display: contents; }
   .np-song, .np.words .np-song { flex-direction: column; align-items: flex-start; gap: 18px; }
   .np-cover, .np.words .np-cover { width: 100%; max-width: min(100%, 44vh); margin: 0 auto; }
-  .np-t, .np.words .np-t { font-size: 28px; margin-bottom: 6px; -webkit-line-clamp: 2; }
+  .np-t, .np.words .np-t { font-size: var(--fs-5); margin-bottom: 6px; -webkit-line-clamp: 2; }
   .np-a { font-size: var(--fs-3); }
   .np-song { flex: none; order: 1; } .np-prog { order: 2; } .np-round { order: 3; } .np-side { order: 4; }
   .np-side, .np.words .np-side { flex: none; width: 100%; }
   .np-tabs { overflow-x: auto; scrollbar-width: none; } .np-tab { flex: none; max-width: 46vw; }
   .np-body { overflow: visible; } .np-words { height: 60vh; }
-  .np.words .np-ly { font-size: 28px; }
+  .np.words .np-ly { font-size: var(--fs-5); }
   .np-line { height: 48px; }
   .np-round { flex-wrap: wrap; gap: 14px 0; } .np-round .np-rb { width: 20%; } .np-gap { display: none; }
 }
