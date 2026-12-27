@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -42,7 +43,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalContentColor
@@ -177,7 +177,7 @@ internal fun AsksBoardPage(
                 listOf(
                     BoardButton(filters.who ?: "Everyone") { asking = WHO },
                     BoardButton(filters.kind ?: "All kinds") { asking = KIND },
-                    BoardButton("Auto-yes", filters.onAutoYes),
+                    BoardButton("Who gets a yes", filters.onAutoYes),
                 )
             },
         empty = if (filters?.who != null || filters?.kind != null) "Nothing here with these choices." else null,
@@ -620,8 +620,8 @@ private fun PlaceNames() {
                     color = BenflixColors.Muted,
                     maxLines = 1,
                     softWrap = false,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+                    // (a name a hair wider than its place stays whole, over the middle of its dot)
+                    modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                 )
             }
         }

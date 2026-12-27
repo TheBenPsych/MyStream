@@ -766,6 +766,7 @@ internal fun AnimeShelf(
             val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
             CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
                 LazyColumn(
+                    state = rememberRowsUnderAsks(yourAsks.isNotEmpty(), litRow),
                     verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },

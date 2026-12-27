@@ -71,7 +71,7 @@ def asks():
             media["downloadStatus"] = [{"title": row[2], "size": 1000, "sizeLeft": 1000 - percent * 10, "status": "downloading", "timeLeft": "00:20:00"}]
         out.append({
             "id": n + 1, "status": answer, "type": row[1], "media": media, "createdAt": stamp(days), "updatedAt": stamp(days), "is4k": False,
-            "requestedBy": {"id": ME if who == "demo" else 20 + n, "displayName": who, "jellyfinUsername": who},
+            "requestedBy": {"id": ME if who == "demo" else 20 + n, "displayName": who, "username": who, "jellyfinUsername": who},
             "seasons": [{"id": n + 1, "seasonNumber": 1, "status": answer}] if row[1] == "tv" else [],
         })
     return out

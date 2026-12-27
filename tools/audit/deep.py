@@ -636,6 +636,8 @@ def requests():
         if MODE == "tv" and word == "Shows":
             d.key("BACK", wait=1.5)
         n = d.find(d.dump(), rf"^{word}\b")
+        if n is None and word == "Manage":
+            n = d.find(d.dump(), r"waiting for you$")
         if n is None:
             note(f"Requests: no word {word} on the page")
             continue

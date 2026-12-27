@@ -555,7 +555,8 @@ internal fun RequestsPillBar(
         horizontalArrangement =
             Arrangement.spacedBy(
                 if (GlowfinTheme.calm) {
-                    2.dp
+                    // (eight words, the count and the clock just fit on one line)
+                    0.dp
                 } else if (wide) {
                     8.dp
                 } else {

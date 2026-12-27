@@ -15,13 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -288,7 +291,7 @@ internal fun rememberAskCards(
                 AskCard(
                     key = "ask-${entry.request.id ?: item.id}",
                     title = item.title.orEmpty(),
-                    facts = listOfNotNull(item.releaseDate?.year?.toString(), entry.manageKindOne()).joinToString(" · "),
+                    facts = listOfNotNull(entry.manageKindOne(), item.releaseDate?.year?.toString()).joinToString(" · "),
                     where =
                         entry.askWhere(
                             cantFind = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] },
@@ -483,9 +486,29 @@ internal fun RequestTop(
     }
 }
 
+/**
+ * Where a tab's rows are. Your asks arrive a moment after the other rows and go above them, and a list keeps showing the
+ * row it was on: so it goes back up to show them, unless you are already in the rows.
+ */
+@Composable
+internal fun rememberRowsUnderAsks(
+    hasAsks: Boolean,
+    lit: LitRow,
+): LazyListState {
+    val rows = rememberLazyListState()
+    var had by remember { mutableStateOf(hasAsks) }
+    LaunchedEffect(hasAsks) {
+        if (hasAsks && !had && !lit.isIn && rows.firstVisibleItemIndex <= 1) rows.scrollToItem(0)
+        had = hasAsks
+    }
+    return rows
+}
+
 /** Which row of a tab the remote is on */
 internal class LitRow {
     private val key = mutableStateOf<String?>(null)
+
+    val isIn: Boolean get() = key.value != null
 
     fun dims(row: String): Boolean = key.value != null && key.value != row
 
