@@ -45,6 +45,8 @@ class TabBarRuleTest {
                 "ChannelHub.kt",
                 // The side guide's types sit in a plain column right above its channel list
                 "ChannelSideGuide.kt",
+                // "Back to your picks", the one word at the top of a set's page on a phone (a TV uses Back)
+                "RequestsForYou.kt",
             )
     }
 }

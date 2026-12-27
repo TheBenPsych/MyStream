@@ -47,6 +47,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rememberBigPicture
+import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -141,9 +142,16 @@ internal fun RequestsBrowse(
     top: Dp,
 ) {
     val head = remember(kind) { BrowseHead(kind, onKind) }
+    val covers = remember { FocusRequester() }
     CompositionLocalProvider(LocalBrowseHead provides head) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().onFocusChanged { head.inCovers = it.hasFocus }) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onFocusChanged { head.inCovers = it.hasFocus }
+                    .focusRequester(covers)
+                    .focusGroup(),
+            ) {
                 key(kind) {
                     when (kind) {
                         BrowseKind.MOVIES -> FindShelf(FindSection.MOVIES, viewModel, top)
@@ -159,6 +167,7 @@ internal fun RequestsBrowse(
                 // (see-through, not gone, while the remote is in the covers: Up from them comes back to it)
                 KindsAndWords(
                     head = head,
+                    covers = covers,
                     modifier =
                         Modifier
                             .padding(top = top)
@@ -173,9 +182,12 @@ internal fun RequestsBrowse(
 @Composable
 private fun KindsAndWords(
     head: BrowseHead,
+    /** What is under them: they lie over the covers' page, so Down has to be told where to go (the tab bar rule) */
+    covers: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val picked = remember { FocusRequester() }
+    val words = remember { FocusRequester() }
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxWidth().padding(top = 4.dp),
@@ -186,6 +198,7 @@ private fun KindsAndWords(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = BenflixSpace.tvEdge)
+                    .tabLineDown { if (head.words.isEmpty()) covers else words }
                     .focusRestorer(picked)
                     .focusGroup(),
         ) {
@@ -199,18 +212,21 @@ private fun KindsAndWords(
                 )
             }
         }
-        WordsRow(head)
+        WordsRow(head, Modifier.tabLineDown(covers).focusRequester(words))
     }
 }
 
 @Composable
-private fun WordsRow(head: BrowseHead) {
+private fun WordsRow(
+    head: BrowseHead,
+    modifier: Modifier = Modifier,
+) {
     if (head.words.isEmpty()) return
     val first = remember { FocusRequester() }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = BenflixSpace.tvEdge),
-        modifier = Modifier.focusRestorer(first),
+        modifier = modifier.focusRestorer(first).focusGroup(),
     ) {
         items(head.words, key = { it.label }) { word ->
             WordButton(word, if (word === head.words.firstOrNull()) Modifier.focusRequester(first) else Modifier)
