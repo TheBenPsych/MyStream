@@ -64,6 +64,7 @@ import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.TapAgainTop
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -274,6 +275,7 @@ fun MusicDoorPage(
     val here = rememberHere()
     // Back (approved dr-p-back): first up to the first mix, then out of Music
     val listState = rememberLazyListState()
+    if (frame.section == DOOR_HOME) TapAgainTop(listState)
     var topRequest by remember { mutableIntStateOf(0) }
     // The card focus goes back to: the row you were on (found by name, so rows loading in above it don't move
     // you) and the card in your spot. Read again every time the rows change.

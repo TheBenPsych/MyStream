@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -341,73 +339,6 @@ private fun LocalContentColorOrWhite(): Color = androidx.tv.material3.LocalConte
 private val MANAGE_GLASS = Color(0x660B0D1A)
 private val MANAGE_PICKED = Color(0xEBFFFFFF)
 private val MANAGE_EDGE = Color(0x24FFFFFF)
-
-/**
- * Glowfin new look (Ben approved 2026-11-22): on a TV the board's rows sit on the left and the request you're on
- * fills the right side, its art behind the page and its details beside the rows: who asked and when, their note,
- * and why it's stuck. On phones the rows keep the whole width, like before.
- */
-@Composable
-internal fun ManageFrame(
-    on: Boolean,
-    art: String?,
-    side: @Composable () -> Unit,
-    content: @Composable (Modifier) -> Unit,
-) {
-    if (!on) {
-        content(Modifier.fillMaxSize())
-        return
-    }
-    Box(Modifier.fillMaxSize()) {
-        RequestArtUrl(art)
-        Row(Modifier.fillMaxSize()) {
-            // Ben 2026-11-23: more room for the board (its names were cut off), the details still fit on the right
-            Box(Modifier.weight(0.68f).fillMaxHeight()) { content(Modifier.fillMaxSize()) }
-            Box(
-                Modifier
-                    .weight(0.32f)
-                    .fillMaxHeight()
-                    .padding(start = 18.dp, end = 32.dp, top = 112.dp),
-            ) { side() }
-        }
-    }
-}
-
-/** What the right side says about the request you're on */
-internal class ManageShown(
-    val key: String,
-    val art: String?,
-    val title: String,
-    val facts: String,
-    val tag: RqTag,
-    val story: String?,
-    /** "Why: no copies found yet", "Mia asked on Nov 17 · you said yes", the note they left */
-    val lines: List<String>,
-)
-
-@Composable
-internal fun ManageSide(shown: ManageShown?) {
-    if (shown == null) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RequestTopText(
-            title = shown.title,
-            facts = shown.facts,
-            tags = listOf(shown.tag),
-            story = shown.story,
-            hint = null,
-        )
-        shown.lines.forEach {
-            Text(
-                text = it,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.Medium,
-                color = Glowfin.Text.copy(alpha = 0.8f),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
 
 /** A chip that shows which one is picked */
 @Composable

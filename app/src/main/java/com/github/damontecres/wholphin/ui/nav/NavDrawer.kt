@@ -534,7 +534,7 @@ fun NavDrawer(
     LaunchedEffect(destination) { downloadsOpen = false }
 
     val onClickSearch = {
-        viewModel.navigationManager.navigateTo(Destination.Search())
+        viewModel.navigationManager.navigateTo(destination.search())
     }
     val onClickProfile = {
         if (easy) {
@@ -957,7 +957,14 @@ fun NavDrawer(
                         selected = if (moreOpen) TAB_MORE else phoneTabFor(litAs, tabs),
                         moreDot = updateAlert && !kids,
                         onTab = { tab ->
+                            val sameHome = tab.key == TAB_HOME && destination is Destination.Home
+                            val sameDoor = tab.door != null && destination.isDoorRoot() && destination.door() == tab.door
                             when {
+                                // Easier to use 27 (Ben 2026-12-26): far down the page you're in, the first tap goes to its top
+                                !moreOpen && (sameHome || sameDoor) && TapAgain.toTop() -> {
+                                    Unit
+                                }
+
                                 tab.key == TAB_HOME -> {
                                     moreOpen = false
                                     nav.goToHome()
@@ -1070,7 +1077,7 @@ fun NavDrawer(
             profileItems = profileItems,
             minutesWatched = minutes,
             onHome = { nav.goToHome() },
-            onSearch = { fromMenu(Destination.Search()) },
+            onSearch = { fromMenu(destination.search()) },
             onRequests = { fromMenu(Destination.Requests) },
             onPlace = goPlace,
             onItem = { nav.navigateTo(it.destination()) },
@@ -1239,6 +1246,9 @@ internal val APP_PROBLEMS =
         "The app closed by itself",
         "Something else",
     )
+
+/** Search from the side menu: on Requests it looks for things to ask for (its own Search word is gone from the top) */
+private fun Destination.search() = Destination.Search(requests = this is Destination.Requests)
 
 /**
  * Report this page (R2): where the report was sent from, in words, with the title lit on screen.
