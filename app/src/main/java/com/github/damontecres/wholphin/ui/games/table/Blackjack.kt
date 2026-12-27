@@ -3,24 +3,25 @@ package com.github.damontecres.wholphin.ui.games.table
 import kotlin.random.Random
 
 /**
- * Blackjack with pretend chips only (Ben 2026-12-03). Glowfin is always the dealer. Everyone starts with 1,000 chips
- * and a night is [handsPerNight] hands; most chips at the end wins.
+ * Blackjack with pretend chips only (Ben 2026-12-03). Glowfin is always the dealer. Everyone starts with 100 chips
+ * and a game is [handsPerNight] hands; most chips at the end wins.
  *
- * Each hand: everyone bets at once, then two cards each and two for the dealer (one face down). Seats take turns:
- * Hit, Stand, Double (first two cards) or Split (a pair, once). Blackjack pays 3 to 2, the dealer stands on 17,
+ * Each hand: everyone bets, then two cards each and two for the dealer (one face down). Seats take turns: take a card,
+ * stay, double the bet (first two cards) or split (a pair, once). Blackjack pays 3 to 2, the dealer stands on 17,
  * no insurance.
  */
 class Blackjack(
     override val names: List<String>,
     private val random: Random = Random.Default,
-    start: Int = 1000,
-    val handsPerNight: Int = 15,
+    start: Int = 100,
+    val handsPerNight: Int = 10,
 ) : CardGame {
     override val seats = names.size
+    override val secret = false
     val chips = IntArray(seats) { start }
 
-    /** The bet a seat is choosing (kept from the last hand) */
-    val pending = IntArray(seats) { minOf(25, start) }
+    /** What each seat bet on this hand */
+    private val bets = IntArray(seats)
     private val betIn = BooleanArray(seats)
     private val playing = BooleanArray(seats)
 
@@ -58,8 +59,7 @@ class Blackjack(
     private fun startBetting() {
         if (handNo >= handsPerNight || chips.all { it <= 0 }) {
             phase = Phase.OVER
-            val top = chips.max()
-            message = if (handNo >= handsPerNight) "That's the night! Most chips: $top" else "Everyone is out of chips"
+            message = if (handNo >= handsPerNight) "That was the last hand." else "Everyone is out of chips."
             return
         }
         if (shoe.size < 52) newShoe()
@@ -70,13 +70,12 @@ class Blackjack(
             stakes[s].clear()
             cur[s] = 0
             won[s] = 0
-            pending[s] = pending[s].coerceIn(minOf(10, chips[s]), maxOf(0, chips[s]))
-            if (pending[s] == 0 && chips[s] > 0) pending[s] = minOf(10, chips[s])
+            bets[s] = 0
         }
         dealer.clear()
         toAct = -1
         phase = Phase.BET
-        message = "Hand ${handNo + 1} of $handsPerNight. Place your bets."
+        message = ""
     }
 
     private fun deal() {
@@ -84,8 +83,8 @@ class Blackjack(
         for (s in 0 until seats) {
             playing[s] = betIn[s]
             if (!playing[s]) continue
-            chips[s] -= pending[s]
-            stakes[s].add(pending[s])
+            chips[s] -= bets[s]
+            stakes[s].add(bets[s])
             hands[s].add(mutableListOf())
         }
         repeat(2) {
@@ -93,7 +92,7 @@ class Blackjack(
             dealer.add(draw())
         }
         if (isBlackjack(dealer)) {
-            message = "Dealer has blackjack"
+            message = "Glowfin has blackjack."
             return settle()
         }
         toAct = -1
@@ -137,7 +136,7 @@ class Blackjack(
             while (total(dealer).first < 17) dealer.add(draw())
         }
         val d = total(dealer).first
-        message = if (d > 21) "Dealer busts with $d" else "Dealer has $d"
+        message = if (d > 21) "Glowfin went over 21 with $d." else "Glowfin has $d."
         settle()
     }
 
@@ -172,7 +171,7 @@ class Blackjack(
     override fun hand(seat: Int): List<Card> =
         when {
             hands[seat].isEmpty() -> emptyList()
-            phase == Phase.PLAY && seat == toAct -> hands[seat][cur[seat].coerceAtMost(hands[seat].size - 1)]
+            phase == Phase.PLAY && seat == toAct -> hands[seat][cur[seat].coerceAtMost(hands[seat].size - 1)].toList()
             else -> hands[seat].flatten()
         }
 
@@ -183,24 +182,19 @@ class Blackjack(
         return when (phase) {
             Phase.BET -> {
                 if (betIn[seat] || chips[seat] <= 0) return null
-                val p = pending[seat]
-                val buttons = mutableListOf<SeatButton>()
-                if (p > 0) buttons.add(SeatButton("bet", "Bet $p"))
-                CHIPS.filter { p + it <= chips[seat] }.forEach { buttons.add(SeatButton("+$it", "+$it")) }
-                if (p == 0 && chips[seat] < CHIPS.first()) buttons.add(SeatButton("+${chips[seat]}", "All in (${chips[seat]})"))
-                if (p > 0) buttons.add(SeatButton("clear", "Clear"))
-                SeatTurn("Place your bet · ${chips[seat]} chips", buttons = buttons)
+                val all = chips[seat]
+                val buttons = BETS.filter { it < all }.map { SeatButton("bet$it", "Bet $it") } + SeatButton("bet$all", "Bet all $all")
+                SeatTurn("How much do you bet?", buttons = buttons)
             }
 
             Phase.PLAY -> {
                 if (seat != toAct || cur[seat] >= hands[seat].size) return null
                 val h = hands[seat][cur[seat]]
                 val stake = stakes[seat][cur[seat]]
-                val buttons = mutableListOf(SeatButton("hit", "Hit"), SeatButton("stand", "Stand"))
-                if (h.size == 2 && chips[seat] >= stake) buttons.add(SeatButton("double", "Double"))
-                if (canSplit(seat)) buttons.add(SeatButton("split", "Split"))
-                val which = if (hands[seat].size > 1) " (hand ${cur[seat] + 1} of ${hands[seat].size})" else ""
-                SeatTurn("${totalName(h)} vs the dealer's ${up?.label ?: ""}$which", buttons = buttons)
+                val buttons = mutableListOf(SeatButton("hit", "Take a card"), SeatButton("stand", "Stay"))
+                if (h.size == 2 && chips[seat] >= stake) buttons.add(SeatButton("double", "Double the bet"))
+                if (canSplit(seat)) buttons.add(SeatButton("split", "Split the pair"))
+                SeatTurn("Closest to 21 wins", buttons = buttons)
             }
 
             else -> {
@@ -222,23 +216,12 @@ class Blackjack(
         val t = turn(seat) ?: return false
         if (t.buttons.none { it.id == button }) return false
         if (phase == Phase.BET) {
-            when (button) {
-                "bet" -> {
-                    betIn[seat] = true
-                    message = "${names[seat]} bets ${pending[seat]}"
-                    if ((0 until seats).all { betIn[it] || chips[it] <= 0 }) {
-                        phase = Phase.PLAY
-                        deal()
-                    }
-                }
-
-                "clear" -> {
-                    pending[seat] = 0
-                }
-
-                else -> {
-                    pending[seat] += button.removePrefix("+").toInt()
-                }
+            bets[seat] = button.removePrefix("bet").toInt()
+            betIn[seat] = true
+            message = "${names[seat]} bet ${bets[seat]}."
+            if ((0 until seats).all { betIn[it] || chips[it] <= 0 }) {
+                phase = Phase.PLAY
+                deal()
             }
             return true
         }
@@ -248,12 +231,12 @@ class Blackjack(
             "hit" -> {
                 h.add(draw())
                 val n = total(h).first
-                message = if (n > 21) "${names[seat]} busts with $n" else "${names[seat]} hits: ${totalName(h)}"
+                message = if (n > 21) "${names[seat]} went over 21 with $n." else "${names[seat]} took a card and has $n."
                 if (n >= 21) nextHand(seat)
             }
 
             "stand" -> {
-                message = "${names[seat]} stands on ${total(h).first}"
+                message = "${names[seat]} stays on ${total(h).first}."
                 nextHand(seat)
             }
 
@@ -261,7 +244,7 @@ class Blackjack(
                 chips[seat] -= stakes[seat][i]
                 stakes[seat][i] *= 2
                 h.add(draw())
-                message = "${names[seat]} doubles: ${totalName(h)}"
+                message = "${names[seat]} doubled the bet and has ${total(h).first}."
                 nextHand(seat)
             }
 
@@ -272,7 +255,7 @@ class Blackjack(
                 stakes[seat].add(stakes[seat][0])
                 h.add(draw())
                 second.add(draw())
-                message = "${names[seat]} splits"
+                message = "${names[seat]} split the pair."
                 if (h[0].rank == 1) {
                     // Split aces get one card each
                     cur[seat] = hands[seat].size
@@ -293,84 +276,63 @@ class Blackjack(
 
     override val over: Boolean get() = phase == Phase.OVER
 
-    override fun seatLine(seat: Int): String {
-        val c = commas(chips[seat])
-        return when {
-            (phase == Phase.BET || phase == Phase.OVER) && chips[seat] <= 0 -> {
-                "out of chips"
-            }
+    // ---------- what the table shows ----------
 
-            phase == Phase.BET || phase == Phase.OVER -> {
-                if (betIn[seat]) "bet ${pending[seat]} · $c" else "choosing… · $c"
-            }
+    /** A seat's hands: none before the cards are dealt, two after a split. Copies, so the screen draws a new card. */
+    fun handsOf(seat: Int): List<List<Card>> = hands[seat].map { it.toList() }
 
-            !playing[seat] -> {
-                if (chips[seat] <= 0) "out of chips" else "sitting out · $c"
-            }
+    /** Which of its hands [seat] is playing, or -1 */
+    fun playingHand(seat: Int): Int = if (phase == Phase.PLAY && seat == toAct) cur[seat] else -1
 
-            phase == Phase.RESULT -> {
+    val betting: Boolean get() = phase == Phase.BET
+
+    /** The dealer's cards that lie face up */
+    val dealerShows: List<Card> get() = if (phase == Phase.PLAY) listOfNotNull(up) else dealer.toList()
+
+    val dealerHides: Boolean get() = phase == Phase.PLAY
+
+    /** "18", or "14 and 20" after a split */
+    fun totals(seat: Int): String = hands[seat].joinToString(" and ") { total(it).first.toString() }
+
+    /** Next to a seat's cards: what it bet, or how the hand ended */
+    fun handLine(seat: Int): String =
+        when {
+            phase == Phase.RESULT && playing[seat] -> {
                 when {
-                    hands[seat].size == 1 && isBlackjack(hands[seat][0]) && won[seat] > 0 -> "Blackjack! +${won[seat]} · $c"
-                    won[seat] > 0 -> "won ${won[seat]} · $c"
-                    won[seat] < 0 -> "lost ${-won[seat]} · $c"
-                    else -> "push · $c"
+                    won[seat] > 0 && hands[seat].size == 1 && isBlackjack(hands[seat][0]) -> "Blackjack! Won ${won[seat]}"
+                    won[seat] > 0 -> "Won ${won[seat]}"
+                    won[seat] < 0 -> "Lost ${-won[seat]}"
+                    else -> "A tie"
                 }
             }
 
+            stakes[seat].isNotEmpty() -> {
+                "Bet ${stakes[seat].sum()}"
+            }
+
+            betIn[seat] -> {
+                "Bet ${bets[seat]}"
+            }
+
             else -> {
-                val totals =
-                    hands[seat].joinToString(" / ") { h ->
-                        when {
-                            hands[seat].size == 1 && isBlackjack(h) -> "Blackjack!"
-                            total(h).first > 21 -> "bust"
-                            else -> total(h).first.toString()
-                        }
-                    }
-                "$totals · bet ${stakes[seat].sum()}"
-            }
-        }
-    }
-
-    override fun center(): TableCenter =
-        when (phase) {
-            Phase.BET, Phase.OVER -> {
-                TableCenter(label = "Hand ${minOf(handNo + 1, handsPerNight)} of $handsPerNight · blackjack pays 3 to 2")
-            }
-
-            Phase.PLAY -> {
-                TableCenter(
-                    shared = listOfNotNull(up),
-                    hidden = if (dealer.size > 1) 1 else 0,
-                    label = "Dealer shows ${up?.let { if (it.rank == 1) "an ace" else value(it).toString() } ?: ""}",
-                    reveal = reveals(),
-                )
-            }
-
-            Phase.RESULT -> {
-                TableCenter(
-                    shared = dealer.toList(),
-                    label = if (isBlackjack(dealer)) "Dealer has blackjack" else "Dealer has ${total(dealer).first}",
-                    reveal = reveals(),
-                )
+                ""
             }
         }
 
-    private fun reveals(): Map<Int, List<Card>> = (0 until seats).filter { playing[it] }.associateWith { hands[it].flatten() }
+    override fun seatLine(seat: Int): String = if (chips[seat] <= 0 && bets[seat] == 0) "Out of chips" else chipsLine(seat) + " left"
 
-    override fun results(): List<String> =
-        (0 until seats).sortedByDescending { chips[it] }.map { "${names[it]}: ${commas(chips[it])} chips" }
+    private fun chipsLine(seat: Int): String = if (chips[seat] == 1) "1 chip" else "${commas(chips[seat])} chips"
 
-    override fun winners(): Set<Int> {
-        val top = chips.max()
-        return (0 until seats).filter { chips[it] == top }.toSet()
-    }
+    override fun score(seat: Int): Int = chips[seat]
+
+    override fun endLine(seat: Int): String = chipsLine(seat)
 
     // ---------- Glowfin: the textbook way ----------
 
     override fun glowfin(seat: Int): Pair<String, List<Int>>? {
         val t = turn(seat) ?: return null
         val ids = t.buttons.map { it.id }
-        if (phase == Phase.BET) return (if ("bet" in ids) "bet" else ids.first()) to emptyList()
+        if (phase == Phase.BET) return (if (chips[seat] > 60) "bet20" else ids.first()) to emptyList()
         val h = hands[seat][cur[seat]]
         val (n, soft) = total(h)
         val d = up?.let { value(it) } ?: 10
@@ -395,7 +357,7 @@ class Blackjack(
 
     companion object {
         const val DECKS = 4
-        val CHIPS = listOf(10, 25, 50, 100)
+        val BETS = listOf(10, 20, 50)
 
         /** A card's count: aces 11 (or 1), faces 10 */
         fun value(c: Card): Int =
@@ -429,16 +391,5 @@ class Blackjack(
             }
 
         fun isBlackjack(cards: List<Card>): Boolean = cards.size == 2 && total(cards).first == 21
-
-        /** "16", "Soft 17", "Blackjack!" or "Bust (24)" */
-        fun totalName(cards: List<Card>): String {
-            val (n, soft) = total(cards)
-            return when {
-                isBlackjack(cards) -> "Blackjack!"
-                n > 21 -> "Bust ($n)"
-                soft && n < 21 -> "Soft $n"
-                else -> n.toString()
-            }
-        }
     }
 }

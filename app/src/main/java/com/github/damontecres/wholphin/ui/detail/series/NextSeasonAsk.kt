@@ -170,15 +170,28 @@ class NextSeasonAskViewModel
 private fun seasonWords(seasons: List<Int>): String =
     if (seasons.size == 1) "Season ${seasons.first()}" else "Seasons ${seasons.first()} to ${seasons.last()}"
 
+/** The day a show's next episode comes out, or null when it isn't known */
+@Composable
+internal fun rememberNextAir(
+    seriesId: UUID,
+    viewModel: NextSeasonAskViewModel = hiltViewModel(key = "next-season-$seriesId"),
+): LocalDate? {
+    LaunchedEffect(seriesId) { viewModel.load(seriesId) }
+    return viewModel.nextAir.collectAsState().value
+}
+
 @Composable
 fun NextSeasonAsk(
     seriesId: UUID,
     modifier: Modifier = Modifier,
+    /** Also say when the next episode comes out (a show's own page says it in its facts at the top) */
+    sayWhen: Boolean = true,
     viewModel: NextSeasonAskViewModel = hiltViewModel(key = "next-season-$seriesId"),
 ) {
     LaunchedEffect(seriesId) { viewModel.load(seriesId) }
     val next by viewModel.next.collectAsState()
-    val nextAir by viewModel.nextAir.collectAsState()
+    val airs by viewModel.nextAir.collectAsState()
+    val nextAir = airs.takeIf { sayWhen }
     val seasons = next?.seasons
     if (nextAir == null && seasons == null) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
@@ -212,7 +225,7 @@ fun NextSeasonAsk(
 }
 
 /** "today", "tomorrow", "Thursday, Nov 6" (this week) or "Nov 20" */
-private fun airDayWords(date: LocalDate): String {
+internal fun airDayWords(date: LocalDate): String {
     val today = LocalDate.now()
     val days =
         java.time.temporal.ChronoUnit.DAYS

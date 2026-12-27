@@ -11,6 +11,7 @@ class CrazyEights(
     private val random: Random = Random.Default,
 ) : CardGame {
     override val seats = names.size
+    override val secret = true
     private val hands = List(seats) { mutableListOf<Card>() }
     private val deck = shuffledDeck(random)
     private val pile = mutableListOf<Card>()
@@ -31,12 +32,22 @@ class CrazyEights(
         pile.add(deck.removeAt(first))
         suit = pile.last().suit
         turnSeat = random.nextInt(seats)
-        message = "${names[turnSeat]} goes first"
+        message = "${names[turnSeat]} goes first."
     }
 
-    private val top: Card get() = pile.last()
+    /** The card to match */
+    val top: Card get() = pile.last()
 
-    override fun hand(seat: Int): List<Card> = hands[seat]
+    /** The suit to match, which an 8 can change */
+    val matching: Int get() = suit
+
+    /** An 8 was played and its player picks the new suit */
+    val pickingSuit: Boolean get() = choosing
+
+    val deckLeft: Int get() = deck.size
+
+    // A copy: the screen only draws a list again when it is another list
+    override fun hand(seat: Int): List<Card> = hands[seat].toList()
 
     private fun fits(c: Card) = c.rank == 8 || c.suit == suit || c.rank == top.rank
 
@@ -59,10 +70,7 @@ class CrazyEights(
                     (0..3).map {
                         SeatButton(
                             "suit$it",
-                            Card.SUITS[it] + " " +
-                                SUIT_NAMES[it].replaceFirstChar { c ->
-                                    c.uppercase()
-                                },
+                            SUIT_NAMES[it].replaceFirstChar { c -> c.uppercase() },
                         )
                     },
             )
@@ -72,15 +80,15 @@ class CrazyEights(
         val canDraw = !drew && (deck.isNotEmpty() || pile.size > 1)
         return SeatTurn(
             if (ok.isEmpty()) {
-                if (canDraw) "Nothing fits. Draw a card." else "Nothing fits. Pass."
+                if (canDraw) "Nothing fits. Draw a card." else "Nothing fits. Let the next player go."
             } else {
-                "Match ${Card.SUITS[suit]} or ${top.rankName}, or play an 8"
+                "The bright cards can be played"
             },
             ok,
             listOfNotNull(
                 SeatButton("play", "Play", 1),
-                if (canDraw) SeatButton("draw", "Draw") else null,
-                if (!canDraw) SeatButton("pass", "Pass") else null,
+                if (canDraw) SeatButton("draw", "Draw a card") else null,
+                if (!canDraw) SeatButton("pass", "Next player") else null,
             ),
         )
     }
@@ -98,7 +106,7 @@ class CrazyEights(
                 val c = hands[seat].removeAt(i)
                 pile.add(c)
                 suit = c.suit
-                message = "${names[seat]} played ${c.label}"
+                message = "${names[seat]} played the ${c.spoken}."
                 if (hands[seat].isEmpty()) {
                     winner = seat
                     message = "${names[seat]} is out of cards!"
@@ -116,11 +124,11 @@ class CrazyEights(
                 hands[seat].add(deck.removeAt(deck.size - 1))
                 hands[seat].sortHand()
                 drew = true
-                message = "${names[seat]} drew a card"
+                message = "${names[seat]} drew a card."
             }
 
             "pass" -> {
-                message = "${names[seat]} passed"
+                message = "${names[seat]} couldn't play."
                 next()
             }
 
@@ -128,7 +136,7 @@ class CrazyEights(
                 if (!button.startsWith("suit")) return false
                 suit = button.removePrefix("suit").toIntOrNull()?.takeIf { it in 0..3 } ?: return false
                 choosing = false
-                message = "${names[seat]} changed the suit to ${Card.SUITS[suit]}"
+                message = "${names[seat]} changed the suit to ${SUIT_NAMES[suit]}."
                 next()
             }
         }
@@ -146,18 +154,11 @@ class CrazyEights(
 
     override val over: Boolean get() = winner >= 0
 
-    override fun seatLine(seat: Int): String = "${hands[seat].size} cards"
+    override fun seatLine(seat: Int): String = cardsLine(hands[seat].size)
 
-    override fun center(): TableCenter =
-        TableCenter(
-            shared = listOf(top),
-            deck = deck.size,
-            label = if (suit != top.suit) "The suit is now ${Card.SUITS[suit]}" else "",
-        )
+    override fun score(seat: Int): Int = hands.maxOf { it.size } - hands[seat].size
 
-    override fun results(): List<String> = (0 until seats).sortedBy { hands[it].size }.map { "${names[it]}: ${hands[it].size} cards left" }
-
-    override fun winners(): Set<Int> = setOf(winner)
+    override fun endLine(seat: Int): String = if (hands[seat].isEmpty()) "Out of cards" else cardsLine(hands[seat].size) + " left"
 
     override fun glowfin(seat: Int): Pair<String, List<Int>>? {
         val t = turn(seat) ?: return null
