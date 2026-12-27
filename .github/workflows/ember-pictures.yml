@@ -16,7 +16,7 @@ jobs:
         run: |
           set -o pipefail
           export EMBER_OUT=$PWD/ember-pictures
-          ./gradlew testDefaultDebugUnitTest --tests '*EmberPictures' --no-daemon 2>&1 | tee /tmp/b.log || { grep -E '^e: |FAILED|Exception' -A3 /tmp/b.log | head -30 | sed 's/^/::error::/'; exit 1; }
+          ./gradlew testDefaultDebugUnitTest --tests '*Ember*' --no-daemon 2>&1 | tee /tmp/b.log || { grep -E '^e: |FAILED|Exception' -A3 /tmp/b.log | head -30 | sed 's/^/::error::/'; exit 1; }
       - name: Keep them on this branch
         run: |
           git config user.name "games robot"
