@@ -82,7 +82,7 @@
     // Ben 2026-12-18: a Live TV channel you're watching keeps Live TV lit
     if (/^#\/(live|watch\/)/.test(hash)) return "live";
     if (/^#\/(games$|games\?|console\/|game\/|bgame\/)/.test(hash)) return "games";
-    if (/^#\/(music$|msearch|mlibrary|mthemes\/|songs$|liked$|mgrid\/|album\/|artist\/|playlist\/|mix\/|song\/|queue|upnext$)/.test(hash)) return "music";
+    if (/^#\/(music$|newmusic$|msearch|mlibrary|songs$|liked$|mgrid\/|album\/|artist\/|playlist\/|mix\/|song\/|queue|upnext$)/.test(hash)) return "music";
     if (/^#\/(books(\?|\/|$)|book\/)/.test(hash)) return "books";
     return null;
   };
