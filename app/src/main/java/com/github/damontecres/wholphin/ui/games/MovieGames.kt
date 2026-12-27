@@ -63,7 +63,11 @@ enum class MovieGame(
         "A different clue every round. Guess it fast!",
         "Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, " +
             "a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.",
-        listOf("Watch the clue: a picture, a poster, a scene or words.", "Pick the movie from 4, or take two away.", "Three in a row counts double."),
+        listOf(
+            "Watch the clue: a picture, a poster, a scene or words.",
+            "Pick the movie from 4, or take two away.",
+            "Three in a row counts double.",
+        ),
         "1 player",
         "About 3 min",
         "GUESS_THE_MOVIE",

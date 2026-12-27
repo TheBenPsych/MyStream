@@ -42,4 +42,9 @@ internal fun rowPoints(
 internal fun twoToTake(
     choices: List<String>,
     answer: String,
-): Set<String> = choices.filter { it != answer }.shuffled().take(2).toSet()
+): Set<String> =
+    choices
+        .filter { it != answer }
+        .shuffled()
+        .take(2)
+        .toSet()
