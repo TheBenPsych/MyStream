@@ -2,19 +2,16 @@
 
 package com.github.damontecres.wholphin.ui.games.ember
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -27,9 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -44,38 +41,30 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import com.github.damontecres.wholphin.ui.util.Surface
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharedFlow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-// Ember Road's colours: warm night, gold and ember red
-val EmberBg = Color(0xFF120D14)
-val EmberPanel = Color(0xFF231A26)
-val EmberGold = Color(0xFFFFC94D)
-val EmberText = Color(0xFFF3EAD8)
-val EmberDim = Color(0xFFB8A99A)
-val EmberGood = Color(0xFF7BD88F)
-val EmberBad = Color(0xFFFF7A6B)
-
-/** The old-game text box at the bottom of the journey screen */
-val EmberBox = Color(0xFF0D0A10)
-
-/** The little boxes behind each number in the party panel */
-val EmberPanelDark = Color(0xFF17111A)
+// Ember Road's colours are Glowfin's own now (Ben 2026-12-27)
+val EmberBg get() = BenflixColors.PlainPage
+val EmberPanel get() = BenflixColors.Raised
+val EmberGold get() = BenflixColors.Text
+val EmberText get() = BenflixColors.Text
+val EmberDim get() = BenflixColors.Muted
+val EmberGood = Color(0xFF4FE3D3)
+val EmberBad = Color(0xFFFFB4A8)
 
 /** Draws pixel art into a small picture that's blown up with sharp pixels */
 private class BitmapSink(
@@ -151,6 +140,47 @@ fun PixelScene(
         }
     }
 }
+
+/**
+ * A scene as wide as its place, with the sky cut off when there is less room: whatever stands on the road stays in view.
+ *
+ * @param bottom the lowest row of the art to show
+ */
+@Composable
+internal fun WideScene(
+    key: String,
+    opts: SceneOpts,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    bottom: Int = ROAD_ROW,
+) {
+    val tick = rememberTick(animate)
+    val sink = remember { BitmapSink(ImageBitmap(EmberArt.W, EmberArt.H)) }
+    Canvas(modifier.clipToBounds()) {
+        EmberArt.scene(sink, key, tick, opts)
+        // One dot of the art, as big as it has to be to fill the place
+        val dot = maxOf(size.width / EmberArt.W, size.height / bottom)
+        val across = size.width / dot
+        val left =
+            when {
+                opts.creature != null -> (CREATURE_AT - across / 2).coerceIn(0f, EmberArt.W - across)
+                opts.cart -> 0f
+                else -> (EmberArt.W - across) / 2
+            }
+        drawImage(
+            sink.bmp,
+            dstOffset = IntOffset((-left * dot).roundToInt(), (size.height - bottom * dot).roundToInt()),
+            dstSize = IntSize((EmberArt.W * dot).roundToInt(), (EmberArt.H * dot).roundToInt()),
+            filterQuality = FilterQuality.None,
+        )
+    }
+}
+
+/** The road ends here in every scene, and below it there is only more ground */
+private const val ROAD_ROW = 70
+
+/** The middle of whoever you meet */
+private const val CREATURE_AT = 114f
 
 /** A 16 x 16 pixel portrait */
 @Composable
@@ -234,8 +264,8 @@ fun EmberButton(
             ButtonDefaults.colors(
                 containerColor = tint,
                 contentColor = EmberText,
-                focusedContainerColor = EmberGold,
-                focusedContentColor = Color(0xFF1A1010),
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
                 disabledContainerColor = tint.copy(alpha = 0.4f),
                 disabledContentColor = EmberDim.copy(alpha = 0.6f),
             ),
@@ -257,125 +287,6 @@ fun EmberButton(
     }
 }
 
-/**
- * One choice in the text box: a slim row, a ▶ arrow on the one the remote is on (it doesn't grow, so it never
- * spills off the screen), and who voted for it underneath.
- */
-@Composable
-fun ChoiceRow(
-    text: String,
-    onClick: () -> Unit,
-    isTv: Boolean,
-    modifier: Modifier = Modifier,
-    sub: String? = null,
-    picked: Boolean = false,
-    focusRequester: FocusRequester? = null,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color(0xFF1D1629),
-                contentColor = EmberText,
-                focusedContainerColor = Color(0xFF3A2F1A),
-                focusedContentColor = EmberGold,
-                pressedContainerColor = Color(0xFF3A2F1A),
-                pressedContentColor = EmberGold,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, if (picked) EmberGold.copy(alpha = 0.6f) else Color(0xFF3B2D55))),
-                focusedBorder = Border(BorderStroke(2.dp, EmberGold)),
-            ),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused }
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = if (isTv) 8.dp else 9.dp, bottom = if (isTv) 8.dp else 9.dp),
-        ) {
-            Text(
-                if (focused) {
-                    "▶"
-                } else if (picked) {
-                    "●"
-                } else {
-                    ""
-                },
-                fontSize = if (isTv) 14.sp else 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(22.dp),
-            )
-            Column {
-                Text(text, fontSize = if (isTv) 19.sp else 16.sp, fontWeight = FontWeight.SemiBold)
-                if (sub != null) {
-                    Text(
-                        sub,
-                        fontSize = if (isTv) 13.sp else 12.sp,
-                        color =
-                            androidx.tv.material3.LocalContentColor.current
-                                .copy(alpha = 0.75f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Words that appear a few letters at a time, like an old game */
-@Composable
-fun TypeText(
-    text: String,
-    modifier: Modifier = Modifier,
-    size: Int = 18,
-    color: Color = EmberText,
-) {
-    var shown by remember(text) { mutableIntStateOf(0) }
-    LaunchedEffect(text) {
-        while (shown < text.length) {
-            delay(16)
-            shown = (shown + 3).coerceAtMost(text.length)
-        }
-    }
-    Box(modifier) {
-        // The full text keeps the space, so nothing jumps while it types
-        Text(text, fontSize = size.sp, lineHeight = (size * 1.4f).sp, color = Color.Transparent)
-        Text(text.take(shown), fontSize = size.sp, lineHeight = (size * 1.4f).sp, color = color)
-    }
-}
-
-/** "+5 food", "-1 gold" and so on, green for good and red for bad */
-@Composable
-fun ChangeChips(changes: List<String>) {
-    if (changes.isEmpty()) return
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        changes.forEach { c ->
-            val bad =
-                c.startsWith("-") || c.contains("lost", true) || c.contains("left", true) || c.contains("damaged", true) ||
-                    c.contains("stolen", true)
-            Text(
-                c,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (bad) EmberBad else EmberGood,
-                modifier =
-                    Modifier
-                        .background((if (bad) EmberBad else EmberGood).copy(alpha = 0.12f), BenflixShapes.Small)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-    }
-}
-
 // -----------------------------------------------------------------------------------------------
 // Mini-games (score 0 to 10)
 
@@ -387,12 +298,11 @@ fun ChangeChips(changes: List<String>) {
 fun EmberMiniGame(
     kind: String,
     isTv: Boolean,
-    phoneInput: SharedFlow<String>,
     onDone: (Int) -> Unit,
 ) {
     when (kind) {
-        "rocks" -> RocksGame(isTv, phoneInput, onDone)
-        else -> TimingGame(kind, isTv, phoneInput, onDone)
+        "rocks" -> RocksGame(isTv, onDone)
+        else -> TimingGame(kind, isTv, onDone)
     }
 }
 
@@ -400,7 +310,6 @@ fun EmberMiniGame(
 private fun TimingGame(
     kind: String,
     isTv: Boolean,
-    phoneInput: SharedFlow<String>,
     onDone: (Int) -> Unit,
 ) {
     val rounds = 5
@@ -448,7 +357,6 @@ private fun TimingGame(
             if (done) onDone((hits * 2).coerceIn(0, 10)) else round++
         }
     }
-    LaunchedEffect(Unit) { phoneInput.collect { if (it == "tap") press() } }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -471,7 +379,7 @@ private fun TimingGame(
             if (kind ==
                 "fish"
             ) {
-                "Fishing! Press when the fish is in the gold ring."
+                "Fishing! Press when the fish swims through the light."
             } else {
                 "Herb picking! Press when your hand is over the glowing herb."
             },
@@ -489,7 +397,7 @@ private fun TimingGame(
             val h = size.height
             if (kind == "fish") {
                 drawRect(Color(0xFF2D6C9A), Offset(0f, 0f), Size(w, h))
-                drawRect(EmberGold.copy(alpha = 0.55f), Offset(zone * w, 6f), Size(zoneW * w, h - 12f))
+                drawRect(EmberGood.copy(alpha = 0.55f), Offset(zone * w, 6f), Size(zoneW * w, h - 12f))
                 val x = pos * w
                 drawRect(Color(0xFFE0A060), Offset(x - 14f, h / 2 - 7f), Size(24f, 14f))
                 drawRect(Color(0xFFE0A060), Offset(x + 10f, h / 2 - 10f), Size(8f, 20f))
@@ -527,7 +435,6 @@ private fun TimingGame(
 @Composable
 private fun RocksGame(
     isTv: Boolean,
-    phoneInput: SharedFlow<String>,
     onDone: (Int) -> Unit,
 ) {
     var lane by remember { mutableIntStateOf(1) }
@@ -557,12 +464,6 @@ private fun RocksGame(
                 delay(500)
                 onDone((10 - hits * 2).coerceIn(0, 10))
             }
-        }
-    }
-    LaunchedEffect(Unit) {
-        phoneInput.collect {
-            if (it == "left") lane = (lane - 1).coerceAtLeast(0)
-            if (it == "right") lane = (lane + 1).coerceAtMost(2)
         }
     }
     Column(
@@ -623,18 +524,5 @@ private fun RocksGame(
         } else {
             Text("Use ◀ ▶ on the remote", color = EmberDim, fontSize = 14.sp)
         }
-    }
-}
-
-/** A small "label: value" stat for the status bar */
-@Composable
-fun Stat(
-    label: String,
-    value: String,
-    warn: Boolean = false,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
-        Text("$label ", fontSize = 13.sp, color = EmberDim)
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (warn) EmberBad else EmberText)
     }
 }
