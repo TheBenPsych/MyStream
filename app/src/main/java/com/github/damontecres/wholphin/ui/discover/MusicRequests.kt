@@ -125,6 +125,8 @@ class MusicRequestsViewModel
         /** Ben. Grown-up family profiles can ask too, but their asks wait for his Approve. */
         val isAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 
+        val myName: String? get() = serverRepository.currentUserDto?.name
+
         /** Ben's Approve or Decline on a family profile's music ask */
         fun answer(
             request: MusicRequest,
@@ -660,6 +662,8 @@ private fun MusicShelfContent(
                 }
                 return@buildList
             }
+            val mine = yourLines.filterIndexed { i, _ -> !admin || yours[i].who.isBlank() || yours[i].who == viewModel.myName }.askCards()
+            if (mine.isNotEmpty()) add(RqCoverRow.Asks(mine))
             val top100 = d.songs.filter { !it.have }.take(100)
             if (top100.isNotEmpty()) add(RqCoverRow.Covers("top", "Top 100 songs", top100.map(songCard), ranked = true))
             d.trending.forEach { t ->
@@ -727,16 +731,18 @@ private fun MusicShelfContent(
                     ),
                 )
             }
-            add(
-                RqCoverRow.Pills(
-                    "asks",
-                    "Your music asks",
-                    listOfNotNull(
-                        RqPill("Asked for", { mode = PICK_YOURS }, count = yours.size),
-                        if (admin) RqPill("Waiting for you", { mode = PICK_WAITING }, count = waiting.size) else null,
+            if (!isTv) {
+                add(
+                    RqCoverRow.Pills(
+                        "asks",
+                        "Your music asks",
+                        listOfNotNull(
+                            RqPill("Asked for", { mode = PICK_YOURS }, count = yours.size),
+                            if (admin) RqPill("Waiting for you", { mode = PICK_WAITING }, count = waiting.size) else null,
+                        ),
                     ),
-                ),
-            )
+                )
+            }
         }
     if (!isTv && query.trim().length >= 2) {
         Column(Modifier.fillMaxSize().padding(top = top)) {
@@ -755,7 +761,6 @@ private fun MusicShelfContent(
         rows = rows,
         isTv = isTv,
         ratio = 1f,
-        glowFallback = BenflixColors.Music,
         top = top,
         loading =
             when {

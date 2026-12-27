@@ -109,6 +109,8 @@ internal fun FiveDiceGame(
 
     fun act() {
         if (over || glowfinTurn) return
+        // Before the first roll there is only one thing to do, wherever the remote is
+        if (isTv && game.rolls == 0) zone = DiceZone.ROLL
         when (zone) {
             DiceZone.DICE -> {
                 game.toggle(spot)
@@ -237,18 +239,20 @@ internal fun FiveDiceGame(
     // Everyone's points fit for two. With more players the sheet shows whoever is rolling.
     val columns = if (players.size == 2) listOf(0, 1) else listOf(now)
     val sheet = @Composable { from: Int, until: Int, modifier: Modifier, tall: Dp, gap: Dp ->
+        redrawOn(version)
         Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
             for (i in from until until) {
                 DiceRow(
                     boxes[i],
                     game,
+                    version,
                     columns,
                     lit = isTv && !menu && zone == DiceZone.SHEET && spot == i,
                     showsWorth = !glowfinTurn,
                     modifier = Modifier.fillMaxWidth().height(tall).onTap { press(DiceZone.SHEET, i) },
                 )
             }
-            if (from == 0) BonusRow(game, columns, Modifier.fillMaxWidth().height(tall))
+            if (from == 0) BonusRow(if (isTv) "Bonus at 63" else "Bonus", game, version, columns, Modifier.fillMaxWidth().height(tall))
         }
     }
     val dice = @Composable { size: Dp, gap: Dp ->
@@ -387,11 +391,13 @@ private fun RollKey(
 private fun DiceRow(
     box: DiceBox,
     game: FiveDice,
+    version: Int,
     columns: List<Int>,
     lit: Boolean,
     showsWorth: Boolean,
     modifier: Modifier,
 ) {
+    redrawOn(version)
     val free = box !in game.player.sheet
     val back =
         when {
@@ -441,15 +447,18 @@ private fun DiceRow(
 /** How close everyone is to 63 on the left, which is worth 35 more */
 @Composable
 private fun BonusRow(
+    label: String,
     game: FiveDice,
+    version: Int,
     columns: List<Int>,
     modifier: Modifier,
 ) {
+    redrawOn(version)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.background(BenflixColors.Raised.copy(alpha = .35f), RoundedCornerShape(9.dp)).padding(start = 14.dp),
     ) {
-        Words("Bonus at 63", 16.sp, color = BenflixColors.Muted, lines = 1, modifier = Modifier.weight(1f))
+        Words(label, 16.sp, color = BenflixColors.Muted, lines = 1, modifier = Modifier.weight(1f))
         columns.forEach { i ->
             val p = game.players[i]
             Words(

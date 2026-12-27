@@ -40,6 +40,7 @@ import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
+import com.github.damontecres.wholphin.ui.main.LIGHT_COVER
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -77,17 +78,8 @@ fun RequestDoorRow(
 ) {
     val first = remember { FocusRequester() }
     Column(modifier = modifier.fillMaxWidth().scrollAsOneBlock()) {
-        Text(
-            text = title,
-            color = BenflixColors.Text,
-            fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-            fontSize = BenflixType.lead,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = SIDE_ROW, end = SIDE_ROW, bottom = 8.dp),
-        )
-        CoverRowMotion(if (ranked) rankedLead(SIDE_ROW, 120.dp / POSTER_RATIO) else SIDE_ROW) {
+        RequestRowName(title, isTv)
+        CoverRowMotion(if (ranked) rankedLead(SIDE_ROW, LIGHT_COVER / POSTER_RATIO) else SIDE_ROW) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = SIDE_ROW),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -99,7 +91,7 @@ fun RequestDoorRow(
                     val poster: @Composable (Modifier) -> Unit = { m ->
                         RequestPoster(
                             item = item,
-                            width = if (isTv) 120.dp else 104.dp,
+                            width = LIGHT_COVER,
                             showName = !isTv || namesOnTv,
                             subtitle = subtitleFor(item),
                             cornerNote = cornerNoteFor(item),
@@ -110,7 +102,7 @@ fun RequestDoorRow(
                         )
                     }
                     if (ranked) {
-                        RankedPoster(index + 1, if (isTv) 120.dp else 104.dp, poster)
+                        RankedPoster(index + 1, LIGHT_COVER, poster)
                     } else {
                         poster(Modifier)
                     }

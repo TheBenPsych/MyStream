@@ -7,7 +7,6 @@ import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.CantFindEntry
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.theme.BenflixColors
 
 /*
  * Glowfin new look (Ben approved 2026-11-22): family members get Your asks as rows of covers instead of a list. Each
@@ -134,7 +133,6 @@ internal fun FamilyAskRows(
         rows = rows,
         isTv = isTv,
         ratio = POSTER_RATIO,
-        glowFallback = BenflixColors.Movies,
         top = 0.dp,
     )
 }
