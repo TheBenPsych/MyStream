@@ -1210,6 +1210,9 @@ img.art.in { opacity: 1; }
 .poster.gm .im > img.art { position: static; height: 100%; width: auto; max-width: 100%; object-fit: contain; border-radius: var(--r); }
 .poster.gm .cap { width: 0; min-width: 100%; }
 .grid .poster.gm { width: auto; max-width: none; }
+/* Keep playing's place while the console games load (js/games.js) */
+.poster.gwait { pointer-events: none; flex: 0 0 calc(var(--poster-w) * 1.1); }
+.poster.gwait .im { background: var(--pg3); border-radius: var(--r); }
 
 @media (max-width: 900px) {
   .noart { font-size: var(--fs-2); padding: 22px 8px 8px; }
