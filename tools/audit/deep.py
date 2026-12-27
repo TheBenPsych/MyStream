@@ -697,7 +697,8 @@ def settings():
                 d.key("DPAD_DOWN", 2, wait=0.5)
                 d.key("DPAD_CENTER", wait=3)
                 j.step("me-help-opened")
-                d.key("BACK", wait=2)
+                # The first Back only puts the keyboard away
+                d.key("BACK", 2, wait=2)
                 j.step("me-help-back")
             d.check_crash(word)
             alive(word)

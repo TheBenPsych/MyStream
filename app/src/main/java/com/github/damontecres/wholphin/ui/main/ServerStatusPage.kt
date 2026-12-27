@@ -1338,8 +1338,14 @@ fun ServerStatusPage(
                     LazyColumn(
                         state = listState,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(start = BenflixSpace.tvEdge, end = 28.dp, top = top + 8.dp, bottom = 48.dp),
-                        modifier = Modifier.fillMaxSize().focusRequester(contentFocus).focusRestorer(),
+                        contentPadding = PaddingValues(start = BenflixSpace.tvEdge, end = 28.dp, top = 8.dp, bottom = 48.dp),
+                        // (it starts under the words, so nothing scrolls through them)
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = top)
+                                .focusRequester(contentFocus)
+                                .focusRestorer(),
                         content = content,
                     )
                 }
