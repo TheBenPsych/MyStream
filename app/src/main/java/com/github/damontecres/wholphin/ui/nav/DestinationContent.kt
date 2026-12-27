@@ -478,6 +478,7 @@ fun DestinationContent(
         }
 
         Destination.NowPlaying -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             com.github.damontecres.wholphin.ui.music
                 .MusicNowPlayingPage(preferences, modifier)
         }

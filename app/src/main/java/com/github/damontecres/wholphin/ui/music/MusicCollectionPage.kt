@@ -184,13 +184,18 @@ fun MusicCollectionPage(
         refocus = null
     }
     var pageMenu by remember { mutableStateOf(false) }
-    // Trying this week (new music picks A3): Keep or pass takes the whole page while it's open
+    // Trying this week (new music picks A3): one song at a time takes the whole page while it's open
     var keepOrPass by remember { mutableStateOf(false) }
     if (keepOrPass) {
-        KeepOrPass(onClose = {
-            keepOrPass = false
-            viewModel.reload()
-        }, modifier = modifier)
+        OneSongPage(
+            list = OneSongList(TRYING_KEY, "this week"),
+            wide = wide,
+            onClose = {
+                keepOrPass = false
+                viewModel.reload()
+            },
+            modifier = modifier,
+        )
         return
     }
     var editing by remember { mutableStateOf(false) }
@@ -361,7 +366,7 @@ fun MusicCollectionPage(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.padding(start = side, end = side, top = 4.dp, bottom = 8.dp),
                         ) {
-                            MusicButton("Keep or pass", BenflixIcon.HEART, onClick = { keepOrPass = true })
+                            MusicButton("One at a time", BenflixIcon.HEART, onClick = { keepOrPass = true })
                             MusicButton("Keep all I played twice", BenflixIcon.CHECK, onClick = viewModel::keepPlayed)
                         }
                     }

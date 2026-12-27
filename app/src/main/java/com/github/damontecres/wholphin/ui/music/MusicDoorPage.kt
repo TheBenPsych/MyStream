@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -45,31 +46,16 @@ import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.cards.LocalCardNamesOff
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.StillPosters
-import com.github.damontecres.wholphin.ui.door.CoverDoorTop
-import com.github.damontecres.wholphin.ui.door.CoverTopWords
+import com.github.damontecres.wholphin.ui.discover.REST_MS
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorFrame
 import com.github.damontecres.wholphin.ui.door.DoorMemory
-import com.github.damontecres.wholphin.ui.door.DoorSection
-import com.github.damontecres.wholphin.ui.door.HereBack
-import com.github.damontecres.wholphin.ui.door.HereCard
-import com.github.damontecres.wholphin.ui.door.HereOpen
-import com.github.damontecres.wholphin.ui.door.HerePanel
-import com.github.damontecres.wholphin.ui.door.PlayingLine
-import com.github.damontecres.wholphin.ui.door.coverLight
-import com.github.damontecres.wholphin.ui.door.coverTopHeight
-import com.github.damontecres.wholphin.ui.door.doorTag
 import com.github.damontecres.wholphin.ui.door.rememberDoorFrameState
-import com.github.damontecres.wholphin.ui.door.rememberHere
 import com.github.damontecres.wholphin.ui.main.DoorWipe
-import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.TapAgainTop
-import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
-import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -78,19 +64,15 @@ import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.onFirstUserMove
 import com.github.damontecres.wholphin.ui.util.rememberCoverRowSpec
+import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.extensions.ticks
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 /**
- * Glowfin Music (Ben's M1 pick, Nov 2026): the same word tabs as Movies and Shows along the top: For you,
- * Albums, Artists, Playlists, Songs. For you: on TV and wide screens a top area that describes the card you're
- * on (what the lit mix is), with its cover fading in on the right; then Made for you, Your playlists (Liked
- * songs first, Ask for music and Import at the end) and a few more rows. Phones: the same tabs and rows.
- * Easy read: just Made for you and Your playlists, bigger. Ask for music opens over the page; Back closes it.
+ * Music from scratch (Ben 2026-12-27, "Build it, OK plays"). Four words along the top: Listen, Yours, New music and the
+ * song that plays. Listen looks like Home: a big line says why the cover you're on is here, the cover stands on the five
+ * lines and the page takes its colours. OK plays it and opens the player; holding OK shows the songs first. Phones have
+ * the same words and rows and no top. Ask for music opens over the page; Back closes it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -99,6 +81,7 @@ fun MusicDoorPage(
     onClearBackdrop: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MusicDoorViewModel = hiltViewModel(),
+    starter: MusicStartViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { onClearBackdrop() }
     LifecycleStartEffect(Unit) {
@@ -112,42 +95,11 @@ fun MusicDoorPage(
     val isTv = rememberIsTv()
     val config = LocalConfiguration.current
     val wide = isTv || config.screenWidthDp > config.screenHeightDp
+    // OK plays; what can't play (an artist, a whole list) opens its page
     val onTile: (MusicTile) -> Unit = { tile ->
-        val nav = viewModel.navigationManager
-        when (tile) {
-            is MusicTile.Mix -> {
-                nav.navigateTo(Destination.MusicList("mix", tile.mix.key, tile.mix.name))
-            }
-
-            is MusicTile.Item -> {
-                nav.navigateTo(tile.item.destination())
-            }
-
-            is MusicTile.Liked -> {
-                nav.navigateTo(Destination.MusicList("liked", title = "Liked songs"))
-            }
-
-            MusicTile.Ask -> {
-                MusicPlaceNav.openAsk()
-            }
-
-            is MusicTile.SeeAll -> {
-                if (tile.kind == IMPORT_KIND) {
-                    MusicPlaceNav.openAsk(import = true)
-                } else {
-                    nav.navigateTo(Destination.MusicList(tile.kind, title = tile.title))
-                }
-            }
-
-            is MusicTile.Browse -> {
-                nav.navigateTo(Destination.MusicList("themes", tile.group, tile.title))
-            }
-
-            MusicTile.AllSongs -> {
-                nav.navigateTo(Destination.MusicList("songs", title = "All songs"))
-            }
-        }
+        if (tile.plays()) starter.play(tile) else openTile(tile, viewModel.navigationManager)
     }
+    val held = remember { HeldTile() }
     val overlap = LocalTopBarOverlap.current
 
     // Ask for music (or Import a playlist) sits over the Music page; Back goes back to the tabs
@@ -190,7 +142,7 @@ fun MusicDoorPage(
             )
         }
     }
-    val sections = remember { musicSections() }
+    val sections = remember(KidsLook.on) { musicSections(newMusic = !KidsLook.on) }
 
     if (state.loaded && state.rows.isEmpty()) {
         // New look: the soft picture, one sentence and one white button
@@ -229,23 +181,7 @@ fun MusicDoorPage(
         return
     }
 
-    // For you (M1): Keep listening, Made for you, Your playlists, then the rest (Artists has its own tab now)
-    val rows =
-        remember(state.rows, viewModel.isAdmin) {
-            val kept = state.rows.filter { it.key != "artists" }
-            // New UI 4: every page starts with what you were in the middle of
-            val order = listOf("jump", "mixes", "playlists")
-            val sorted = kept.sortedBy { r -> order.indexOf(r.key).let { if (it < 0) order.size else it } }
-            sorted.map { r ->
-                if (r.key == "playlists") {
-                    // Ask for music and Import a playlist (Ben only, like Requests) at the end of Your playlists
-                    val import: List<MusicTile> = if (viewModel.isAdmin) listOf(MusicTile.SeeAll(IMPORT_KIND, "Import")) else emptyList()
-                    r.copy(tiles = r.tiles + MusicTile.Ask + import)
-                } else {
-                    r
-                }
-            }
-        }
+    val rows = state.rows
     val cardSize = if (wide) 136.dp else 118.dp
     val firstFocus = remember { FocusRequester() }
     // True while focus is somewhere in the page (not the tabs or the menu)
@@ -271,8 +207,6 @@ fun MusicDoorPage(
         }
     }
 
-    // New UI 4 (Ben 2026-12-21): on phones and tablets albums, mixes and playlists open right here (MusicHere.kt)
-    val here = rememberHere()
     // Back (approved dr-p-back): first up to the first mix, then out of Music
     val listState = rememberLazyListState()
     if (frame.section == DOOR_HOME) TapAgainTop(listState)
@@ -291,10 +225,10 @@ fun MusicDoorPage(
         }
     }
     frame.toTop = {
-        here.close()
         viewModel.lastRow = 0
         viewModel.lastRowKey = null
         viewModel.lastIndex = 0
+        viewModel.lastKey = null
         frame.atTop = true
         topRequest++
     }
@@ -328,11 +262,26 @@ fun MusicDoorPage(
         MusicPlaceNav.frame = frame
         onDispose { if (MusicPlaceNav.frame === frame) MusicPlaceNav.frame = null }
     }
+    // Yours or New music picked on the player: the remote goes into the page that opens
+    var inDoor by remember { mutableStateOf(false) }
+    var arrived by remember { mutableIntStateOf(0) }
+    LaunchedEffect(arrived) {
+        if (arrived == 0 || !isTv) return@LaunchedEffect
+        repeat(ARRIVE_TRIES) {
+            delay(ARRIVE_MS)
+            if (inDoor) return@LaunchedEffect
+            frame.content.tryRequestFocus()
+        }
+    }
     val pending = MusicPlaceNav.pending
     LaunchedEffect(pending) {
         if (pending != null) {
             MusicPlaceNav.pending = null
-            if (sections.any { it.key == pending }) frame.pick(pending)
+            // (Listen again: with its words lit, the way it was left)
+            if (sections.any { it.key == pending } && pending != frame.section) {
+                frame.pick(pending)
+                arrived++
+            }
         }
     }
     LaunchedEffect(frame.section) { MusicPlaceNav.place = frame.section }
@@ -346,28 +295,29 @@ fun MusicDoorPage(
         return row == wantRow && index == target.second.coerceIn(0, (size - 1).coerceAtLeast(0))
     }
     // The card the remote is on: only the top area reads it, so moving along a row doesn't rebuild the page
-    val lit = remember { mutableStateOf<MusicTile?>(null) }
-    val hereCardOf: (MusicRow, MusicTile) -> HereCard? = { row, tile ->
-        if (isTv || KidsLook.on || !tile.opensHere()) null else HereCard(row.key, tile.key, line = true)
-    }
-    val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
-        rows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.key == card.key }?.let { tile ->
-            musicHere(tile, onFullPage = { onTile(tile) })
-        }
-    }
-    LaunchedEffect(here.isOpen, here.at) {
-        // The row goes to the top, so the panel under it has the screen
-        if (!here.isOpen) return@LaunchedEffect
-        val at = rows.indexOfFirst { it.key == here.at?.row }
-        if (at >= 0) listState.animateScrollToItem(at)
-    }
-    DoorFrame(frame, sections, modifier, ready = state.loaded || ready, tabs = true, tabsInHeader = true) { inner ->
+    val lit = remember { mutableStateOf<MusicOn?>(null) }
+    held.Menu()
+    // Yours: the order of its covers and New playlist, at the end of the line of filters
+    val yours = rememberYoursLine(frame.section)
+    DoorFrame(
+        frame,
+        sections,
+        modifier.onFocusChanged { inDoor = it.hasFocus },
+        ready = state.loaded || ready,
+        tabs = true,
+        tabsInHeader = true,
+        allName = MUSIC_YOURS,
+        filterEnd = yours.buttons,
+        lastWord = { PlayingWord(selected = false) },
+    ) { inner ->
         if (frame.section != DOOR_HOME) {
-            MusicSectionPage(frame.section, wide, preferences, inner)
-        } else {
-            HereBack(here)
+            MusicSectionPage(frame.section, wide, preferences, yours, inner)
+            return@DoorFrame
+        }
+        BoxWithConstraints(inner) {
+            val pageWide = maxWidth
             Column(
-                inner
+                Modifier
                     .fillMaxSize()
                     .onFirstUserMove { viewModel.userMoved = true }
                     .onFocusChanged {
@@ -376,11 +326,12 @@ fun MusicDoorPage(
                     },
             ) {
                 if (isTv) {
-                    MusicTopArea(
-                        lit = lit,
-                        first = rows.firstOrNull()?.tiles?.firstOrNull(),
-                        overlap = LocalTopBarOverlap.current,
-                    )
+                    val firstTile = rows.firstOrNull()?.tiles?.firstOrNull()
+                    val firstWords =
+                        remember(firstTile, state.playedAt) {
+                            firstTile?.let { listenWords(it, rows.first().key, state.playedAt[it.key], first = true) }
+                        }
+                    MusicTop(pageWide, LocalTopBarOverlap.current, rememberStoppedOn(lit, REST_MS), firstWords)
                 } else if (wide) {
                     // Glowfin new look: tablets and sideways phones have no top either, the rows start right under
                     // the header and tabs (which sit over the page there)
@@ -449,15 +400,24 @@ fun MusicDoorPage(
                                                     tile = tile,
                                                     size = cardSize,
                                                     onClick = {
-                                                        val card = hereCardOf(row, tile)
-                                                        if (card != null) here.pick(card) else onTile(tile)
+                                                        viewModel.lastRowKey = row.key
+                                                        viewModel.lastKey = tile.key
+                                                        onTile(tile)
                                                     },
+                                                    onLongClick = { held.hold(tile) },
                                                     onFocus = {
                                                         viewModel.lastRow = rowIndex
                                                         viewModel.lastRowKey = row.key
                                                         viewModel.lastIndex = i
+                                                        viewModel.lastKey = tile.key
                                                         litRow = row.key
-                                                        lit.value = tile
+                                                        lit.value =
+                                                            listenWords(
+                                                                tile,
+                                                                row.key,
+                                                                state.playedAt[tile.key],
+                                                                first = rowIndex == 0 && i == 0,
+                                                            )
                                                         frame.atTop = rowIndex == 0 && i == 0
                                                     },
                                                     modifier =
@@ -472,7 +432,6 @@ fun MusicDoorPage(
                                                 )
                                             }
                                         }
-                                        if (!isTv) HerePanel(here, row.key, side(wide), hereOpen)
                                     }
                                 }
                             }
@@ -486,41 +445,21 @@ fun MusicDoorPage(
 
 /** A moment for the rows to settle before focus moves (old TVs) */
 private const val FOCUS_SETTLE_MS = 80L
+private const val ARRIVE_TRIES = 20
+private const val ARRIVE_MS = 80L
 
-/** The Import tile at the end of Your playlists (Ben only): opens Import a playlist on Ask for music */
-private const val IMPORT_KIND = "import"
-
-/**
- * Glowfin (M1): the Music tabs, the same everywhere (TV, phones, the browser). New UI 4 (Ben 2026-12-21): For you, All
- * and My List like every page; Albums, Artists, Playlists and Songs are filters inside All. My List is your liked songs.
- */
-private fun musicSections(): List<DoorSection> =
-    listOf(
-        DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME),
-        DoorSection(MUSIC_ALBUMS, "Albums", BenflixIcon.NOTE, inAll = true),
-        DoorSection(MUSIC_ARTISTS, "Artists", BenflixIcon.PERSON, inAll = true),
-        DoorSection(MUSIC_PLAYLISTS, "Playlists", BenflixIcon.LIST, inAll = true),
-        DoorSection(MUSIC_SONGS, "Songs", BenflixIcon.HEADPHONES, inAll = true),
-        DoorSection(MUSIC_MY_LIST, "My List", BenflixIcon.HEART),
-    )
-
-/** A tab other than For you: Albums, Artists, Playlists (Your library) or Songs (every song, A to Z) */
+/** A word other than Listen: New music, or a filter of Yours (Playlists, Albums, Artists, and Songs, A to Z) */
 @Composable
 private fun MusicSectionPage(
     key: String,
     wide: Boolean,
     preferences: UserPreferences,
+    yours: YoursLine,
     modifier: Modifier,
 ) {
     when (key) {
-        MUSIC_MY_LIST -> {
-            MusicCollectionPage(
-                kind = CollectionKind.LIKED,
-                id = null,
-                title = "Liked songs",
-                preferences = preferences,
-                modifier = modifier,
-            )
+        MUSIC_NEW -> {
+            MusicNewPage(wide = wide, modifier = modifier)
         }
 
         MUSIC_SONGS -> {
@@ -534,186 +473,10 @@ private fun MusicSectionPage(
         }
 
         else -> {
-            MusicLibraryPlace(
-                wide = wide,
-                tab = key,
-                modifier =
-                    modifier.padding(
-                        top = if (wide) LocalTopBarOverlap.current else 0.dp,
-                        start = if (wide) side(true) else 0.dp,
-                    ),
-            )
+            MusicYoursPage(tab = key, wide = wide, line = yours, modifier = modifier)
         }
     }
 }
-
-/**
- * TV: the words on the left say what the card you're on is (name, artist, facts), like Home and Movies. Light Trails
- * part 3 (Ben 2026-12-26): the page takes the cover's colours, and while music plays its song runs along as a wave of
- * light on the right. The top is short, so two rows of covers fit under it. It waits half a second after you stop
- * moving, so passing along a row stays smooth on older TVs. Phones have no top: the rows start right under the tabs.
- */
-@Composable
-private fun MusicTopArea(
-    lit: androidx.compose.runtime.State<MusicTile?>,
-    first: MusicTile?,
-    overlap: Dp,
-) {
-    var shown by remember { mutableStateOf<MusicTile?>(null) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { lit.value }.collectLatest { tile ->
-            if (tile == null) return@collectLatest
-            if (shown != null) delay(TOP_AREA_WAIT_MS)
-            shown = tile
-        }
-    }
-    val tile = shown ?: first ?: return
-    val cover = rememberTileGlowUrl(tile)
-    val calm = GlowfinTheme.calm
-    val glow = rememberCoverGlow(cover.takeIf { !calm }, BenflixColors.Music)
-    val light = coverLight(cover)
-    val words = remember(tile) { musicTopWords(tile) }
-    CoverDoorTop(
-        words = words,
-        glow = glow,
-        height = if (calm) overlap + CALM_MUSIC_TOP else coverTopHeight(LocalConfiguration.current.screenHeightDp.dp, overlap),
-        overlap = overlap,
-        edge = side(true),
-    ) { PlayingLine(light) }
-}
-
-/** The short top's words: the name, the artist, the facts and the small tag */
-private val CALM_MUSIC_TOP = 140.dp
-
-/** What the top says: a mix's name and who's in it, an album's name, artist, year, songs and length */
-internal fun musicTopWords(tile: MusicTile): CoverTopWords {
-    if (tile is MusicTile.Item) {
-        val item = tile.item
-        val d = item.data
-        return when (item.type) {
-            BaseItemKind.MUSIC_ALBUM -> {
-                CoverTopWords(
-                    title = tileName(tile),
-                    by = d.albumArtist ?: d.artists?.firstOrNull(),
-                    facts =
-                        listOfNotNull(
-                            "Album",
-                            d.productionYear?.toString(),
-                            d.childCount?.let { songCount(it) },
-                            d.runTimeTicks
-                                ?.ticks
-                                ?.inWholeMinutes
-                                ?.takeIf { it > 0 }
-                                ?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
-                        ).joinToString(" · "),
-                    tag = doorTag(item),
-                )
-            }
-
-            else -> {
-                CoverTopWords(
-                    title = tileName(tile),
-                    facts = listOfNotNull(topKicker(tile), musicCardLine(item)).joinToString(" · "),
-                    tag = doorTag(item),
-                )
-            }
-        }
-    }
-    return CoverTopWords(
-        title = tileName(tile),
-        facts = topLine(tile).orEmpty(),
-        tag = topKicker(tile),
-    )
-}
-
-/** A small copy of the tile's cover to take the glow colours from (a mix uses its first album) */
-@Composable
-internal fun rememberTileGlowUrl(tile: MusicTile): String? {
-    val imageUrlService = LocalImageUrlService.current
-    return remember(tile) {
-        when (tile) {
-            is MusicTile.Item -> {
-                imageUrlService.musicCover(tile.item, 64)
-            }
-
-            is MusicTile.Mix -> {
-                tile.mix.coverAlbumIds
-                    .firstOrNull()
-                    ?.let { imageUrlService.albumCover(it, 64) }
-            }
-
-            is MusicTile.Browse -> {
-                tile.coverAlbumIds.firstNotNullOfOrNull { it.toUUIDOrNull() }?.let { imageUrlService.albumCover(it, 64) }
-            }
-
-            else -> {
-                null
-            }
-        }
-    }
-}
-
-/** The small grey line over the name in the top area */
-private fun topKicker(tile: MusicTile): String =
-    when (tile) {
-        is MusicTile.Mix -> {
-            when (tile.mix.group) {
-                "find" -> "Find new music · songs not on Glowfin yet"
-                "" -> "Made for you · new every morning"
-                else -> "Playlist by theme · new every morning"
-            }
-        }
-
-        is MusicTile.Liked -> {
-            "Your playlist"
-        }
-
-        is MusicTile.Item -> {
-            when (tile.item.type) {
-                BaseItemKind.MUSIC_ALBUM -> "Album"
-                BaseItemKind.MUSIC_ARTIST -> "Artist"
-                BaseItemKind.PLAYLIST -> "Your playlist"
-                else -> "Music"
-            }
-        }
-
-        MusicTile.Ask -> {
-            "Requests"
-        }
-
-        is MusicTile.SeeAll -> {
-            if (tile.kind == IMPORT_KIND) "Ben only" else "Music"
-        }
-
-        is MusicTile.Browse -> {
-            "Browse"
-        }
-
-        MusicTile.AllSongs -> {
-            "Every song on Glowfin"
-        }
-    }
-
-/** The line under the name in the top area: who's in a mix, an album's artist and year, how many songs */
-private fun topLine(tile: MusicTile): String? =
-    when (tile) {
-        is MusicTile.Mix -> tile.mix.line
-
-        // DT19: no liked songs yet? Say how to add one instead of "0 songs"
-        is MusicTile.Liked -> if (tile.count == 0) "Press the heart on any song to keep it here" else songCount(tile.count)
-
-        is MusicTile.Item -> if (tile.item.type == BaseItemKind.MUSIC_ALBUM) albumLine(tile.item) else musicCardLine(tile.item)
-
-        MusicTile.Ask -> "Songs, albums and playlists Glowfin doesn't have yet"
-
-        is MusicTile.SeeAll -> if (tile.kind == IMPORT_KIND) "Paste a Spotify, Apple Music or YouTube playlist link" else null
-
-        is MusicTile.Browse -> browseLine(tile.group)
-
-        MusicTile.AllSongs -> "A to Z"
-    }
-
-private const val TOP_AREA_WAIT_MS = 500L
 
 private fun side(wide: Boolean): Dp = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
 
@@ -725,12 +488,14 @@ fun MusicTileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null,
+    /** Null: the usual menu of an album, artist or playlist, and nothing for the others */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val imageUrlService = LocalImageUrlService.current
     val px = with(LocalDensity.current) { (size / 2).roundToPx() }
     when (tile) {
         is MusicTile.Item -> {
-            MusicCard(item = tile.item, size = size, onClick = onClick, onFocus = onFocus, modifier = modifier)
+            MusicCard(item = tile.item, size = size, onClick = onClick, onFocus = onFocus, onLongClick = onLongClick, modifier = modifier)
         }
 
         is MusicTile.Mix -> {
@@ -741,6 +506,7 @@ fun MusicTileCard(
                 size = size,
                 onClick = onClick,
                 onFocus = onFocus,
+                onLongClick = onLongClick,
                 modifier = modifier,
             ) {
                 MixCover(name = tile.mix.name, coverUrls = urls, size = size, modifier = Modifier.fillMaxSize(), mix = tile.mix)
@@ -754,6 +520,7 @@ fun MusicTileCard(
                 size = size,
                 onClick = onClick,
                 onFocus = onFocus,
+                onLongClick = onLongClick,
                 modifier = modifier,
             ) { LikedCover(Modifier.fillMaxSize(), size) }
         }
@@ -765,6 +532,7 @@ fun MusicTileCard(
                 size = size,
                 onClick = onClick,
                 onFocus = onFocus,
+                onLongClick = onLongClick,
                 modifier = modifier,
             ) {
                 ActionCover("Ask for music", BenflixIcon.PLUS, Modifier.fillMaxSize())
@@ -772,22 +540,15 @@ fun MusicTileCard(
         }
 
         is MusicTile.SeeAll -> {
-            if (tile.kind == IMPORT_KIND) {
-                MusicCardFrame(
-                    name = "Import",
-                    line = "A playlist from a link",
-                    size = size,
-                    onClick = onClick,
-                    onFocus = onFocus,
-                    modifier = modifier,
-                ) {
-                    ActionCover("Import", BenflixIcon.DOWNLOAD, Modifier.fillMaxSize())
-                }
-            } else {
-                MusicCardFrame(name = "See all", line = null, size = size, onClick = onClick, onFocus = onFocus, modifier = modifier) {
-                    ActionCover(tile.title, BenflixIcon.ARROW, Modifier.fillMaxSize())
-                }
-            }
+            MusicCardFrame(
+                name = "See all",
+                line = null,
+                size = size,
+                onClick = onClick,
+                onFocus = onFocus,
+                onLongClick = onLongClick,
+                modifier = modifier,
+            ) { ActionCover(tile.title, BenflixIcon.ARROW, Modifier.fillMaxSize()) }
         }
 
         is MusicTile.Browse -> {
@@ -797,12 +558,21 @@ fun MusicTileCard(
                 size = size,
                 onClick = onClick,
                 onFocus = onFocus,
+                onLongClick = onLongClick,
                 modifier = modifier,
             ) { BrowseCover(tile, size, Modifier.fillMaxSize()) }
         }
 
         MusicTile.AllSongs -> {
-            MusicCardFrame(name = "All songs", line = "A to Z", size = size, onClick = onClick, onFocus = onFocus, modifier = modifier) {
+            MusicCardFrame(
+                name = "All songs",
+                line = "A to Z",
+                size = size,
+                onClick = onClick,
+                onFocus = onFocus,
+                onLongClick = onLongClick,
+                modifier = modifier,
+            ) {
                 ActionCover("All songs", BenflixIcon.HEADPHONES, Modifier.fillMaxSize())
             }
         }

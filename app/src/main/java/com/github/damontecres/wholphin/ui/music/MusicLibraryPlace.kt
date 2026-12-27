@@ -1,26 +1,29 @@
 package com.github.damontecres.wholphin.ui.music
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -44,18 +48,22 @@ import com.github.damontecres.wholphin.services.DownloadService
 import com.github.damontecres.wholphin.services.DownloadedItem
 import com.github.damontecres.wholphin.services.MusicLibrary
 import com.github.damontecres.wholphin.services.MusicMe
+import com.github.damontecres.wholphin.services.MusicMeState
 import com.github.damontecres.wholphin.services.MusicPlace
 import com.github.damontecres.wholphin.services.MusicPlaylist
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.PlaylistCreator
+import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
-import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.components.BenflixNotices
 import com.github.damontecres.wholphin.ui.components.EditTextBox
+import com.github.damontecres.wholphin.ui.discover.REST_MS
 import com.github.damontecres.wholphin.ui.door.DoorChip
+import com.github.damontecres.wholphin.ui.door.DoorFilterButton
+import com.github.damontecres.wholphin.ui.door.coverLight
 import com.github.damontecres.wholphin.ui.launchIO
-import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.focusRing
 import com.github.damontecres.wholphin.ui.nav.rememberTapAgainGrid
 import com.github.damontecres.wholphin.ui.nav.rememberTapAgainList
@@ -64,12 +72,13 @@ import com.github.damontecres.wholphin.ui.theme.BenflixDoor
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -79,38 +88,33 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
-import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
-/** One thing in Your library: a playlist, mix, album, artist, Liked songs or All songs */
+/** One thing in Yours: a playlist, an album, an artist, Liked songs or a pinned mix */
 data class LibraryEntry(
     val tile: MusicTile,
     /** The same thing as Tower knows it (Recently played and pins) */
     val place: MusicPlace,
-    /** "Playlist · 412 songs", "Made for you", "Album · The Weeknd", "Artist" */
-    val line: String,
-    /** When it came into Benflix (milliseconds), for Recently added */
+    /** When it came into Benflix (milliseconds), for Newest */
     val addedAt: Long = 0L,
-    /** 0 = made for you by Tower, 1 = yours, 2 = albums and artists (Made by) */
-    val madeBy: Int = 2,
 )
 
 data class MusicLibraryState(
-    val all: List<LibraryEntry> = emptyList(),
+    /** Liked songs, your playlists and the mixes you keep at the front */
+    val playlists: List<LibraryEntry> = emptyList(),
     val albums: List<LibraryEntry>? = null,
     val artists: List<LibraryEntry>? = null,
+    /** The albums and artists whose songs you play the most, most first (null: not looked up yet) */
+    val most: List<String>? = null,
     val beingFound: List<MusicPlaylist> = emptyList(),
     val loaded: Boolean = false,
 )
 
 /**
- * Music redesign 3 (approved g2-library, x-recent, x-offline): Your library. Liked songs is always pinned
- * first, then up to 4 pins of your own, then everything else sorted by Recently played (or Recently added,
- * A to Z, Made by). Chips: Playlists, Albums, Artists, Recently played, Being found, and Downloaded on phones.
+ * Yours (Music from scratch, Ben 2026-12-27): your playlists with Liked songs first and what you pinned after it, and
+ * every album and artist on Glowfin.
  */
 @HiltViewModel
 class MusicLibraryViewModel
@@ -132,42 +136,21 @@ class MusicLibraryViewModel
                 try {
                     coroutineScope {
                         val playlists = async { safe { library.playlists() }.orEmpty() }
-                        val mixes = async { safe { library.mixes() }.orEmpty() }
                         val liked = async { safe { library.likedCount() } ?: 0 }
-                        val albums = async { safe { library.likedOf(BaseItemKind.MUSIC_ALBUM) }.orEmpty() }
-                        val artists = async { safe { library.likedOf(BaseItemKind.MUSIC_ARTIST) }.orEmpty() }
                         val found = async { safe { benflixMusic.status().playlists.filter { !it.done } }.orEmpty() }
                         safe { musicMe.load() }
-                        val me = musicMe.state.value
-                        val known = (playlists.await() + albums.await() + artists.await()).map { it.id.toString() }.toSet()
-                        // Albums, artists and playlists you played or pinned that aren't liked or yours
-                        val extraIds =
-                            (me.pins + me.recents)
-                                .filter { it.kind == "album" || it.kind == "artist" || it.kind == "playlist" }
+                        val pinned =
+                            musicMe.state.value.pins
+                                .filter { it.kind == "mix" }
                                 .map { it.id }
-                                .filter { it !in known }
-                                .distinct()
-                                .take(EXTRA)
-                                .mapNotNull { it.toUUIDOrNull() }
-                        val extras = if (extraIds.isEmpty()) emptyList() else safe { library.byIds(extraIds) }.orEmpty()
+                        val mixes = pinned.mapNotNull { safe { library.mixOrTheme(it) } }
                         val entries =
                             buildList {
-                                add(likedEntry(liked.await()))
-                                mixes.await().forEach { m ->
-                                    add(LibraryEntry(MusicTile.Mix(m), MusicPlace("mix", m.key, m.name), "Made for you", madeBy = 0))
-                                }
-                                playlists.await().forEach { add(entryOf(it, madeBy = 1)) }
-                                (albums.await() + artists.await() + extras).forEach { add(entryOf(it)) }
-                                add(
-                                    LibraryEntry(
-                                        MusicTile.AllSongs,
-                                        MusicPlace("songs", "", "All songs"),
-                                        "Every song, A to Z",
-                                        madeBy = 1,
-                                    ),
-                                )
+                                add(LibraryEntry(MusicTile.Liked(liked.await()), MusicPlace("liked", "", "Liked songs")))
+                                mixes.forEach { add(LibraryEntry(MusicTile.Mix(it), MusicPlace("mix", it.key, it.name))) }
+                                playlists.await().forEach { add(entryOf(it)) }
                             }.distinctBy { it.place.key }
-                        _state.update { it.copy(all = entries, beingFound = found.await(), loaded = true) }
+                        _state.update { it.copy(playlists = entries, beingFound = found.await(), loaded = true) }
                     }
                 } catch (ex: Exception) {
                     Timber.w(ex, "Couldn't load Your library")
@@ -176,7 +159,7 @@ class MusicLibraryViewModel
             }
         }
 
-        /** The Albums and Artists chips show every one on Benflix, loaded the first time you pick them */
+        /** Albums and Artists show every one on Glowfin, loaded the first time you pick them */
         fun loadAll(chip: String) {
             if (chip == "albums" && _state.value.albums == null) {
                 viewModelScope.launchIO {
@@ -192,6 +175,31 @@ class MusicLibraryViewModel
             }
         }
 
+        /** Most played: the albums and artists of the songs you play the most */
+        fun loadMost() {
+            if (_state.value.most != null) return
+            viewModelScope.launchIO {
+                val songs = safe { library.mostPlayedSongs(TOP_SONGS) } ?: return@launchIO
+                val keys =
+                    songs
+                        .flatMap { song ->
+                            val artists =
+                                song.data.albumArtists
+                                    .orEmpty()
+                                    .map { it.id }
+                            (listOfNotNull(song.data.albumId) + artists).map { it.toString() }
+                        }.groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .sortedByDescending { it.value }
+                        .map { it.key }
+                _state.update { it.copy(most = keys) }
+            }
+        }
+
+        /** The cover something was opened from, so the remote goes back to it (once) */
+        var lastKey: String? = null
+
         /** Disliked (Ben 2026-12-02): take a song's dislike back */
         fun undislike(d: com.github.damontecres.wholphin.services.MusicDislike) {
             val id = runCatching { java.util.UUID.fromString(d.id) }.getOrNull() ?: return
@@ -206,18 +214,6 @@ class MusicLibraryViewModel
             viewModelScope.launchIO {
                 musicMe.noArtist(name, false)
                 BenflixNotices.pill("$name can play in your mixes again")
-            }
-        }
-
-        fun pin(entry: LibraryEntry) {
-            if (entry.place.kind == "liked") {
-                BenflixNotices.pill("Liked songs is always pinned first")
-                return
-            }
-            val on = !musicMe.isPinned(entry.place)
-            viewModelScope.launchIO {
-                val problem = musicMe.pin(entry.place, on)
-                BenflixNotices.pill(problem ?: if (on) "Pinned ${entry.place.name}" else "Unpinned ${entry.place.name}")
             }
         }
 
@@ -239,41 +235,14 @@ class MusicLibraryViewModel
             index: Int,
         ) = viewModelScope.launchIO { musicService.playDownloaded(songs, index) }
 
-        private fun likedEntry(count: Int) =
-            LibraryEntry(MusicTile.Liked(count), MusicPlace("liked", "", "Liked songs"), "Playlist · ${songCount(count)}", madeBy = 1)
-
-        private fun entryOf(
-            item: BaseItem,
-            madeBy: Int = 2,
-        ): LibraryEntry {
-            val line =
-                when (item.type) {
-                    BaseItemKind.PLAYLIST -> {
-                        listOfNotNull("Playlist", item.data.childCount?.let { songCount(it) }).joinToString(" · ")
-                    }
-
-                    BaseItemKind.MUSIC_ALBUM -> {
-                        listOfNotNull(
-                            "Album",
-                            item.data.albumArtist ?: item.data.artists?.firstOrNull(),
-                        ).joinToString(" · ")
-                    }
-
-                    BaseItemKind.MUSIC_ARTIST -> {
-                        "Artist"
-                    }
-
-                    else -> {
-                        ""
-                    }
-                }
+        private fun entryOf(item: BaseItem): LibraryEntry {
             val added =
                 item.data.dateCreated
                     ?.atZone(ZoneId.systemDefault())
                     ?.toInstant()
                     ?.toEpochMilli() ?: 0L
             val place = musicPlaceOf(item) ?: MusicPlace("album", item.id.toString(), item.title.orEmpty())
-            return LibraryEntry(MusicTile.Item(item), place, line, added, madeBy)
+            return LibraryEntry(MusicTile.Item(item), place, added)
         }
 
         private suspend fun <T> safe(block: suspend () -> T): T? =
@@ -286,171 +255,290 @@ class MusicLibraryViewModel
 
         companion object {
             private const val MAX = 3000
-            private const val EXTRA = 60
+            private const val TOP_SONGS = 500
         }
     }
 
-private val LIBRARY_SORTS = listOf("Recently played", "Recently added", "A to Z", "Made by")
+/** Playlists has the first three; Albums and Artists have them all */
+private enum class YoursSort(
+    val label: String,
+) {
+    LAST("Last played"),
+    NEWEST("Newest"),
+    NAMES("A to Z"),
+    MOST("Most played"),
+}
+
+/** What else is at the end of your playlists */
+private enum class YoursExtra(
+    val label: String,
+    val icon: BenflixIcon,
+) {
+    SAVED("Saved on this phone", BenflixIcon.DOWNLOAD),
+    FOUND("Being found", BenflixIcon.SEARCH),
+    DISLIKED("Disliked", BenflixIcon.THUMB_DOWN),
+    IMPORT("Import", BenflixIcon.PLUS),
+}
+
+/** The order picked for each filter, for as long as the app runs */
+private val sorts = mutableStateMapOf<String, YoursSort>()
+
+/** What the end of Yours' line of filters and its page share: the order, and whether a new playlist is being named */
+@Stable
+internal class YoursLine(
+    val tab: String,
+) {
+    var naming by mutableStateOf(false)
+
+    private val choices =
+        when (tab) {
+            MUSIC_PLAYLISTS -> YoursSort.entries - YoursSort.MOST
+            MUSIC_ALBUMS, MUSIC_ARTISTS -> YoursSort.entries
+            else -> emptyList()
+        }
+
+    internal val sortKey: String get() = (sorts[tab] ?: YoursSort.LAST).name
+
+    /** Null where there is nothing to put in order (Songs, Listen, New music) */
+    val buttons: (@Composable RowScope.() -> Unit)? =
+        if (choices.isEmpty()) {
+            null
+        } else {
+            {
+                val now = sorts[tab] ?: YoursSort.LAST
+                DoorFilterButton(
+                    label = now.label,
+                    selected = false,
+                    onClick = { sorts[tab] = choices[(choices.indexOf(now) + 1) % choices.size] },
+                )
+                if (tab == MUSIC_PLAYLISTS) DoorFilterButton(label = "New playlist", selected = false, onClick = { naming = true })
+            }
+        }
+}
+
+@Composable
+internal fun rememberYoursLine(section: String): YoursLine = remember(section) { YoursLine(section) }
 
 /**
- * Your library. Glowfin (M1): it's what the Albums, Artists and Playlists tabs show ([tab] is "albums",
- * "artists" or "playlists"); Playlists keeps New playlist, Import and the Recently played, Being found and
- * Downloaded chips. "all" is the old everything-in-one list.
+ * Yours: a wall of covers. OK plays one (an artist opens), holding OK shows its songs and can keep it at the front. The
+ * page takes the colour of the cover you're on.
  */
 @Composable
-fun MusicLibraryPlace(
+internal fun MusicYoursPage(
+    tab: String,
     wide: Boolean,
+    line: YoursLine,
     modifier: Modifier = Modifier,
-    tab: String = "all",
     viewModel: MusicLibraryViewModel = hiltViewModel(),
+    starter: MusicStartViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(tab) { viewModel.loadAll(tab) }
+    val sort = YoursSort.valueOf(line.sortKey)
+    LaunchedEffect(sort) { if (sort == YoursSort.MOST) viewModel.loadMost() }
     val state by viewModel.state.collectAsState()
     val me by viewModel.musicMe.state.collectAsState()
     val isTv = rememberIsTv()
-    var chip by rememberSaveable(tab) { mutableStateOf(tab) }
-    val playlistsTab = tab == "all" || tab == "playlists"
-    var sort by rememberSaveable { mutableIntStateOf(0) }
-    var grid by rememberSaveable { mutableStateOf(false) }
-    var naming by remember { mutableStateOf(false) }
-    LaunchedEffect(chip) { viewModel.loadAll(chip) }
-    val side = if (wide) 0.dp else BenflixSpace.phoneEdge
-    val first = remember { FocusRequester() }
-    LaunchedEffect(state.loaded) {
-        if (state.loaded && isTv) {
-            delay(80)
-            first.tryRequestFocus()
-        }
+    var extra by rememberSaveable(tab) { mutableStateOf<String?>(null) }
+    val top = if (wide) LocalTopBarOverlap.current else 0.dp
+    val side = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
+    if (line.naming) {
+        NewPlaylistDialog(
+            onDismiss = { line.naming = false },
+            onCreate = {
+                line.naming = false
+                viewModel.newPlaylist(it)
+            },
+        )
     }
-    val open: (LibraryEntry) -> Unit = { e -> openTile(e.tile, viewModel.navigationManager) }
-    val downloaded =
+    val saved =
         if (isTv) {
             emptyList()
         } else {
             val all by viewModel.downloads.items.collectAsState()
             remember(all) { viewModel.downloads.visibleItems(all).filter { it.music } }
         }
-
-    if (naming) {
-        NewPlaylistDialog(
-            onDismiss = { naming = false },
-            onCreate = {
-                naming = false
-                viewModel.newPlaylist(it)
-            },
-        )
+    extra?.let { name ->
+        BackHandler { extra = null }
+        ExtraList(YoursExtra.valueOf(name), viewModel, state, me, saved, side, isTv, modifier.padding(top = top))
+        return
     }
 
-    Column(modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = 8.dp),
+    val source =
+        when (tab) {
+            MUSIC_ALBUMS -> state.albums
+            MUSIC_ARTISTS -> state.artists
+            else -> state.playlists.takeIf { state.loaded || it.isNotEmpty() }
+        }
+    if (source == null) {
+        MusicEmptyLine("Getting your music…", modifier.padding(horizontal = side).padding(top = top))
+        return
+    }
+    val list =
+        remember(source, sort, me.pins, me.recents, state.most) { yoursOrder(source, sort, me.pins, me.recents, state.most.orEmpty()) }
+    val extras =
+        if (tab != MUSIC_PLAYLISTS) {
+            emptyList()
+        } else {
+            listOfNotNull(
+                YoursExtra.SAVED.takeIf { !isTv },
+                YoursExtra.FOUND.takeIf { state.beingFound.isNotEmpty() },
+                YoursExtra.DISLIKED.takeIf { me.dislikes.isNotEmpty() || me.noArtists.isNotEmpty() },
+                YoursExtra.IMPORT,
+            )
+        }
+    val held = remember { HeldTile() }
+    held.Menu()
+    val lit = remember { mutableStateOf<MusicTile?>(null) }
+    if (isTv) YoursLight(rememberStoppedOn(lit, REST_MS), list.firstOrNull()?.tile)
+
+    // Back from what was opened here: the remote goes to its cover again
+    val back = remember { FocusRequester() }
+    val backTo = remember { viewModel.lastKey }
+    LaunchedEffect(list.isEmpty()) {
+        if (!isTv || backTo == null || list.isEmpty()) return@LaunchedEffect
+        repeat(BACK_TRIES) {
+            delay(BACK_MS)
+            if (back.tryRequestFocus()) {
+                viewModel.lastKey = null
+                return@LaunchedEffect
+            }
+        }
+    }
+    BoxWithConstraints(modifier) {
+        val across =
+            when {
+                wide -> ((maxWidth - side * 2) / WALL_COVER).toInt().coerceAtLeast(4)
+                tab == MUSIC_PLAYLISTS -> 2
+                else -> 3
+            }
+        // (never cut in half by the rounding of a pixel)
+        val size = (maxWidth - side - (if (wide) BenflixSpace.tvOuterEdge else side) - WALL_GAP * (across - 1)) / across - 0.5.dp
+        LazyVerticalGrid(
+            state = rememberTapAgainGrid(),
+            columns = GridCells.Fixed(across),
+            contentPadding =
+                PaddingValues(
+                    start = side,
+                    end = if (wide) BenflixSpace.tvOuterEdge else side,
+                    top = top + 10.dp,
+                    bottom = 48.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
+            verticalArrangement = Arrangement.spacedBy(WALL_GAP),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            if (tab == "all") {
-                Text(
-                    "Your library",
-                    color = BenflixColors.Text,
-                    fontFamily = com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont,
-                    fontSize = BenflixType.pageTitle,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
+            items(list, key = { it.place.key }) { entry ->
+                MusicTileCard(
+                    tile = entry.tile,
+                    size = size,
+                    onClick = {
+                        viewModel.lastKey = entry.place.key
+                        if (entry.tile.plays()) starter.play(entry.tile) else openTile(entry.tile, viewModel.navigationManager)
+                    },
+                    onFocus = { lit.value = entry.tile },
+                    onLongClick = {
+                        viewModel.lastKey = entry.place.key
+                        held.hold(entry.tile)
+                    },
+                    modifier = if (entry.place.key == backTo) Modifier.focusRequester(back) else Modifier,
                 )
+            }
+            items(extras, key = { it.name }) { more ->
+                MusicCardFrame(
+                    name = more.label,
+                    line = null,
+                    size = size,
+                    onClick = {
+                        viewModel.lastKey = more.name
+                        if (more == YoursExtra.IMPORT) MusicPlaceNav.openAsk(import = true) else extra = more.name
+                    },
+                    modifier = if (more.name == backTo) Modifier.focusRequester(back) else Modifier,
+                ) { ActionCover(more.label, more.icon, Modifier.fillMaxSize()) }
+            }
+        }
+    }
+}
+
+/** The page in the colour of the cover the remote rests on */
+@Composable
+private fun YoursLight(
+    lit: State<MusicTile?>,
+    first: MusicTile?,
+) {
+    OwnPart {
+        val tile = lit.value ?: first ?: return@OwnPart
+        val item = (tile as? MusicTile.Item)?.item
+        val drawn = item == null || item.type == BaseItemKind.PLAYLIST
+        val own =
+            if (drawn) {
+                playlistCoverColors(tileName(tile), tile is MusicTile.Liked, (tile as? MusicTile.Mix)?.mix, item?.id)
             } else {
-                // (the tab above already names the page)
-                Box(Modifier.weight(1f))
+                emptyList()
             }
-            if (playlistsTab) {
-                MusicButton(if (wide) "New playlist" else null, BenflixIcon.PLUS, onClick = { naming = true })
-                MusicButton(
-                    if (wide) "Import" else null,
-                    BenflixIcon.DOWNLOAD,
-                    onClick = { MusicPlaceNav.openAsk(import = true) },
-                )
+        val images = LocalImageUrlService.current
+        coverLight(url = item?.takeIf { !drawn }?.let { images.musicCover(it, LIGHT_PX) }, own = own)
+    }
+}
+
+/** Liked songs first, then your pins in the order you pinned them, then the rest in the order you picked */
+private fun yoursOrder(
+    source: List<LibraryEntry>,
+    sort: YoursSort,
+    pins: List<MusicPlace>,
+    recents: List<MusicPlace>,
+    most: List<String>,
+): List<LibraryEntry> {
+    val byKey = source.associateBy { it.place.key }
+    val front = source.filter { it.place.kind == "liked" } + pins.mapNotNull { byKey[it.key] }
+    val sorted =
+        when (sort) {
+            YoursSort.NEWEST -> {
+                source.sortedByDescending { it.addedAt }
             }
-            MusicButton(null, if (grid) BenflixIcon.LIST else BenflixIcon.IMAGE, onClick = { grid = !grid })
-        }
-        val chips =
-            buildList {
-                if (tab == "all") {
-                    add("playlists" to "Playlists")
-                    add("albums" to "Albums")
-                    add("artists" to "Artists")
-                }
-                if (playlistsTab) {
-                    add("recent" to "Recently played")
-                    if (state.beingFound.isNotEmpty()) add("found" to "Being found")
-                    if (!isTv) add("downloaded" to "Downloaded")
-                    // Dislikes (Ben 2026-12-02): the songs and artists you said no to, to take back
-                    if (me.dislikes.isNotEmpty() || me.noArtists.isNotEmpty()) add("disliked" to "Disliked")
-                }
+
+            YoursSort.NAMES -> {
+                source.sortedBy { tileName(it.tile).lowercase() }
             }
-        if (chips.isNotEmpty()) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = side, end = 8.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            ) {
-                items(chips, key = { it.first }) { (key, label) ->
-                    DoorChip(
-                        label = label,
-                        door = BenflixDoor.MUSIC,
-                        selected = chip == key,
-                        // Picking the chip you're on goes back to the whole tab
-                        onClick = { chip = if (chip == key) tab else key },
-                    )
-                }
+
+            YoursSort.MOST -> {
+                val place = most.withIndex().associate { (i, id) -> id to i }
+                source.sortedBy { place[it.place.id] ?: Int.MAX_VALUE }
+            }
+
+            // What you played lately first (newest first), then the rest as they came
+            YoursSort.LAST -> {
+                val place = recents.sortedByDescending { it.at }.withIndex().associate { (i, r) -> r.key to i }
+                source.sortedBy { place[it.place.key] ?: Int.MAX_VALUE }
             }
         }
-        if (chip != "recent" && chip != "found" && chip != "downloaded" && chip != "disliked") {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = side, top = 6.dp),
-            ) {
-                LibraryTextButton("Sort: ${LIBRARY_SORTS[sort]}", onClick = { sort = (sort + 1) % LIBRARY_SORTS.size })
-                Text(
-                    if (isTv) "Hold OK to pin" else "Hold to pin",
-                    color = BenflixColors.Muted,
-                    fontSize = BenflixType.tag,
-                    modifier = Modifier.padding(start = 10.dp),
-                )
-            }
-        }
+    // (one cover per album or playlist: a doubled one would close the page on some TVs)
+    return (front + sorted).distinctBy { it.place.key }
+}
+
+/** One of the covers at the end of your playlists, opened: saved songs, playlists being found, or what you said no to */
+@Composable
+private fun ExtraList(
+    extra: YoursExtra,
+    viewModel: MusicLibraryViewModel,
+    state: MusicLibraryState,
+    me: MusicMeState,
+    saved: List<DownloadedItem>,
+    side: Dp,
+    isTv: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (!isTv) return@LaunchedEffect
+        delay(80)
+        first.tryRequestFocus()
+    }
+    Column(modifier.fillMaxSize()) {
+        MusicRowName(extra.label, Modifier.padding(start = side, end = side, top = 10.dp, bottom = 4.dp))
         val body = Modifier.fillMaxWidth().weight(1f)
-        when (chip) {
-            "recent" -> {
-                RecentlyPlayedList(
-                    recents = me.recents,
-                    entries = state.all,
-                    side = side,
-                    onOpen = open,
-                    first = first,
-                    modifier = body,
-                )
-            }
-
-            "found" -> {
-                LazyColumn(
-                    state = rememberTapAgainList(),
-                    contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
-                    modifier = body,
-                ) {
-                    itemsIndexed(state.beingFound, key = { _, p -> p.id }) { i, p ->
-                        LibraryRow(
-                            title = p.name,
-                            line = p.words,
-                            cover = { ActionCover(p.name, BenflixIcon.DOWNLOAD, Modifier.fillMaxSize()) },
-                            pinned = false,
-                            onClick = { MusicPlaceNav.openAsk() },
-                            onLongClick = null,
-                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                        )
-                    }
-                }
-            }
-
-            "disliked" -> {
+        when (extra) {
+            YoursExtra.DISLIKED -> {
                 DislikedList(
                     dislikes = me.dislikes,
                     artists = me.noArtists,
@@ -462,112 +550,44 @@ fun MusicLibraryPlace(
                 )
             }
 
-            "downloaded" -> {
-                if (downloaded.isEmpty()) {
+            YoursExtra.SAVED -> {
+                if (saved.isEmpty()) {
                     MusicEmptyLine(
-                        "Nothing downloaded yet. A song's More menu has Download, and so do albums and playlists.",
+                        "Nothing saved yet. A song's More menu has Download, and so do albums and playlists.",
                         Modifier.padding(horizontal = side),
                     )
-                } else {
-                    LazyColumn(
-                        state = rememberTapAgainList(),
-                        contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
-                        modifier = body,
-                    ) {
-                        itemsIndexed(downloaded, key = { _, d -> d.itemId.toString() }) { i, d ->
-                            LibraryRow(
-                                title = d.title,
-                                line = d.subtitle.orEmpty(),
-                                cover = { ActionCover(d.title, BenflixIcon.DOWNLOAD, Modifier.fillMaxSize()) },
-                                pinned = false,
-                                onClick = { viewModel.playDownloaded(downloaded, i) },
-                                onLongClick = null,
-                            )
-                        }
+                    return@Column
+                }
+                LazyColumn(
+                    state = rememberTapAgainList(),
+                    contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 48.dp),
+                    modifier = body,
+                ) {
+                    itemsIndexed(saved, key = { _, d -> d.itemId.toString() }) { i, d ->
+                        LibraryRow(
+                            title = d.title,
+                            line = d.subtitle.orEmpty(),
+                            cover = { ActionCover(d.title, BenflixIcon.DOWNLOAD, Modifier.fillMaxSize()) },
+                            onClick = { viewModel.playDownloaded(saved, i) },
+                        )
                     }
                 }
             }
 
             else -> {
-                val source =
-                    when (chip) {
-                        "albums" -> {
-                            state.albums
-                        }
-
-                        "artists" -> {
-                            state.artists
-                        }
-
-                        "playlists" -> {
-                            state.all.filter {
-                                it.place.kind == "playlist" || it.place.kind == "mix" || it.place.kind == "liked"
-                            }
-                        }
-
-                        else -> {
-                            state.all
-                        }
-                    }
-                if (source == null || (!state.loaded && source.isEmpty())) {
-                    MusicEmptyLine("Getting your music…", Modifier.padding(horizontal = side))
-                    return@Column
-                }
-                val list =
-                    remember(source, sort, me.pins, me.recents) {
-                        libraryOrder(source, LIBRARY_SORTS[sort], me.pins, me.recents)
-                    }
-                val pinned = remember(me.pins) { me.pins.map { it.key }.toSet() }
-                if (grid) {
-                    val size = if (wide) 132.dp else 104.dp
-                    LazyVerticalGrid(
-                        state = rememberTapAgainGrid(),
-                        columns = GridCells.Adaptive(size + 14.dp),
-                        contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = body,
-                    ) {
-                        items(list, key = { it.place.key }) { e ->
-                            MusicTileCard(
-                                tile = e.tile,
-                                size = size,
-                                onClick = { open(e) },
-                                modifier = if (e === list.firstOrNull()) Modifier.focusRequester(first) else Modifier,
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = rememberTapAgainList(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        contentPadding = PaddingValues(start = side, end = 8.dp, top = 6.dp, bottom = 48.dp),
-                        modifier = body,
-                    ) {
-                        itemsIndexed(list, key = { _, e -> e.place.key }) { i, e ->
-                            Column {
-                                LibraryRow(
-                                    title = tileName(e.tile),
-                                    line = e.line,
-                                    cover = { TileCover(e.tile, 56.dp, Modifier.fillMaxSize()) },
-                                    pinned = e.place.kind == "liked" || e.place.key in pinned,
-                                    onClick = { open(e) },
-                                    onLongClick = { viewModel.pin(e) },
-                                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                                )
-                                // Disliked sits right under Liked songs (when there's anything in it)
-                                if (e.place.kind == "liked" && playlistsTab && (me.dislikes.isNotEmpty() || me.noArtists.isNotEmpty())) {
-                                    LibraryRow(
-                                        title = "Disliked",
-                                        line = dislikedLine(me.dislikes.size, me.noArtists.size),
-                                        cover = { ActionCover("Disliked", BenflixIcon.THUMB_DOWN, Modifier.fillMaxSize()) },
-                                        pinned = false,
-                                        onClick = { chip = "disliked" },
-                                        onLongClick = null,
-                                    )
-                                }
-                            }
-                        }
+                LazyColumn(
+                    state = rememberTapAgainList(),
+                    contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 48.dp),
+                    modifier = body,
+                ) {
+                    itemsIndexed(state.beingFound, key = { _, p -> p.id }) { i, p ->
+                        LibraryRow(
+                            title = p.name,
+                            line = p.words,
+                            cover = { ActionCover(p.name, BenflixIcon.DOWNLOAD, Modifier.fillMaxSize()) },
+                            onClick = { MusicPlaceNav.openAsk() },
+                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                        )
                     }
                 }
             }
@@ -575,128 +595,16 @@ fun MusicLibraryPlace(
     }
 }
 
-/** Liked songs first, then your pins in the order you pinned them, then the rest in the sort you picked */
-private fun libraryOrder(
-    source: List<LibraryEntry>,
-    sort: String,
-    pins: List<MusicPlace>,
-    recents: List<MusicPlace>,
-): List<LibraryEntry> {
-    val liked = source.filter { it.place.kind == "liked" }
-    val byKey = source.associateBy { it.place.key }
-    val pinned = pins.mapNotNull { byKey[it.key] }.filter { it.place.kind != "liked" }
-    val pinnedKeys = pinned.map { it.place.key }.toSet()
-    val rest = source.filter { it.place.kind != "liked" && it.place.key !in pinnedKeys }
-    val played = recents.withIndex().associate { (i, r) -> r.key to i }
-    val sorted =
-        when (sort) {
-            "Recently added" -> rest.sortedByDescending { it.addedAt }
+private val WALL_COVER = 129.dp
+private val WALL_GAP = 14.dp
 
-            "A to Z" -> rest.sortedBy { tileName(it.tile).lowercase() }
-
-            "Made by" -> rest.sortedWith(compareBy<LibraryEntry> { it.madeBy }.thenBy { tileName(it.tile).lowercase() })
-
-            // Recently played: what you played lately first (newest first), then the rest as they came
-            else -> rest.sortedBy { played[it.place.key] ?: Int.MAX_VALUE }
-        }
-    // (one row per album or playlist: a doubled one would close the page on some TVs)
-    return (liked + pinned + sorted).distinctBy { it.place.key }
-}
-
-/** Recently played (approved x-recent): every album, playlist and mix you played in the last 3 months, by day */
-@Composable
-private fun RecentlyPlayedList(
-    recents: List<MusicPlace>,
-    entries: List<LibraryEntry>,
-    side: androidx.compose.ui.unit.Dp,
-    onOpen: (LibraryEntry) -> Unit,
-    first: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    if (recents.isEmpty()) {
-        MusicEmptyLine("Nothing played yet. Everything you play shows up here for 3 months.", Modifier.padding(horizontal = side))
-        return
-    }
-    val byKey = remember(entries) { entries.associateBy { it.place.key } }
-    val days =
-        remember(recents, byKey) {
-            val today = LocalDate.now()
-            recents
-                .groupBy {
-                    java.time.Instant
-                        .ofEpochMilli((it.at * 1000).toLong())
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDate()
-                }.map { (day, list) ->
-                    val name =
-                        when (day) {
-                            today -> "Today"
-                            today.minusDays(1) -> "Yesterday"
-                            else -> day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
-                        }
-                    name to list
-                }
-        }
-    val firstKey = days.firstOrNull()?.let { (day, list) -> "$day-${list.firstOrNull()?.key}" }
-    LazyColumn(
-        state = rememberTapAgainList(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        contentPadding = PaddingValues(start = side, end = 8.dp, top = 8.dp, bottom = 48.dp),
-        modifier = modifier,
-    ) {
-        days.forEach { (day, list) ->
-            item(key = "day-$day") {
-                Text(
-                    day,
-                    color = BenflixColors.Text,
-                    fontSize = BenflixType.rowName,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                )
-            }
-            items(list, key = { "$day-${it.key}" }) { r ->
-                val e = byKey[r.key]
-                val mod = if ("$day-${r.key}" == firstKey) Modifier.focusRequester(first) else Modifier
-                LibraryRow(
-                    title = e?.let { tileName(it.tile) } ?: r.name,
-                    line = e?.line ?: placeLine(r.kind),
-                    cover = {
-                        if (e != null) {
-                            TileCover(e.tile, 56.dp, Modifier.fillMaxSize())
-                        } else {
-                            ActionCover(r.name, BenflixIcon.HEADPHONES, Modifier.fillMaxSize())
-                        }
-                    },
-                    pinned = false,
-                    onClick = { if (e != null) onOpen(e) else MusicPlaceNav.openAsk() },
-                    onLongClick = null,
-                    modifier = mod,
-                )
-            }
-        }
-    }
-}
-
-private fun placeLine(kind: String): String =
-    when (kind) {
-        "album" -> "Album"
-        "artist" -> "Artist"
-        "playlist" -> "Playlist"
-        "mix" -> "Made for you"
-        else -> ""
-    }
-
-private fun dislikedLine(
-    songs: Int,
-    artists: Int,
-): String =
-    listOfNotNull(
-        songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
-        artists.takeIf { it > 0 }?.let { if (it == 1) "1 artist" else "$it artists" },
-    ).joinToString(" · ")
+/** Pixels of a cover that is only looked at for its colours */
+private const val LIGHT_PX = 120
+private const val BACK_TRIES = 20
+private const val BACK_MS = 60L
 
 /**
- * Your library > Disliked (Ben 2026-12-02): two tabs, Songs (thumbs-down songs) and Artists (Don't play this
+ * Yours > Disliked (Ben 2026-12-02): two tabs, Songs (thumbs-down songs) and Artists (Don't play this
  * artist). Pressing one takes it back.
  */
 @Composable
@@ -764,7 +672,6 @@ private fun DislikedList(
                     title = title,
                     line = line,
                     cover = { ActionCover(title, if (showArtists) BenflixIcon.PERSON else BenflixIcon.THUMB_DOWN, Modifier.fillMaxSize()) },
-                    pinned = false,
                     onClick = {
                         if (showArtists) {
                             onArtist(artists[i])
@@ -772,7 +679,6 @@ private fun DislikedList(
                             onSong(dislikes.asReversed()[i])
                         }
                     },
-                    onLongClick = null,
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                 )
             }
@@ -780,21 +686,18 @@ private fun DislikedList(
     }
 }
 
-/** One line in Your library: a small cover, the name and what it is, and a violet dot when it's pinned */
+/** One line of a list in Yours: a small cover, the name and what it is */
 @Composable
 private fun LibraryRow(
     title: String,
     line: String,
     cover: @Composable () -> Unit,
-    pinned: Boolean,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val shape = BenflixShapes.Card
     Surface(
         onClick = onClick,
-        onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
@@ -822,59 +725,14 @@ private fun LibraryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (pinned) {
-                        Box(
-                            Modifier
-                                .padding(end = 6.dp)
-                                .size(8.dp)
-                                .background(BenflixColors.Music, BenflixShapes.Pill),
-                        )
-                    }
-                    Text(
-                        line,
-                        color = BenflixColors.Muted,
-                        fontSize = BenflixType.small,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    line,
+                    color = BenflixColors.Muted,
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun LibraryTextButton(
-    label: String,
-    onClick: () -> Unit,
-) {
-    val shape = BenflixShapes.Pill
-    // Calm U2: the sort is one quiet word like the Movies grid's; the remote turns it into a white pill
-    val calm = GlowfinTheme.calm
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = BenflixColors.Soft,
-                focusedContainerColor = if (calm) BenflixColors.FocusFill else BenflixColors.FocusRow,
-                focusedContentColor = if (calm) BenflixColors.OnFocusFill else BenflixColors.Text,
-            ),
-        border = if (calm) ClickableSurfaceDefaults.border() else focusRing(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            if (!calm) {
-                BenflixIconImage(BenflixIcon.MENU, color = BenflixColors.Soft, size = 16.dp, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                if (calm) "$label \u25BE" else label,
-                fontSize = BenflixType.small,
-                fontWeight = if (calm) FontWeight.Normal else FontWeight.Bold,
-            )
         }
     }
 }
@@ -908,21 +766,5 @@ private fun NewPlaylistDialog(
                 MusicButton("Cancel", null, onClick = onDismiss)
             }
         }
-    }
-}
-
-/** Opens a tile's page (the same as on Music Home) */
-fun openTile(
-    tile: MusicTile,
-    nav: NavigationManager,
-) {
-    when (tile) {
-        is MusicTile.Mix -> nav.navigateTo(Destination.MusicList("mix", tile.mix.key, tile.mix.name))
-        is MusicTile.Item -> nav.navigateTo(tile.item.destination())
-        is MusicTile.Liked -> nav.navigateTo(Destination.MusicList("liked", title = "Liked songs"))
-        MusicTile.Ask -> MusicPlaceNav.openAsk()
-        is MusicTile.SeeAll -> nav.navigateTo(Destination.MusicList(tile.kind, title = tile.title))
-        is MusicTile.Browse -> nav.navigateTo(Destination.MusicList("themes", tile.group, tile.title))
-        MusicTile.AllSongs -> nav.navigateTo(Destination.MusicList("songs", title = "All songs"))
     }
 }

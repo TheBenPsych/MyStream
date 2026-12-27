@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,17 +52,16 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.door.SongWave
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.theme.mainAtRest
-import com.github.damontecres.wholphin.ui.theme.pickedAtRest
-import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.theme.surfaceBorder
 import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -78,14 +76,16 @@ import kotlin.time.Duration.Companion.milliseconds
  * Songs like this) and the next three songs along its bottom. Same pieces on TV, phones and browser.
  */
 
-/** The four tabs of the player's panel */
+/** The player's four words (Music from scratch, Ben 2026-12-27): the songs first */
 enum class PlayerTab(
     val label: String,
 ) {
-    LYRICS("Lyrics"),
-    UP_NEXT("Up next"),
-    ABOUT("About"),
-    LIKE_THIS("Songs like this"),
+    UP_NEXT("Songs"),
+    LYRICS("Words"),
+
+    /** Shows the artist's name instead */
+    ABOUT("Artist"),
+    LIKE_THIS("More like it"),
 }
 
 /** Shuffle on the player: one button that goes Off, then Shuffle, then Smart shuffle */
@@ -109,21 +109,17 @@ fun PlayerProgress(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 40.dp,
+    /** The wave gets the full width, with the times under its ends */
+    timesUnder: Boolean = false,
 ) {
     var dragAt by remember { mutableStateOf<Float?>(null) }
     var focused by remember { mutableStateOf(false) }
     val f = dragAt ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val shape = BenflixShapes.Card
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        val shownAt = dragAt?.let { (it * duration).toLong() } ?: position
-        Text(songLength(shownAt.milliseconds), color = BenflixColors.Muted, fontSize = BenflixType.small)
+    val shownAt = dragAt?.let { (it * duration).toLong() } ?: position
+    val wave: @Composable (Modifier) -> Unit = { room ->
         Box(
-            Modifier
-                .weight(1f)
+            room
                 .height(height + 10.dp)
                 .then(
                     if (isTv) {
@@ -180,6 +176,27 @@ fun PlayerProgress(
                 NowPlayingLine(progress = f, leftText = "", rightText = "", color = BenflixColors.Music)
             }
         }
+    }
+    if (timesUnder) {
+        Column(modifier.fillMaxWidth()) {
+            wave(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(songLength(shownAt.milliseconds), color = BenflixColors.Muted, fontSize = BenflixType.small)
+                if (isTv && focused) {
+                    Text("Left and Right jump 10 seconds", color = BenflixColors.Muted, fontSize = BenflixType.tag)
+                }
+                Text(songLength(duration.milliseconds), color = BenflixColors.Muted, fontSize = BenflixType.small)
+            }
+        }
+        return
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Text(songLength(shownAt.milliseconds), color = BenflixColors.Muted, fontSize = BenflixType.small)
+        wave(Modifier.weight(1f))
         Text(songLength(duration.milliseconds), color = BenflixColors.Muted, fontSize = BenflixType.small)
     }
     if (isTv && focused) {
@@ -396,13 +413,7 @@ fun PlayerRoundButtons(
     liked: Boolean,
     size: Dp = 48.dp,
 ) {
-    val lastDisliked by viewModel.musicService.lastDisliked.collectAsState()
-    val undoOpen = lastDisliked != null
-    androidx.compose.runtime.LaunchedEffect(lastDisliked) {
-        val at = lastDisliked?.second ?: return@LaunchedEffect
-        kotlinx.coroutines.delay((DISLIKE_UNDO_MS - (System.currentTimeMillis() - at)).coerceAtLeast(0L))
-        viewModel.musicService.clearLastDisliked()
-    }
+    val undoOpen = rememberUndoOpen(viewModel)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
         RoundWordButton(
             if (liked) "Liked" else "Like",
@@ -429,7 +440,10 @@ fun PlayerRoundButtons(
 /** How long Undo stays after a dislike */
 const val DISLIKE_UNDO_MS = 8_000L
 
-/** The panel's four tabs. TV: like title pages, the tab switches as soon as the remote lands on it. */
+/** How long the remote rests on a word before the page changes, so passing over one doesn't flash it */
+private const val TAB_REST_MS = 140L
+
+/** The panel's words. TV: the page changes as soon as the remote rests on one. */
 @Composable
 fun PlayerTabs(
     tab: PlayerTab,
@@ -437,28 +451,65 @@ fun PlayerTabs(
     noLyrics: Boolean,
     isTv: Boolean,
     onTab: (PlayerTab) -> Unit,
+    /** The word for the page about the artist is their name */
+    artist: String? = null,
+    /** A line with an end: a long artist's name gets what the other words leave (false in a line that slides) */
+    inRow: Boolean = false,
+    /** Where the remote goes when it is sent to this line */
+    selectedFocus: FocusRequester? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    var rested by remember { mutableStateOf<PlayerTab?>(null) }
+    androidx.compose.runtime.LaunchedEffect(rested) {
+        val t = rested ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(TAB_REST_MS)
+        onTab(t)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         tabs.forEach { t ->
             val on = t == tab
             val faded = t == PlayerTab.LYRICS && noLyrics
-            val shape = BenflixShapes.Pill
-            val rest = if (on) pickedAtRest(shape) else plainAtRest(Color.Transparent, BenflixColors.Soft)
+            val name = artist?.substringBefore(",")?.trim()?.ifBlank { null }
+            var lit by remember { mutableStateOf(false) }
             Surface(
                 onClick = { onTab(t) },
-                shape = ClickableSurfaceDefaults.shape(shape),
-                colors = rest.surfaceColors(),
-                border = rest.surfaceBorder(shape),
+                shape = ClickableSurfaceDefaults.shape(BenflixShapes.Pill),
+                colors =
+                    fadingSurfaceColors(
+                        amount = lightAmount(lit),
+                        container = Color.Transparent,
+                        content = if (on) BenflixColors.Text else BenflixColors.Soft,
+                        litContainer = BenflixColors.FocusFill,
+                        litContent = BenflixColors.OnFocusFill,
+                    ),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                modifier = if (isTv) Modifier.onFocusChanged { if (it.isFocused) onTab(t) } else Modifier,
+                modifier =
+                    Modifier
+                        .then(if (t == PlayerTab.ABOUT && inRow) Modifier.weight(1f, fill = false) else Modifier)
+                        .then(if (on && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
+                        .onFocusChanged {
+                            lit = it.isFocused
+                            if (isTv) {
+                                if (it.isFocused) {
+                                    rested = t
+                                } else if (rested == t) {
+                                    rested = null
+                                }
+                            }
+                        },
             ) {
                 Text(
-                    t.label,
+                    if (t == PlayerTab.ABOUT) name ?: t.label else t.label,
                     fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Medium,
-                    color = if (faded && !on) BenflixColors.Muted.copy(alpha = .6f) else androidx.tv.material3.LocalContentColor.current,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color =
+                        if (faded && !on && !lit) {
+                            BenflixColors.Muted.copy(alpha = .6f)
+                        } else {
+                            androidx.tv.material3.LocalContentColor.current
+                        },
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp).widthIn(max = 180.dp),
                 )
             }
         }
@@ -475,87 +526,13 @@ fun LyricDto.lineStartMs(i: Int): Long? {
     return (start.ticks.inWholeMilliseconds - offset).coerceAtLeast(0)
 }
 
-/** "UP NEXT" along the bottom of the panel: the next three songs; OK on one plays it */
-@Composable
-fun PlayerUpNextStrip(
-    coming: List<Pair<Int, AudioItem>>,
-    onPlay: (Int) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(BenflixColors.Line))
-        MusicKicker("Up next", color = BenflixColors.Muted)
-        if (coming.isEmpty()) {
-            Text("A mix like this one starts by itself.", color = BenflixColors.Muted, fontSize = BenflixType.small)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            coming.take(3).forEach { (index, song) ->
-                SongChip(song, onClick = { onPlay(index) }, modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-fun SongChip(
-    song: AudioItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showArtist: Boolean = false,
-) {
-    val shape = BenflixShapes.Card
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = BenflixColors.Text,
-                focusedContainerColor = BenflixColors.FocusRow,
-                focusedContentColor = BenflixColors.Text,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder = Border(androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
-            ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(5.dp),
-        ) {
-            CoverImage(song.imageUrl, Modifier.size(36.dp), shape = BenflixShapes.Small)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    song.title.orEmpty(),
-                    fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (showArtist) {
-                    Text(
-                        song.artistNames.orEmpty(),
-                        fontSize = BenflixType.tag,
-                        color = BenflixColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
- * The full-height panel: tabs on top, the chosen tab in the middle, Up next along the bottom.
+ * The full-height panel: tabs on top, the chosen tab in the middle.
  * [content] draws the middle (it differs per tab and lives with the player's state).
  */
 @Composable
 fun PlayerPanelFrame(
     tabs: @Composable () -> Unit,
-    upNext: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -572,7 +549,6 @@ fun PlayerPanelFrame(
     ) {
         tabs()
         Column(Modifier.weight(1f).fillMaxWidth()) { content() }
-        upNext?.invoke()
     }
 }
 
@@ -641,28 +617,6 @@ fun AboutTab(
     }
 }
 
-/** The Up next tab: the next songs (OK plays one) and a way into the full queue (drag to move songs) */
-@Composable
-fun UpNextTab(
-    coming: List<Pair<Int, AudioItem>>,
-    onPlay: (Int) -> Unit,
-    onQueue: () -> Unit,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-    ) {
-        if (coming.isEmpty()) {
-            PanelNote("Nothing waiting", "When this song ends, a mix like it starts by itself.")
-        }
-        coming.forEach { (index, song) ->
-            SongChip(song, onClick = { onPlay(index) }, modifier = Modifier.fillMaxWidth(), showArtist = true)
-        }
-        Spacer(Modifier.height(6.dp))
-        MusicButton("Open the queue", BenflixIcon.LIST, onClick = onQueue)
-    }
-}
-
 /** The Songs like this tab: songs like this one that aren't on Benflix yet, 30-second tastes, Ask for it */
 @Composable
 fun LikeThisTab(
@@ -721,9 +675,12 @@ fun LyricLine(
     center: Boolean,
     onJump: (() -> Unit)?,
     isTv: Boolean,
+    /** The player's Words on a wide screen: thin letters, the line being sung much bigger */
+    big: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Card
+    val grow = if (big) 1.55f else 1.15f
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start,
@@ -745,9 +702,14 @@ fun LyricLine(
         Text(
             text = text.ifBlank { "· · ·" },
             color = if (current || focused) BenflixColors.Text else BenflixColors.Muted,
-            fontSize = if (current) (fontSize * 1.15f).sp else fontSize.sp,
-            lineHeight = (fontSize * 1.3f).sp,
-            fontWeight = if (current) FontWeight.ExtraBold else FontWeight.SemiBold,
+            fontSize = (if (current) fontSize * grow else fontSize).sp,
+            lineHeight = ((if (current && big) fontSize * grow else fontSize) * 1.3f).sp,
+            fontWeight =
+                when {
+                    big -> FontWeight.Light
+                    current -> FontWeight.ExtraBold
+                    else -> FontWeight.SemiBold
+                },
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -766,25 +728,6 @@ fun LyricLine(
         }
     }
 }
-
-/** Width of the song side next to the panel */
-fun songSideWidth(total: Dp): Dp = (total * 0.42f).coerceAtLeast(300.dp)
-
-/** Keeps the playing-song list cheap to read */
-@Composable
-fun rememberComing(
-    viewModel: MusicNowPlayingViewModel,
-    version: Long,
-    index: Int,
-    count: Int = 12,
-): List<Pair<Int, AudioItem>> =
-    remember(version, index) {
-        val p = viewModel.player
-        val from = p.currentMediaItemIndex + 1
-        (from until minOf(p.mediaItemCount, from + count)).mapNotNull { i ->
-            (p.getMediaItemAt(i).localConfiguration?.tag as? AudioItem)?.let { i to it }
-        }
-    }
 
 /** The player background: dark, with a soft glow from the cover's colours (Ben's pick) */
 fun Modifier.coverGlow(tint: Color?): Modifier =
