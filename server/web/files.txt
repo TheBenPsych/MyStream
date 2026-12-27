@@ -48,6 +48,7 @@ js/portal.js
 js/reader.js
 js/asks.js
 js/foryou.js
+js/coming.js
 js/requests.js
 js/search.js
 js/server.js

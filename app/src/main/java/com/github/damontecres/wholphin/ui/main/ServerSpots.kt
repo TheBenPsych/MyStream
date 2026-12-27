@@ -848,7 +848,7 @@ internal fun LazyListScope.librarySpotItems(
     )
     if (missing > 0) pageLine(ways, ServerTool.MISSING.asLine(), missing.toString())
     pageLine(ways, ServerTool.TIDY.asLine(), if (broken > 0) broken.toString() else null, broken > 0)
-    pageLines(ways, listOf(ServerTool.POSTERS, ServerTool.SPACE, ServerTool.CHECKUP, ServerTool.SCAN).map { it.asLine() })
+    pageLines(ways, listOf(ServerTool.POSTERS, ServerTool.SPACE, ServerTool.CHECKUP, ServerTool.MUSIC, ServerTool.SCAN).map { it.asLine() })
 }
 
 // ---------- Tower ----------

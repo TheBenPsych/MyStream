@@ -810,6 +810,47 @@ PAGES.posters = (el) => {
   start();
 };
 
+// The tidy-up for old music, and the Music Drop folder (they were in Requests > Music before 2026-12-27)
+PAGES.musicfiles = (el) => {
+  el.innerHTML = `<p class="sub">Tidy up old music, and a folder for new songs.</p><div id="mf">${loading()}</div>`;
+  const here = () => current === "musicfiles" && el.isConnected;
+  let folder = null, undo = "", timer = null;
+  const draw = async () => {
+    clearTimeout(timer);
+    let busyNow = false;
+    try {
+      const st = await call("GET", "api/music/status");
+      if (!here()) return;
+      const t = st.tidy || { folders: [], lines: [], undo_files: [] };
+      if (!t.folders.includes(folder)) folder = t.folders[0] || null;
+      undo = t.undo_files[t.undo_files.length - 1] || "";
+      busyNow = t.running;
+      $("#mf").innerHTML = `<h3 class="section-title">Tidy up old music</h3>
+        <p class="dim">Sorts a folder (like the music SoulSync got) into Music/Artist/Album/01 - Song, fixes names, adds covers and puts songs you have twice in Music Leftovers. Press Check first to see what would move.</p>
+        ${t.folders.length > 1 ? `<div class="row" style="margin-bottom:10px">${t.folders.map((f) => `<button class="chip ${f === folder ? "on" : ""}" data-folder="${esc(f)}">${esc(f)}</button>`).join("")}</div>` : ""}
+        ${t.running ? `<p class="dim">${t.mode === "preview" ? "Checking…" : "Tidying…"}</p>` : folder ? `<div class="spa"><button class="btn" data-tidy="preview">Check first</button><button class="btn white" data-tidy="apply">Tidy it</button>${undo ? `<button class="btn" data-tidy="undo">Undo last tidy-up</button>` : ""}</div>` : `<p class="dim">Nothing to tidy.</p>`}
+        ${t.result ? `<p>${esc(t.result)}</p>` : ""}${t.lines.length ? `<pre class="log">${esc(t.lines.slice(-200).join("\n"))}</pre>` : ""}
+        <h3 class="section-title" style="margin-top:22px">Music Drop folder</h3>
+        <p class="dim">Put music files in <b>${esc(st.drop_folder)}</b>. Every few minutes they're sorted into Music by artist and album, with covers. Lossless files become 320 MP3s.</p>
+        ${(st.drop_lines || []).length ? `<pre class="log">${esc(st.drop_lines.slice(-8).join("\n"))}</pre>` : ""}`;
+    } catch (err) { if (here() && !undo && !folder) $("#mf").innerHTML = `<div class="note">${esc(B.say(err))}</div>`; }
+    if (here()) timer = setTimeout(() => { if (here()) draw(); }, busyNow ? 3000 : 10000);
+  };
+  el.onclick = (e) => {
+    const f = e.target.closest("[data-folder]"), b = e.target.closest("[data-tidy]");
+    if (f) { folder = f.dataset.folder; draw(); }
+    if (!b) return;
+    busy(b, async () => {
+      const mode = b.dataset.tidy;
+      if (mode === "apply" && !(await B.ask(`Tidy ${folder}?`, "Everything is sorted into Music/Artist/Album. Songs you have twice go to Music Leftovers, and Undo puts it all back.", "Tidy it", "Not now"))) return;
+      if (mode === "undo" && !(await B.ask("Undo the last tidy-up?", "The files go back where they were.", "Undo", "Not now"))) return;
+      await call("POST", "api/music/tidy", { mode, folder: folder || "", undo: mode === "undo" ? undo : "" });
+      draw();
+    });
+  };
+  draw();
+};
+
 PAGES.scanone = (el) => {
   el.innerHTML = `<p class="sub">How much is on Glowfin, and looking for new files in one place only.</p><div id="lb">${loading()}</div>`;
   const draw = async () => {

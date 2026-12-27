@@ -719,6 +719,24 @@ def requests():
                     d.key("DPAD_DOWN", wait=3)
                     j.step(f"rq-browse-{kind.lower()}-word-lit")
                     d.key("DPAD_UP", wait=1.5)
+    if word("Coming soon"):
+        j.step("rq-coming")
+        if tv:
+            d.key("DPAD_DOWN", wait=2)
+            d.key("DPAD_RIGHT", wait=1)
+            d.key("DPAD_RIGHT", wait=3)
+            j.step("rq-coming-lit")
+            d.key("DPAD_DOWN", wait=3)
+            j.step("rq-coming-theaters")
+            for _ in range(14):
+                d.key("DPAD_RIGHT", wait=0.4)
+            time.sleep(2)
+            j.step("rq-coming-row-end")
+            d.key("DPAD_CENTER", wait=3)
+            j.step("rq-coming-all")
+            d.key("BACK", wait=3)
+            j.step("rq-coming-back")
+        d.check_crash("Coming soon")
     for name in ("Your asks", "Manage"):
         if not word(name):
             continue
@@ -817,6 +835,13 @@ def server_words():
             j.step(f"sv-{word.lower()}-opened")
             d.key("BACK", wait=2)
             j.step(f"sv-{word.lower()}-back")
+        if word == "Library" and d.press(r"^Music files$", timeout=5):
+            time.sleep(4)
+            j.step("sv-music-files")
+            if MODE == "tv":
+                d.key("DPAD_DOWN", 2, wait=0.8)
+                j.step("sv-music-files-down")
+            d.key("BACK", wait=2)
         d.check_crash(f"Server, {word}")
         alive(f"Server, {word}")
     if d.press(r"^Restart$", timeout=5):

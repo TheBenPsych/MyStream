@@ -135,7 +135,7 @@ const isAnime = (r) => (r.genreIds || []).includes(16) && (r.originalLanguage ==
 // k: nyet (not on Glowfin yet), wait (asked, waiting for Ben), way (on its way), out (not out yet), bad (missing
 // episodes), here (on Glowfin). Nobody asked = no dot.
 // Top 10 out now / Top 10 not out yet (Ben 2026-12-23): "If it is in Cinemas I think we count that as not out yet. I
-// only want to go by official digital and physical copy releases". A movie is out on its first listed digital (4) or disc
+// only want to go by official digital and physical copy releases". A movie is out on its first listed US digital (4) or disc
 // (5) day, never by a guess from its cinema day (same rule as the app's HomeRelease.kt and Tower). The days are kept in
 // this browser: a month for a movie that's out, a day for one that isn't.
 const dayAgo = (n) => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -148,7 +148,7 @@ const homesSave = () => {
     localStorage.setItem(HOMES_KEY, JSON.stringify(homes));
   } catch (e) { /* private window: looked up again next time */ }
 };
-B.homeOut = (d) => (((d && d.releases) || {}).results || []).flatMap((x) => x.release_dates || []).filter((x) => [4, 5].includes(+x.type)).map((x) => String(x.release_date || "").slice(0, 10)).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || "";
+B.homeOut = (d) => (((d && d.releases) || {}).results || []).filter((x) => x.iso_3166_1 === "US").flatMap((x) => x.release_dates || []).filter((x) => [4, 5].includes(+x.type)).map((x) => String(x.release_date || "").slice(0, 10)).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || "";
 const homeFresh = (id) => { const h = homes[id]; return !!h && Date.now() - h.t < (h.d && h.d <= dayAgo(0) ? 30 : 1) * 864e5; };
 // Looks up the movies that need it, six at a time (one that doesn't answer keeps last time's day)
 const homeDays = async (list) => {
@@ -552,7 +552,7 @@ B.rqWaitingCount = async () => {
 };
 // Requests as its own place (Ben 2026-12-26): For you, Browse (the six kinds), Your asks and Manage. A kind's old
 // address (?tab=music) opens Browse on that kind.
-const RQ_PLACES = [["foryou", "For you"], ["browse", "Browse"], ["yours", "Your asks"], ["manage", "Manage"]];
+const RQ_PLACES = [["foryou", "For you"], ["browse", "Browse"], ["coming", "Coming soon"], ["yours", "Your asks"], ["manage", "Manage"]];
 B.RQ_KINDS = [["movies", "Movies"], ["shows", "Shows"], ["anime", "Anime"], ["music", "Music"], ["books", "Books"], ["manga", "Manga"]];
 // Glowfin new look: the top describes the request cover you point at (name, facts, coloured status tag, story)
 B.rqDescribe = (r) => {
@@ -579,11 +579,11 @@ B.route(/^\/requests/, async (m, nav) => {
   if (tab === "browse") { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } if (!isKind(tab)) tab = "movies"; }
   if (tab === "manage" && !B.me.admin) tab = "yours";
   const lists = tab === "yours" || tab === "manage", browse = isKind(tab);
-  if (!lists && !browse) tab = "foryou";
+  if (!lists && !browse && tab !== "coming") tab = "foryou";
   if (browse) { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
   // Light Trails (Ben 2026-12-26): one line of words, Manage with how many wait for Ben.
   // The top half is Home's: the picture stands on the lines and only the rows scroll.
-  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou" || tab === "yours";
+  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou" || tab === "coming" || tab === "yours";
   const place = browse ? "browse" : tab, words = RQ_PLACES.filter(([k]) => k !== "manage" || B.me.admin);
   // (a phone or tablet has no pointing, so nothing at the top describes a cover and the page scrolls as one)
   const touch = B.touchScreen();
@@ -613,6 +613,7 @@ B.route(/^\/requests/, async (m, nav) => {
     $("#rqretry").onclick = () => { B.cache = {}; B.render(); };
   };
   if (tab === "foryou") return B.forYouTab(nav).catch(tabFail);
+  if (tab === "coming") return B.comingTab(nav).catch(tabFail);
   if (tab === "music") return B.musicTab(nav).catch(tabFail);
   if (tab === "books") return B.booksTab(nav).catch(tabFail);
   if (tab === "manga") return B.mangaTab(nav).catch(tabFail);
@@ -1046,7 +1047,7 @@ const mgAsk = (o) => new Promise((done) => {
   document.body.appendChild(m);
   $("button", m).focus();
 });
-// ---------- Music (only Ben): ask for songs and albums, playlists, the Music Drop folder, tidy-up ----------
+// ---------- Music (only Ben): ask for songs and albums, playlists ----------
 // Talks to the helper's /api/music (benflix_music.py), which hands the downloading to Lidarr on Tower.
 const music = (method, path, body) => B.call(method, "api/music" + path, body);
 const songLine = (s, n) => `<div class="item">${n ? `<b class="dim" style="min-width:28px">${n}</b>` : ""}<div style="width:48px;height:48px;border-radius:6px;flex:none;background:var(--pg3) center/cover url('${esc(s.cover || "")}')"></div>
@@ -1107,7 +1108,7 @@ B.musicTab = async (nav) => {
   const admin = B.me.admin;
   const rows = $("#rows");
   rows.innerHTML = `<div id="msplit">${B.spinner("rows")}</div>`;
-  let tidyFolder = null, disc = null, st = null, picked = B.q("mlist") || null, described = null;
+  let disc = null, st = null, picked = B.q("mlist") || null, described = null;
   // Ben 2026-11-15: Top 100, then Trending (one list per genre), then a few "Because you have <song>" lists that
   // Tower picks again every time the page opens, then More.
   const lists = () => {
@@ -1199,26 +1200,15 @@ B.musicTab = async (nav) => {
     if (B.alive(nav) && picked !== "playlist") draw();
     if (picked === "playlist") drawTools();
   };
-  // Ben's music tools: playlists, the Music Drop folder and the tidy-up
+  // Ben's music tools: playlists (the tidy-up and the Music Drop folder are in Server > Library > Music files)
   const drawTools = () => {
     const box = $("#mstatus");
     if (!box || !st) return;
-    const t = st.tidy || { folders: [], lines: [], undo_files: [] };
-    if (!t.folders.includes(tidyFolder)) tidyFolder = t.folders[0] || null;
     box.innerHTML = `<h3 class="section-title">Playlists</h3>
       <p class="dim">Paste a Spotify, YouTube Music or Deezer playlist link. Every song you don't have yet is asked for, and the same playlist is made in your music as they arrive.</p>
       <p><button class="btn white" id="mplaylist">Bring in a playlist</button></p>
       ${(st.playlists || []).length ? `<div class="list">${st.playlists.map((p) => `<div class="item"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.words)}</div><div class="bar"><i style="width:${Math.round(p.bar * 100)}%"></i></div></div>
-        <div class="acts"><button class="btn small" data-mplremove="${p.id}">${p.done ? "Done" : "Remove"}</button></div></div>`).join("")}</div>` : ""}
-      <h3 class="section-title">Music Drop folder</h3>
-      <p class="dim">Put music files in <b>${esc(st.drop_folder)}</b>. Every few minutes they're sorted into Music by artist and album, with covers. Lossless files become 320 MP3s.</p>
-      ${(st.drop_lines || []).length ? `<pre class="log">${esc(st.drop_lines.slice(-8).join("\n"))}</pre>` : ""}
-      <h3 class="section-title" style="margin-top:22px">Tidy up old music</h3>
-      <p class="dim">Sorts a folder (like the music SoulSync got) into Music/Artist/Album/01 - Song, fixes names, adds covers and puts songs you have twice in Music Leftovers. Press Check first to see what would move.</p>
-      <div class="row" style="margin-bottom:10px">${t.folders.map((f) => `<button class="chip ${f === tidyFolder ? "on" : ""}" data-mfolder="${esc(f)}">${esc(f)}</button>`).join("")}</div>
-      ${t.running ? `<p class="dim">${t.mode === "preview" ? "Checking…" : "Tidying…"}</p>` : tidyFolder ? `<div class="acts" style="justify-content:flex-start;margin-bottom:10px"><button class="btn" data-mtidy="preview">Check first</button><button class="btn white" data-mtidy="apply">Tidy it</button>${t.undo_files.length ? `<button class="btn" data-mtidy="undo">Undo last tidy-up</button>` : ""}</div>` : ""}
-      ${t.result ? `<p>${esc(t.result)}</p>` : ""}${t.lines.length ? `<pre class="log">${esc(t.lines.slice(-200).join("\n"))}</pre>` : ""}`;
-    rows.dataset.undo = t.undo_files[t.undo_files.length - 1] || "";
+        <div class="acts"><button class="btn small" data-mplremove="${p.id}">${p.done ? "Done" : "Remove"}</button></div></div>`).join("")}</div>` : ""}`;
   };
   // Ben 2026-11-16: asking for a song from a Genres, album or artist panel used to close it, so he had to open it
   // again for every song. Now the panel he came from opens again, scrolled back to the same spot.
@@ -1290,7 +1280,7 @@ B.musicTab = async (nav) => {
     if (!B.alive(nav)) return document.removeEventListener("click", onClick);
     const pick = e.target.closest("#msplit [data-rqpick]");
     if (pick) { picked = pick.dataset.rqpick || null; return draw(); }
-    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
+    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],#mplaylist");
     if (!b) return;
     const d = b.dataset;
     if (d.msong) {
@@ -1306,16 +1296,7 @@ B.musicTab = async (nav) => {
     else if (d.mremove) B.busy(b, async () => { await music("POST", `/request/${d.mremove}/remove`); loadStatus(); });
     else if (d.myes || d.mno) B.busy(b, async () => { await music("POST", `/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`); loadStatus(); return d.myes ? "Said yes. Tower starts looking now." : "Said no."; });
     else if (d.mplremove) B.busy(b, async () => { await music("POST", `/playlist/${d.mplremove}/remove`); loadStatus(); });
-    else if (d.mfolder) { tidyFolder = d.mfolder; drawTools(); }
-    else if (d.mtidy) {
-      B.busy(b, async () => {
-        const mode = d.mtidy;
-        if (mode === "apply" && !(await B.ask(`Tidy ${tidyFolder}?`, "Everything is sorted into Music/Artist/Album. Songs you have twice go to Music Leftovers, and Undo puts it all back.", "Tidy it", "Not now"))) return;
-        if (mode === "undo" && !(await B.ask("Undo the last tidy-up?", "The files go back where they were.", "Undo", "Not now"))) return;
-        await music("POST", "/tidy", { mode, folder: tidyFolder || "", undo: mode === "undo" ? rows.dataset.undo : "" });
-        loadStatus();
-      });
-    } else if (b.id === "mplaylist") {
+    else if (b.id === "mplaylist") {
       B.askText("Bring in a playlist", "Paste the playlist's link (Share > Copy link), or songs one per line like: Queen - Bohemian Rhapsody", "", { long: true, ok: "Bring it in" }).then((link) => {
         if (!link || !link.trim()) return;
         // Ben: someone else's playlist can bring in just the songs, without a Benflix playlist

@@ -12,7 +12,7 @@ import java.time.LocalDate
 /*
  * Ben 2026-12-23: Requests has two Top 10s, what's out now that Glowfin doesn't have and what's trending but not out
  * yet. "If it is in Cinemas I think we count that as not out yet. I only want to go by official digital and physical
- * copy releases": so a movie is out on its first listed digital or disc day, never by a guess from its cinema day.
+ * copy releases": so a movie is out on its first listed US digital or disc day, never by a guess from its cinema day.
  * The browser (B.homeOut in requests.js) and Tower (_movie_home_day, for anime movies) follow the same rule.
  */
 
@@ -28,11 +28,13 @@ private const val IN_CINEMAS_DAYS = 120L
 /** In cinemas longer ago than this with no digital or disc day: the list is missing it, so it's in neither Top 10 */
 private const val UNLISTED_AFTER_DAYS = 365L
 
-/** The first official digital or disc day in Seerr's /movie/{id} answer, or null when none is listed */
+/** The first official US digital or disc day in Seerr's /movie/{id} answer, or null when none is listed */
 internal fun homeReleaseDay(details: JsonObject): LocalDate? =
     ((details["releases"] as? JsonObject)?.get("results") as? JsonArray)
         .orEmpty()
-        .flatMap { country -> ((country as? JsonObject)?.get("release_dates") as? JsonArray).orEmpty() }
+        .mapNotNull { it as? JsonObject }
+        .filter { (it["iso_3166_1"] as? JsonPrimitive)?.contentOrNull == "US" }
+        .flatMap { country -> (country["release_dates"] as? JsonArray).orEmpty() }
         .mapNotNull { it as? JsonObject }
         .filter { (it["type"] as? JsonPrimitive)?.intOrNull in OFFICIAL_HOME_TYPES }
         .mapNotNull { (it["release_date"] as? JsonPrimitive)?.contentOrNull?.let(::plainDay) }

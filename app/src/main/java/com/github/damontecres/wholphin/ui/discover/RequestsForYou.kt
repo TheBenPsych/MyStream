@@ -517,7 +517,7 @@ internal fun RequestsForYou(
 
 /** The ask panels of this page: a title's, a show's seasons and a song's with its 30 seconds */
 @Composable
-private fun ForYouPanels(
+internal fun ForYouPanels(
     viewModel: BenflixRequestsViewModel,
     music: MusicRequestsViewModel,
     item: DiscoverItem?,
@@ -621,16 +621,16 @@ internal fun ForYouTop(
     }
 }
 
-private const val NOT_READY = "Tower is still working on them. They show up here by themselves."
+internal const val NOT_READY = "Tower is still working on them. They show up here by themselves."
 
 /** The top when there is no title to describe */
-private fun plainWords(
+internal fun plainWords(
     big: String,
     small: String,
 ) = OnForYou(reason = big, title = "", facts = "", story = small, picture = null)
 
 @Composable
-private fun ForYouWords(
+internal fun ForYouWords(
     now: OnForYou,
     under: (@Composable () -> Unit)? = null,
 ) {

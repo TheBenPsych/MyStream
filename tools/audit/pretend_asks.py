@@ -133,6 +133,22 @@ def for_you():
     return {"at": int(time.time()), "new": False, "building": False, "picks": picks, "sets": sets}
 
 
+def coming():
+    """Requests > Coming soon: covers by day, and what is only in theaters"""
+    def day(n):
+        return time.strftime("%Y-%m-%d", time.localtime(time.time() + n * 86400))
+
+    def one(i, home, season=None, why=""):
+        t = title(TITLES[i % len(TITLES)], info=False)
+        kind = "tv" if season else "movie"
+        name = t.get("title") or t.get("name")
+        return dict(t, id=7000 + i, mediaType=kind, title=name, name=name, mediaInfo={"status": 1}, homeDay=home, season=season, reason=why)
+
+    home = [one(0, day(0)), one(8, day(0), 3), one(1, day(2), why="From the director of The Harbor"), one(2, day(2)), one(3, day(3)), one(9, day(4), 2), one(4, day(4)), one(5, day(5))]
+    theaters = [one(10 + i, "" if i % 3 == 2 else day(20 + i * 6)) for i in range(12)]
+    return {"at": int(time.time()), "building": False, "home": home, "homeAll": home + [one(40 + i, day(6)) for i in range(9)], "theaters": theaters, "theatersAll": theaters + [one(60 + i, "") for i in range(14)]}
+
+
 def cover(i):
     return "https://image.tmdb.org/t/p/w342" + TITLES[i % len(TITLES)][4]
 
@@ -168,7 +184,9 @@ def lists(path, query):
             dict(song, id="m1", kind="album", title="Low Season", cover=cover(4), words="Looking for a good copy", pill="looking", who="demo", days=2, ready=False, waiting=False),
             dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", state="ready", who="demo", days=1, ready=True, waiting=False),
             dict(song, id="m3", kind="song", title="Static", cover=cover(2), words="Asked", pill="asked", who="Ann", days=0, ready=False, waiting=True)],
-            "playlists": [], "problems": []}
+            "playlists": [], "problems": [], "drop_folder": "Media/Music Drop", "drop_lines": [],
+            "tidy": {"folders": ["SoulSync", "Old Music"], "running": False, "mode": None, "result": "12 songs would move.",
+                     "lines": ["Queen/x.mp3 > Queen/A Night at the Opera/01 - Song.mp3"], "undo_files": ["last.json"]}}
     if path == "/api/books/discover":
         return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
             {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
@@ -215,6 +233,8 @@ class Front(BaseHTTPRequestHandler):
             return self.say(200, b"{}", [])
         if at.path == "/api/requests/foryou" and HAS["picks"] != "own":
             return self.say(404, b'{"error": "Tower\'s helper isn\'t up to date yet."}', [("Content-Type", "application/json")])
+        if at.path == "/api/requests/coming":
+            return self.say(200, json.dumps(coming()).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou":
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no" and self.command == "GET":

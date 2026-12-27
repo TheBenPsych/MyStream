@@ -188,6 +188,13 @@ internal enum class ServerTool(
         "Low quality movies, no trailer, no subtitles",
         words = "library checkup",
     ),
+    MUSIC(
+        ServerSpot.LIBRARY,
+        null,
+        "Music files",
+        "Tidy up old music, and a folder for new songs",
+        words = "tidy up old music drop folder soulsync leftovers",
+    ),
     SCAN(ServerSpot.LIBRARY, null, "Look in one library", "Look for new files in just one", words = "scan refresh new files"),
 
     // Tower

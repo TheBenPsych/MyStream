@@ -66,6 +66,7 @@ import com.github.damontecres.wholphin.services.TowerSetupCheck
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
+import com.github.damontecres.wholphin.ui.discover.MusicFiles
 import com.github.damontecres.wholphin.ui.preferences.StringInput
 import com.github.damontecres.wholphin.ui.preferences.StringInputDialog
 import com.github.damontecres.wholphin.ui.setup.AvatarChoices
@@ -646,6 +647,10 @@ fun ServerStatusPage(
                         actions = listOf("Start" to { toolsViewModel.openPosterFixer() }),
                     )
                 }
+            }
+
+            ServerTool.MUSIC -> {
+                item(key = "music-files") { MusicFiles() }
             }
 
             ServerTool.SPACE -> {

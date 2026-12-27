@@ -220,7 +220,7 @@ class ForYouViewModel
                 building = answer.optBoolean("building"),
                 picks =
                     answer.optJSONArray("picks").objects().mapNotNull { p ->
-                        item(p)?.let { ForYouPick(it, p.optString("reason")) }
+                        seerrService.towerTitle(p)?.let { ForYouPick(it, p.optString("reason")) }
                     },
                 sets =
                     answer.optJSONArray("sets").objects().map { s ->
@@ -233,7 +233,7 @@ class ForYouViewModel
                             parts =
                                 s.optJSONArray("parts").objects().mapNotNull { p ->
                                     SetPart(
-                                        item = item(p) ?: return@mapNotNull null,
+                                        item = seerrService.towerTitle(p) ?: return@mapNotNull null,
                                         year = p.words("year").orEmpty(),
                                         have = p.optBoolean("have"),
                                         asked = p.optBoolean("asked"),
@@ -243,29 +243,6 @@ class ForYouViewModel
                         )
                     },
             )
-
-        private suspend fun item(p: JSONObject): DiscoverItem? {
-            val id = p.optInt("id").takeIf { it > 0 } ?: return null
-            return DiscoverItem(
-                id = id,
-                type = if (p.optString("mediaType") == "movie") SeerrItemType.MOVIE else SeerrItemType.TV,
-                title = p.words("title") ?: p.words("name"),
-                subtitle = null,
-                overview = p.words("overview"),
-                availability =
-                    when {
-                        p.optBoolean("have") -> SeerrAvailability.AVAILABLE
-                        p.optBoolean("asked") -> SeerrAvailability.PENDING
-                        else -> SeerrAvailability.UNKNOWN
-                    },
-                releaseDate = toLocalDate(p.words("releaseDate") ?: p.words("firstAirDate")),
-                posterUrl = seerrService.createImageUrl(ImageType.PRIMARY, p.words("posterPath"), null),
-                backDropUrl = seerrService.createImageUrl(ImageType.BACKDROP, p.words("backdropPath"), null),
-                logoUrl = null,
-                jellyfinItemId = p.words("jellyfinId")?.toUUIDOrNull(),
-                score = p.optDouble("voteAverage").takeIf { it > 0 },
-            )
-        }
 
         private companion object {
             const val PATH = "/api/requests/foryou"
@@ -279,7 +256,31 @@ class ForYouViewModel
 /** How Tower names a title: "movie:603" */
 internal fun DiscoverItem.towerKey(): String = if (type == SeerrItemType.MOVIE) "movie:$id" else "tv:$id"
 
-private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+/** One title as Tower's pages for Requests tell it */
+internal suspend fun SeerrService.towerTitle(p: JSONObject): DiscoverItem? {
+    val id = p.optInt("id").takeIf { it > 0 } ?: return null
+    return DiscoverItem(
+        id = id,
+        type = if (p.optString("mediaType") == "movie") SeerrItemType.MOVIE else SeerrItemType.TV,
+        title = p.words("title") ?: p.words("name"),
+        subtitle = null,
+        overview = p.words("overview"),
+        availability =
+            when {
+                p.optBoolean("have") -> SeerrAvailability.AVAILABLE
+                p.optBoolean("asked") -> SeerrAvailability.PENDING
+                else -> SeerrAvailability.UNKNOWN
+            },
+        releaseDate = toLocalDate(p.words("releaseDate") ?: p.words("firstAirDate")),
+        posterUrl = createImageUrl(ImageType.PRIMARY, p.words("posterPath"), null),
+        backDropUrl = createImageUrl(ImageType.BACKDROP, p.words("backdropPath"), null),
+        logoUrl = null,
+        jellyfinItemId = p.words("jellyfinId")?.toUUIDOrNull(),
+        score = p.optDouble("voteAverage").takeIf { it > 0 },
+    )
+}
+
+internal fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
 /** (an empty answer and a JSON null are both "nothing") */
-private fun JSONObject.words(name: String): String? = if (isNull(name)) null else optString(name).ifBlank { null }
+internal fun JSONObject.words(name: String): String? = if (isNull(name)) null else optString(name).ifBlank { null }

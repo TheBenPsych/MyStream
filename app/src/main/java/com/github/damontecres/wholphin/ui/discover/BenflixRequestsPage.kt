@@ -1670,6 +1670,10 @@ private fun RequestTab(
             RequestsBrowse(kind, onKind, viewModel, isTv, top)
         }
 
+        COMING -> {
+            ComingSoon(viewModel, isTv, top)
+        }
+
         else -> {
             // Your asks, then Ben's Manage: everyone's, with Yes and No
             key(index) { RequestList(viewModel, mineOnly = index == YOURS, top = top) }
@@ -1678,10 +1682,11 @@ private fun RequestTab(
 }
 
 /** The words along the top (Ben 2026-12-26: Requests as its own portal). Ben's own has Manage after them. */
-private val REQUEST_TABS = listOf("For you", "Browse", YOUR_ASKS)
+private val REQUEST_TABS = listOf("For you", "Browse", "Coming soon", YOUR_ASKS)
 private const val FOR_YOU = 0
 private const val BROWSE = 1
-private const val YOURS = 2
+private const val COMING = 2
+private const val YOURS = 3
 
 @Composable
 private fun NotConnected(

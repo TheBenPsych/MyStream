@@ -32,6 +32,7 @@ const SPOTS = {
   posters: ["library", "library", "Posters to fix", "fix posters pictures art"],
   tidy: ["library", "library", "Biggest movies and shows", "tidy space what takes space checkup not watched"],
   find: ["library", "library", "Find a better copy", "find copies better missing"],
+  musicfiles: ["library", "library", "Music files", "tidy up old music drop folder leftovers"],
   playtest: ["library", "library", "Videos that need a look", "night play test broken"],
   apps: ["tower", "tower", "Apps", "sonarr radarr docker restart your apps"],
   drives: ["tower", "tower", "Drives", "drive health disks smart what's on each drive"],
@@ -453,7 +454,7 @@ const spLibrary = (el) => {
         { t: "Coming in", v: stuck ? `${stuck} stuck` : going ? `${going}, all moving` : "Nothing right now", warn: stuck, to: "#/server/downloads" },
         miss && miss.count ? { t: "Missing episodes", v: String(miss.count), to: "#/server/missing" } : null,
         broken ? { t: "Videos that need a look", v: String(broken), warn: true, to: "#/server/playtest" } : null,
-        { t: "Posters to fix", id: "posters", to: "#/server/posters" }, { t: "Biggest movies and shows", to: "#/server/tidy" }, { t: "Find a better copy", to: "#/server/find" }, { t: "Look in one library", to: "#/server/scanone" },
+        { t: "Posters to fix", id: "posters", to: "#/server/posters" }, { t: "Biggest movies and shows", to: "#/server/tidy" }, { t: "Find a better copy", to: "#/server/find" }, { t: "Music files", to: "#/server/musicfiles" }, { t: "Look in one library", to: "#/server/scanone" },
       ].filter(Boolean);
       el.innerHTML = `<h1 class="sph">${free ? `Room for ${roomWords(free)}` : "Your library"}</h1>${free ? `<div class="spbar" role="img" aria-label="${Math.round(100 * used / (used + free))}% used"><i style="width:${Math.round(100 * used / (used + free))}%"></i></div>` : ""}
         <p class="spp">${esc(`${spMany(c.MovieCount || 0, "movie")} and ${spMany(c.SeriesCount || 0, "show")}. ${added >= 500 ? "500+" : added} new this week.`)}</p>

@@ -59,7 +59,8 @@ class TopTensTest {
                       {"type":5,"release_date":"2026-09-09T00:00:00.000Z"}]},
                     {"iso_3166_1":"GB","release_dates":[{"type":4,"release_date":"2026-08-04T00:00:00.000Z"}]}]}}""",
                 ).jsonObject
-        assertEquals(LocalDate.of(2026, 8, 4), homeReleaseDay(details))
+        // (the disc day in the US, not the earlier one in another country)
+        assertEquals(LocalDate.of(2026, 9, 9), homeReleaseDay(details))
         assertNull(homeReleaseDay(Json.parseToJsonElement("""{"releases":{"results":[]}}""").jsonObject))
     }
 
