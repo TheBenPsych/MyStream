@@ -5164,6 +5164,7 @@ html:not(.kids):not(.touch) .ghome .dt-name .t.why { font-size: max(24px, calc(v
   .rqkinds .im { height: 74px; }
   .setcard { width: 262px; }
   #rows .rqwall { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+}
 
 /* ---------- The Server page from scratch (Ben 2026-12-27, js/portal.js): four words, one sentence, calm lines ---------- */
 .sp { --in: 14px; max-width: 1280px; padding-top: 22px; }
