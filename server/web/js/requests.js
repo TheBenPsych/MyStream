@@ -135,7 +135,7 @@ const isAnime = (r) => (r.genreIds || []).includes(16) && (r.originalLanguage ==
 // k: nyet (not on Glowfin yet), wait (asked, waiting for Ben), way (on its way), out (not out yet), bad (missing
 // episodes), here (on Glowfin). Nobody asked = no dot.
 // Top 10 out now / Top 10 not out yet (Ben 2026-12-23): "If it is in Cinemas I think we count that as not out yet. I
-// only want to go by official digital and physical copy releases". A movie is out on its first listed digital (4) or disc
+// only want to go by official digital and physical copy releases". A movie is out on its first listed US digital (4) or disc
 // (5) day, never by a guess from its cinema day (same rule as the app's HomeRelease.kt and Tower). The days are kept in
 // this browser: a month for a movie that's out, a day for one that isn't.
 const dayAgo = (n) => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -148,7 +148,7 @@ const homesSave = () => {
     localStorage.setItem(HOMES_KEY, JSON.stringify(homes));
   } catch (e) { /* private window: looked up again next time */ }
 };
-B.homeOut = (d) => (((d && d.releases) || {}).results || []).flatMap((x) => x.release_dates || []).filter((x) => [4, 5].includes(+x.type)).map((x) => String(x.release_date || "").slice(0, 10)).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || "";
+B.homeOut = (d) => (((d && d.releases) || {}).results || []).filter((x) => x.iso_3166_1 === "US").flatMap((x) => x.release_dates || []).filter((x) => [4, 5].includes(+x.type)).map((x) => String(x.release_date || "").slice(0, 10)).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || "";
 const homeFresh = (id) => { const h = homes[id]; return !!h && Date.now() - h.t < (h.d && h.d <= dayAgo(0) ? 30 : 1) * 864e5; };
 // Looks up the movies that need it, six at a time (one that doesn't answer keeps last time's day)
 const homeDays = async (list) => {
@@ -552,7 +552,7 @@ B.rqWaitingCount = async () => {
 };
 // Requests as its own place (Ben 2026-12-26): For you, Browse (the six kinds), Your asks and Manage. A kind's old
 // address (?tab=music) opens Browse on that kind.
-const RQ_PLACES = [["foryou", "For you"], ["browse", "Browse"], ["yours", "Your asks"], ["manage", "Manage"]];
+const RQ_PLACES = [["foryou", "For you"], ["browse", "Browse"], ["coming", "Coming soon"], ["yours", "Your asks"], ["manage", "Manage"]];
 B.RQ_KINDS = [["movies", "Movies"], ["shows", "Shows"], ["anime", "Anime"], ["music", "Music"], ["books", "Books"], ["manga", "Manga"]];
 // Glowfin new look: the top describes the request cover you point at (name, facts, coloured status tag, story)
 B.rqDescribe = (r) => {
@@ -579,11 +579,11 @@ B.route(/^\/requests/, async (m, nav) => {
   if (tab === "browse") { try { tab = localStorage.getItem("bf-rq-tab"); } catch (e) { tab = null; } if (!isKind(tab)) tab = "movies"; }
   if (tab === "manage" && !B.me.admin) tab = "yours";
   const lists = tab === "yours" || tab === "manage", browse = isKind(tab);
-  if (!lists && !browse) tab = "foryou";
+  if (!lists && !browse && tab !== "coming") tab = "foryou";
   if (browse) { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
   // Light Trails (Ben 2026-12-26): one line of words, Manage with how many wait for Ben.
   // The top half is Home's: the picture stands on the lines and only the rows scroll.
-  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou" || tab === "yours";
+  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou" || tab === "coming" || tab === "yours";
   const place = browse ? "browse" : tab, words = RQ_PLACES.filter(([k]) => k !== "manage" || B.me.admin);
   // (a phone or tablet has no pointing, so nothing at the top describes a cover and the page scrolls as one)
   const touch = B.touchScreen();
@@ -613,6 +613,7 @@ B.route(/^\/requests/, async (m, nav) => {
     $("#rqretry").onclick = () => { B.cache = {}; B.render(); };
   };
   if (tab === "foryou") return B.forYouTab(nav).catch(tabFail);
+  if (tab === "coming") return B.comingTab(nav).catch(tabFail);
   if (tab === "music") return B.musicTab(nav).catch(tabFail);
   if (tab === "books") return B.booksTab(nav).catch(tabFail);
   if (tab === "manga") return B.mangaTab(nav).catch(tabFail);

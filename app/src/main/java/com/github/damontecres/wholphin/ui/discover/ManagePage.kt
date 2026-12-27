@@ -55,6 +55,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 
 /*
  * Requests > Manage (Ben 2026-12-26), only for whoever says yes and no: who is waiting, as cards with Yes and No right on
@@ -418,7 +419,13 @@ internal fun ManagePage(
                         state = cards,
                         horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
                         contentPadding = PaddingValues(horizontal = edge),
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp).focusRestorer(landing),
+                        // (a card is seen whole when the remote is on its Yes or No)
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .scrollAsOneBlock()
+                                .padding(top = 14.dp)
+                                .focusRestorer(landing),
                     ) {
                         itemsIndexed(waiting, key = { _, w -> w.key }) { i, ask ->
                             WaitingCard(

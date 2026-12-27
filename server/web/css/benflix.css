@@ -5279,6 +5279,10 @@ html .who .person .plus { color: var(--qw); display: grid; place-items: center; 
 }
 /* For you: why it was picked is the biggest thing on the page, its name comes second */
 html:not(.kids):not(.touch) .ghome .dt-name .t.why { font-size: max(24px, calc(var(--u) * 27)); line-height: 1.18; text-wrap: balance; }
+/* Coming soon (js/coming.js): the day over the first cover of that day, and a line over all of them */
+.cmday { flex: none; } .cmday > span { display: block; height: 30px; margin: 0 calc(12px * -1) 12px 0; border-bottom: 1.5px solid rgba(255,255,255,.28); font-size: var(--fs-3); font-weight: 500; color: var(--ink2); white-space: nowrap; }
+.cmday.last { margin-right: 14px; } .cmday.last > span { margin-right: 0; }
+.cmword { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: var(--r-s, 6px); background: rgba(0,0,0,.75); color: #fff; font-size: var(--fs-1); font-weight: 500; pointer-events: none; }
 .door-top .youname { font-size: var(--fs-5, 22px); font-weight: 600; color: var(--snow); }
 .setcard { flex: none; width: 300px; padding: 10px; border: 0; border-radius: var(--r-c); background: rgba(255,255,255,.07); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .setcard .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

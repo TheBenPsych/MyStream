@@ -115,6 +115,10 @@ try:  # Requests > For you: each person's picks with the reason, and Finish what
     import benflix_foryou as foryou
 except ImportError:
     foryou = None
+try:  # Requests > Coming soon: ready at home this week, and in theaters (benflix_coming.py, 2026-12-27)
+    import benflix_coming as coming
+except ImportError:
+    coming = None
 try:  # Anime movies go into their show's Specials, plus Missing pieces and filler labels, in benflix_specials.py
     import benflix_specials as specials
 except ImportError:
@@ -2037,6 +2041,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {"error": "Tower's helper isn't up to date yet."})
                 status, answer = foryou.route(method, path, token, user_id, is_kids, self.read_json)
                 return self.send(status, answer)
+            if path == "/api/requests/coming":
+                if coming is None:
+                    return self.send(404, {"error": "Tower's helper isn't up to date yet."})
+                status, answer = coming.route(method, path, token, user_id, is_kids)
+                return self.send(status, answer)
             if path.startswith("/api/famous/"):
                 # Movies and Shows, Famous lists tab (everyone signed in except Kids)
                 if famous is None:
@@ -3757,10 +3766,12 @@ UNLISTED_AFTER_DAYS = 365
 
 
 def _movie_home_day(details):
-    """The first official digital or disc day in Seerr's /movie/{id} answer ("2027-01-06"), or "" when none is listed"""
+    """The first official US digital or disc day in Seerr's /movie/{id} answer ("2027-01-06"), or "" when none is listed"""
     days = []
     for country in ((details.get("releases") or {}).get("results") or []):
-        for d in (country or {}).get("release_dates") or []:
+        if (country or {}).get("iso_3166_1") != "US":
+            continue  # (Ben 2026-12-26: another country's disc doesn't make it ready here)
+        for d in country.get("release_dates") or []:
             day = str(d.get("release_date") or "")[:10]
             if d.get("type") in HOME_RELEASE_TYPES and re.fullmatch(r"\d{4}-\d\d-\d\d", day):
                 days.append(day)
@@ -5465,6 +5476,8 @@ if __name__ == "__main__":
             family_people,
             famous,
         )
+        if coming is not None:
+            coming.start()
     if keeper is not None:
         # Every job below is noted each time it runs (keeper wraps the function), and listed on Server > Tools > Tower > Jobs
         keeper.start(tower_addresses, tools._docker if tools is not None else None, jellyfin_call)
@@ -5490,6 +5503,8 @@ if __name__ == "__main__":
             keeper.job("famous", "Gather the Famous lists (IMDb Top 250, Oscars, Emmys)", "Every week", famous, "gather", run=lambda: famous.gather(True))
         if foryou is not None:
             keeper.job("foryou", "Work out everyone's picks for Requests", "Every day", foryou, "refresh_all", run=foryou.refresh_all)
+            if coming is not None:
+                keeper.job("coming", "Look up what's coming soon for Requests", "Twice a day", coming, "refresh", run=coming.refresh)
         if arrivals is not None:
             keeper.job("arrivals", "Keep first dates when a better copy arrives", "Every few minutes", arrivals, "check")
         keeper.job("doctor", "Fix asks that got stuck", "Every hour")

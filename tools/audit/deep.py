@@ -719,6 +719,24 @@ def requests():
                     d.key("DPAD_DOWN", wait=3)
                     j.step(f"rq-browse-{kind.lower()}-word-lit")
                     d.key("DPAD_UP", wait=1.5)
+    if word("Coming soon"):
+        j.step("rq-coming")
+        if tv:
+            d.key("DPAD_DOWN", wait=2)
+            d.key("DPAD_RIGHT", wait=1)
+            d.key("DPAD_RIGHT", wait=3)
+            j.step("rq-coming-lit")
+            d.key("DPAD_DOWN", wait=3)
+            j.step("rq-coming-theaters")
+            for _ in range(14):
+                d.key("DPAD_RIGHT", wait=0.4)
+            time.sleep(2)
+            j.step("rq-coming-row-end")
+            d.key("DPAD_CENTER", wait=3)
+            j.step("rq-coming-all")
+            d.key("BACK", wait=3)
+            j.step("rq-coming-back")
+        d.check_crash("Coming soon")
     for name in ("Your asks", "Manage"):
         if not word(name):
             continue
