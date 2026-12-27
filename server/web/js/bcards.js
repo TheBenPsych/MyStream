@@ -1,5 +1,6 @@
 /* Glowfin web: the Table card games (the same rules as the app's ui/games/table/CrazyEights.kt,
-   GoFish.kt and Blackjack.kt). On the web you sit at the bottom of the table and Glowfin plays every other seat.
+   GoFish.kt and Blackjack.kt, and the same look as CardTables.kt). Everyone plays on this screen: with more than one
+   person a hand stays hidden until its player asks for it, and Glowfin plays the seats nobody took.
    Mouse, touch or keyboard (arrows + Enter; Esc for the menu). */
 "use strict";
 (() => {
@@ -8,7 +9,8 @@
   const rankName = (r) => ({ 1: "A", 11: "J", 12: "Q", 13: "K" })[r] || String(r);
   const high = (c) => (c.r === 1 ? 14 : c.r);
   const label = (c) => rankName(c.r) + SUITS[c.s];
-  const same = (a, b) => a.r === b.r && a.s === b.s;
+  const spoken = (c) => `${{ 1: "ace", 11: "jack", 12: "queen", 13: "king" }[c.r] || c.r} of ${SUIT_NAMES[c.s]}`;
+  const cardsLine = (n) => (n === 1 ? "1 card" : `${n} cards`);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const deck = () => shuffle([0, 1, 2, 3].flatMap((s) => Array.from({ length: 13 }, (_, i) => ({ r: i + 1, s }))));
   const SUIT_ORDER = [0, 1, 3, 2];
@@ -29,7 +31,7 @@
       let first = -1; for (let i = this.deck.length - 1; i >= 0; i--) if (this.deck[i].r !== 8) { first = i; break; }
       this.pile.push(this.deck.splice(first, 1)[0]);
       this.suit = this.top.s; this.turnSeat = Math.floor(Math.random() * this.seats);
-      this.message = `${this.names[this.turnSeat]} goes first`;
+      this.message = `${this.names[this.turnSeat]} goes first.`;
     }
     get top() { return this.pile[this.pile.length - 1]; }
     hand(s) { return this.hands[s]; }
@@ -41,13 +43,13 @@
     }
     turn(s) {
       if (this.winner >= 0 || s !== this.turnSeat) return null;
-      if (this.choosing) return { prompt: "Pick the new suit", playable: [], buttons: range(4).map((k) => btn(`suit${k}`, `${SUITS[k]} ${SUIT_NAMES[k][0].toUpperCase()}${SUIT_NAMES[k].slice(1)}`)) };
+      if (this.choosing) return { prompt: "Pick the new suit", playable: [], buttons: range(4).map((k) => btn(`suit${k}`, `${SUIT_NAMES[k][0].toUpperCase()}${SUIT_NAMES[k].slice(1)}`)) };
       const h = this.hands[s], ok = range(h.length).filter((i) => this.fits(h[i]));
       const canDraw = !this.drew && (this.deck.length > 0 || this.pile.length > 1);
       return {
-        prompt: !ok.length ? (canDraw ? "Nothing fits. Draw a card." : "Nothing fits. Pass.") : `Match ${SUITS[this.suit]} or ${rankName(this.top.r)}, or play an 8`,
+        prompt: !ok.length ? (canDraw ? "Nothing fits. Draw a card." : "Nothing fits. Let the next player go.") : "The bright cards can be played",
         playable: ok,
-        buttons: [btn("play", "Play", 1), ...(canDraw ? [btn("draw", "Draw")] : [btn("pass", "Pass")])],
+        buttons: [btn("play", "Play", 1), ...(canDraw ? [btn("draw", "Draw a card")] : [btn("pass", "Next player")])],
       };
     }
     press(s, b, picked) {
@@ -55,25 +57,25 @@
       if (b === "play") {
         if (picked.length !== 1 || !t.playable.includes(picked[0])) return false;
         const c = this.hands[s].splice(picked[0], 1)[0];
-        this.pile.push(c); this.suit = c.s; this.message = `${this.names[s]} played ${label(c)}`;
+        this.pile.push(c); this.suit = c.s; this.message = `${this.names[s]} played the ${spoken(c)}.`;
         if (!this.hands[s].length) { this.winner = s; this.message = `${this.names[s]} is out of cards!`; return true; }
         if (c.r === 8) { this.choosing = true; return true; }
         this.next();
       } else if (b === "draw") {
         if (!this.refill()) return false;
-        this.hands[s].push(this.deck.pop()); sortHand(this.hands[s]); this.drew = true; this.message = `${this.names[s]} drew a card`;
-      } else if (b === "pass") { this.message = `${this.names[s]} passed`; this.next(); }
-      else { this.suit = +b.slice(4); this.choosing = false; this.message = `${this.names[s]} changed the suit to ${SUITS[this.suit]}`; this.next(); }
+        this.hands[s].push(this.deck.pop()); sortHand(this.hands[s]); this.drew = true; this.message = `${this.names[s]} drew a card.`;
+      } else if (b === "pass") { this.message = `${this.names[s]} couldn't play.`; this.next(); }
+      else { this.suit = +b.slice(4); this.choosing = false; this.message = `${this.names[s]} changed the suit to ${SUIT_NAMES[this.suit]}.`; this.next(); }
       return true;
     }
     next() { this.drew = false; this.turnSeat = (this.turnSeat + 1) % this.seats; }
     get waiting() { return false; }
     advance() {}
     get over() { return this.winner >= 0; }
-    seatLine(s) { return `${this.hands[s].length} cards`; }
-    center() { return { shared: [this.top], deck: this.deck.length, label: this.suit !== this.top.s ? `The suit is now ${SUITS[this.suit]}` : "" }; }
-    results() { return range(this.seats).sort((a, b) => this.hands[a].length - this.hands[b].length).map((k) => `${this.names[k]}: ${this.hands[k].length} cards left`); }
-    winners() { return [this.winner]; }
+    get secret() { return true; }
+    seatLine(s) { return cardsLine(this.hands[s].length); }
+    score(s) { return Math.max(...this.hands.map((h) => h.length)) - this.hands[s].length; }
+    endLine(s) { return this.hands[s].length ? `${cardsLine(this.hands[s].length)} left` : "Out of cards"; }
     glowfin(s) {
       const t = this.turn(s); if (!t) return null;
       const h = this.hands[s];
@@ -89,6 +91,8 @@
 
   // ======================================================= Go Fish
   const rankWord = (r) => ({ 1: "aces", 11: "jacks", 12: "queens", 13: "kings", 6: "sixes" })[r] || `${r}s`;
+  const oneWord = (r) => (r === 6 ? "six" : rankWord(r).slice(0, -1));
+  const aWord = (r) => (r === 1 || r === 8 ? "an " : "a ") + (r >= 2 && r <= 10 ? r : oneWord(r));
   class GoFish {
     constructor(names) {
       this.names = names; this.seats = names.length; this.hands = range(this.seats).map(() => []);
@@ -99,7 +103,7 @@
       this.hands.forEach((h) => this.sortRank(h));
       this.turnSeat = Math.floor(Math.random() * this.seats);
       this.refill(this.turnSeat);
-      this.message = `${this.names[this.turnSeat]} asks first`;
+      this.message = `${this.names[this.turnSeat]} asks first.`;
     }
     sortRank(h) { h.sort((a, b) => a.r - b.r || a.s - b.s); }
     makeBooks(s) {
@@ -115,12 +119,12 @@
     turn(s) {
       if (this.over || s !== this.turnSeat) return null;
       const targets = this.others(s);
-      if (!this.hands[s].length || !targets.length) return { prompt: "Nothing to ask for. Pass.", playable: [], buttons: [btn("pass", "Pass")] };
-      return { prompt: "Pick a card, then who to ask", playable: range(this.hands[s].length), buttons: targets.map((k) => btn(`ask${k}`, `Ask ${this.names[k]}`, 1)) };
+      if (!this.hands[s].length || !targets.length) return { prompt: "There is nobody to ask.", playable: [], buttons: [btn("pass", "Next player")] };
+      return { prompt: "Pick a card, then pick who to ask.", playable: range(this.hands[s].length), buttons: targets.map((k) => btn(`ask${k}`, `Ask ${this.names[k]}`, 1)) };
     }
     press(s, b, picked) {
       const t = this.turn(s); if (!t) return false;
-      if (b === "pass" && t.buttons.some((x) => x.id === "pass")) { this.message = `${this.names[s]} has nothing to ask for`; this.nextTurn(); return true; }
+      if (b === "pass" && t.buttons.some((x) => x.id === "pass")) { this.message = `${this.names[s]} had nobody to ask.`; this.nextTurn(); return true; }
       if (!b.startsWith("ask")) return false;
       const who = +b.slice(3);
       if (!this.others(s).includes(who) || picked.length !== 1 || !this.hands[s][picked[0]]) return false;
@@ -130,22 +134,22 @@
       if (got.length) {
         this.hands[who] = this.hands[who].filter((c) => c.r !== rank); this.asked[who].delete(rank);
         this.hands[s].push(...got);
-        this.message = `${this.names[who]} gave ${this.names[s]} ${got.length} ${got.length === 1 ? (rank === 6 ? "six" : rankWord(rank).slice(0, -1)) : rankWord(rank)}`;
+        this.message = `${this.names[who]} gave ${this.names[s]} ${["", "one", "two", "three"][got.length]} ${got.length === 1 ? oneWord(rank) : rankWord(rank)}.`;
         this.afterGain(s); this.refill(who);
         if (!this.over) { this.refill(s); if (!this.hands[s].length) this.nextTurn(); }
         return true;
       }
-      if (!this.deck.length) { this.message = `${this.names[who]}: "Go fish!" The pond is empty.`; this.nextTurn(); return true; }
+      if (!this.deck.length) { this.message = `${this.names[who]} has none, and there are no cards left to fish.`; this.nextTurn(); return true; }
       const drawn = this.deck.pop();
       this.hands[s].push(drawn);
       if (drawn.r === rank) {
-        this.message = `Go fish! ${this.names[s]} caught the one they wanted and goes again`;
+        this.message = `${this.names[s]} fished ${aWord(rank)}, just what they asked for, and goes again.`;
         this.afterGain(s);
         if (!this.over) { this.refill(s); if (!this.hands[s].length) this.nextTurn(); }
-      } else { this.message = `${this.names[who]}: "Go fish!"`; this.afterGain(s); this.nextTurn(); }
+      } else { this.message = `${this.names[s]} asked ${this.names[who]} for ${aWord(rank)}. Go fish!`; this.afterGain(s); this.nextTurn(); }
       return true;
     }
-    afterGain(s) { const made = this.makeBooks(s); this.sortRank(this.hands[s]); if (made.length) this.message += `. ${this.names[s]} made a book of ${made.map(rankWord).join(" and ")}!`; }
+    afterGain(s) { const made = this.makeBooks(s); this.sortRank(this.hands[s]); if (made.length) this.message += ` ${this.names[s]} made a set of ${made.map(rankWord).join(" and ")}!`; }
     nextTurn() {
       if (this.over) return;
       for (let k = 0; k < this.seats; k++) { this.turnSeat = (this.turnSeat + 1) % this.seats; this.refill(this.turnSeat); if (this.hands[this.turnSeat].length) return; }
@@ -153,10 +157,11 @@
     get waiting() { return false; }
     advance() {}
     get over() { return sum(this.books, (b) => b.length) === 13; }
-    seatLine(s) { return `${this.hands[s].length} cards · ${this.books[s].length} books`; }
-    center() { return { deck: this.deck.length, label: "The pond" }; }
-    results() { return range(this.seats).sort((a, b) => this.books[b].length - this.books[a].length).map((k) => `${this.names[k]}: ${this.books[k].length} books`); }
-    winners() { const top = Math.max(...this.books.map((b) => b.length)); return range(this.seats).filter((k) => this.books[k].length === top); }
+    get secret() { return true; }
+    setsLine(s) { return this.books[s].length === 1 ? "1 set" : `${this.books[s].length} sets`; }
+    seatLine(s) { return `${cardsLine(this.hands[s].length)}, ${this.setsLine(s)}`; }
+    score(s) { return this.books[s].length; }
+    endLine(s) { return this.setsLine(s); }
     glowfin(s) {
       const t = this.turn(s); if (!t) return null;
       if (t.buttons.some((x) => x.id === "pass")) return ["pass", []];
@@ -173,13 +178,13 @@
   const bjValue = (c) => (c.r === 1 ? 11 : c.r >= 10 ? 10 : c.r);
   const bjTotal = (cards) => { let t = sum(cards, bjValue), aces = cards.filter((c) => c.r === 1).length; while (t > 21 && aces > 0) { t -= 10; aces--; } return [t, aces > 0]; };
   const bjNatural = (cards) => cards.length === 2 && bjTotal(cards)[0] === 21;
-  const bjName = (cards) => { const [t, soft] = bjTotal(cards); return bjNatural(cards) ? "Blackjack!" : t > 21 ? `Bust (${t})` : soft && t < 21 ? `Soft ${t}` : String(t); };
   const commas = (n) => Number(n).toLocaleString("en-US");
+  const BETS = [10, 20, 50];
   class Blackjack {
     constructor(names, start, handsPerNight) {
-      start = start || 1000;
-      this.names = names; this.seats = names.length; this.handsPerNight = handsPerNight || 15;
-      this.chips = names.map(() => start); this.pending = names.map(() => Math.min(25, start));
+      start = start || 100;
+      this.names = names; this.seats = names.length; this.handsPerNight = handsPerNight || 10;
+      this.chips = names.map(() => start); this.bets = names.map(() => 0);
       this.betIn = names.map(() => false); this.playing = names.map(() => false);
       this.hands = names.map(() => []); this.stakes = names.map(() => []); this.cur = names.map(() => 0); this.won = names.map(() => 0);
       this.dealer = []; this.shoe = []; this.toAct = -1; this.handNo = 0; this.message = "";
@@ -190,26 +195,26 @@
     startBetting() {
       if (this.handNo >= this.handsPerNight || this.chips.every((c) => c <= 0)) {
         this.phase = "over";
-        this.message = this.handNo >= this.handsPerNight ? `That's the night! Most chips: ${Math.max(...this.chips)}` : "Everyone is out of chips";
+        this.message = this.handNo >= this.handsPerNight ? "That was the last hand." : "Everyone is out of chips.";
         return;
       }
       if (this.shoe.length < 52) this.newShoe();
       for (let s = 0; s < this.seats; s++) {
         this.betIn[s] = false; this.playing[s] = false; this.hands[s] = []; this.stakes[s] = []; this.cur[s] = 0; this.won[s] = 0;
-        this.pending[s] = Math.max(Math.min(10, this.chips[s]), Math.min(this.pending[s], Math.max(0, this.chips[s])));
+        this.bets[s] = 0;
       }
       this.dealer = []; this.toAct = -1; this.phase = "bet";
-      this.message = `Hand ${this.handNo + 1} of ${this.handsPerNight}. Place your bets.`;
+      this.message = "";
     }
     deal() {
       this.handNo++;
       for (let s = 0; s < this.seats; s++) {
         this.playing[s] = this.betIn[s];
         if (!this.playing[s]) continue;
-        this.chips[s] -= this.pending[s]; this.stakes[s] = [this.pending[s]]; this.hands[s] = [[]];
+        this.chips[s] -= this.bets[s]; this.stakes[s] = [this.bets[s]]; this.hands[s] = [[]];
       }
       for (let k = 0; k < 2; k++) { for (let s = 0; s < this.seats; s++) if (this.playing[s]) this.hands[s][0].push(this.draw()); this.dealer.push(this.draw()); }
-      if (bjNatural(this.dealer)) { this.message = "Dealer has blackjack"; return this.settle(); }
+      if (bjNatural(this.dealer)) { this.message = "Glowfin has blackjack."; return this.settle(); }
       this.toAct = -1; this.nextSeat();
     }
     nextSeat() {
@@ -224,7 +229,7 @@
       const alive = range(this.seats).some((s) => this.playing[s] && this.hands[s].some((h) => bjTotal(h)[0] <= 21 && !(this.hands[s].length === 1 && bjNatural(h))));
       if (alive) while (bjTotal(this.dealer)[0] < 17) this.dealer.push(this.draw());
       const d = bjTotal(this.dealer)[0];
-      this.message = d > 21 ? `Dealer busts with ${d}` : `Dealer has ${d}`;
+      this.message = d > 21 ? `Glowfin went over 21 with ${d}.` : `Glowfin has ${d}.`;
       this.settle();
     }
     settle() {
@@ -245,41 +250,33 @@
     turn(s) {
       if (this.phase === "bet") {
         if (this.betIn[s] || this.chips[s] <= 0) return null;
-        const p = this.pending[s], b = [];
-        if (p > 0) b.push(btn("bet", `Bet ${p}`));
-        [10, 25, 50, 100].filter((c) => p + c <= this.chips[s]).forEach((c) => b.push(btn("+" + c, "+" + c)));
-        if (p === 0 && this.chips[s] < 10) b.push(btn("+" + this.chips[s], `All in (${this.chips[s]})`));
-        if (p > 0) b.push(btn("clear", "Clear"));
-        return { prompt: `Place your bet · ${commas(this.chips[s])} chips`, playable: [], buttons: b };
+        const all = this.chips[s];
+        return { prompt: "How much do you bet?", playable: [], buttons: [...BETS.filter((x) => x < all).map((x) => btn("bet" + x, `Bet ${x}`)), btn("bet" + all, `Bet all ${all}`)] };
       }
       if (this.phase !== "play" || s !== this.toAct || this.cur[s] >= this.hands[s].length) return null;
-      const h = this.hands[s][this.cur[s]], b = [btn("hit", "Hit"), btn("stand", "Stand")];
-      if (h.length === 2 && this.chips[s] >= this.stakes[s][this.cur[s]]) b.push(btn("double", "Double"));
-      if (this.canSplit(s)) b.push(btn("split", "Split"));
-      const which = this.hands[s].length > 1 ? ` (hand ${this.cur[s] + 1} of ${this.hands[s].length})` : "";
-      return { prompt: `${bjName(h)} vs the dealer's ${label(this.dealer[0])}${which}`, playable: [], buttons: b };
+      const h = this.hands[s][this.cur[s]], b = [btn("hit", "Take a card"), btn("stand", "Stay")];
+      if (h.length === 2 && this.chips[s] >= this.stakes[s][this.cur[s]]) b.push(btn("double", "Double the bet"));
+      if (this.canSplit(s)) b.push(btn("split", "Split the pair"));
+      return { prompt: "Closest to 21 wins", playable: [], buttons: b };
     }
     press(s, id) {
       const t = this.turn(s);
       if (!t || !t.buttons.some((b) => b.id === id)) return false;
       if (this.phase === "bet") {
-        if (id === "bet") {
-          this.betIn[s] = true; this.message = `${this.names[s]} bets ${this.pending[s]}`;
-          if (range(this.seats).every((k) => this.betIn[k] || this.chips[k] <= 0)) { this.phase = "play"; this.deal(); }
-        } else if (id === "clear") this.pending[s] = 0;
-        else this.pending[s] += +id.slice(1);
+        this.bets[s] = +id.slice(3); this.betIn[s] = true; this.message = `${this.names[s]} bet ${this.bets[s]}.`;
+        if (range(this.seats).every((k) => this.betIn[k] || this.chips[k] <= 0)) { this.phase = "play"; this.deal(); }
         return true;
       }
       const i = this.cur[s], h = this.hands[s][i], nm = this.names[s];
-      if (id === "hit") { h.push(this.draw()); const t2 = bjTotal(h)[0]; this.message = t2 > 21 ? `${nm} busts with ${t2}` : `${nm} hits: ${bjName(h)}`; if (t2 >= 21) this.nextHand(s); }
-      else if (id === "stand") { this.message = `${nm} stands on ${bjTotal(h)[0]}`; this.nextHand(s); }
-      else if (id === "double") { this.chips[s] -= this.stakes[s][i]; this.stakes[s][i] *= 2; h.push(this.draw()); this.message = `${nm} doubles: ${bjName(h)}`; this.nextHand(s); }
+      if (id === "hit") { h.push(this.draw()); const t2 = bjTotal(h)[0]; this.message = t2 > 21 ? `${nm} went over 21 with ${t2}.` : `${nm} took a card and has ${t2}.`; if (t2 >= 21) this.nextHand(s); }
+      else if (id === "stand") { this.message = `${nm} stays on ${bjTotal(h)[0]}.`; this.nextHand(s); }
+      else if (id === "double") { this.chips[s] -= this.stakes[s][i]; this.stakes[s][i] *= 2; h.push(this.draw()); this.message = `${nm} doubled the bet and has ${bjTotal(h)[0]}.`; this.nextHand(s); }
       else if (id === "split") {
         this.chips[s] -= this.stakes[s][0];
         const second = [h.splice(1, 1)[0]];
         this.hands[s].push(second); this.stakes[s].push(this.stakes[s][0]);
         h.push(this.draw()); second.push(this.draw());
-        this.message = `${nm} splits`;
+        this.message = `${nm} split the pair.`;
         if (h[0].r === 1) { this.cur[s] = this.hands[s].length; this.nextSeat(); } else this.autoStand(s);
       }
       return true;
@@ -287,32 +284,28 @@
     get waiting() { return this.phase === "result"; }
     advance() { if (this.waiting) this.startBetting(); }
     get over() { return this.phase === "over"; }
-    seatLine(s) {
-      const c = commas(this.chips[s]);
-      if (this.phase === "bet" || this.phase === "over") return this.chips[s] <= 0 ? "out of chips" : this.betIn[s] ? `bet ${this.pending[s]} · ${c}` : `choosing… · ${c}`;
-      if (!this.playing[s]) return this.chips[s] <= 0 ? "out of chips" : `sitting out · ${c}`;
-      if (this.phase === "result") {
+    // what the table shows
+    get secret() { return false; }
+    get betting() { return this.phase === "bet"; }
+    get dealerHides() { return this.phase === "play"; }
+    get dealerShows() { return this.dealerHides ? this.dealer.slice(0, 1) : this.dealer; }
+    playingHand(s) { return this.phase === "play" && s === this.toAct ? this.cur[s] : -1; }
+    totals(s) { return this.hands[s].map((h) => bjTotal(h)[0]).join(" and "); }
+    handLine(s) {
+      if (this.phase === "result" && this.playing[s]) {
         const w = this.won[s];
-        return this.hands[s].length === 1 && bjNatural(this.hands[s][0]) && w > 0 ? `Blackjack! +${w} · ${c}` : w > 0 ? `won ${w} · ${c}` : w < 0 ? `lost ${-w} · ${c}` : `push · ${c}`;
+        return w > 0 ? (this.hands[s].length === 1 && bjNatural(this.hands[s][0]) ? `Blackjack! Won ${w}` : `Won ${w}`) : w < 0 ? `Lost ${-w}` : "A tie";
       }
-      const tot = this.hands[s].map((h) => (this.hands[s].length === 1 && bjNatural(h) ? "Blackjack!" : bjTotal(h)[0] > 21 ? "bust" : String(bjTotal(h)[0]))).join(" / ");
-      return `${tot} · bet ${sum(this.stakes[s])}`;
+      return this.stakes[s].length ? `Bet ${sum(this.stakes[s])}` : this.betIn[s] ? `Bet ${this.bets[s]}` : "";
     }
-    reveals() { const m = new Map(); range(this.seats).forEach((s) => { if (this.playing[s]) m.set(s, [].concat(...this.hands[s])); }); return m; }
-    center() {
-      if (this.phase === "play") {
-        const up = this.dealer[0];
-        return { shared: [up], hidden: 1, deck: -1, label: `Dealer shows ${up.r === 1 ? "an ace" : bjValue(up)}`, reveal: this.reveals() };
-      }
-      if (this.phase === "result") return { shared: this.dealer.slice(), deck: -1, label: bjNatural(this.dealer) ? "Dealer has blackjack" : `Dealer has ${bjTotal(this.dealer)[0]}`, reveal: this.reveals() };
-      return { shared: [], deck: -1, label: `Hand ${Math.min(this.handNo + 1, this.handsPerNight)} of ${this.handsPerNight} · blackjack pays 3 to 2` };
-    }
-    results() { return range(this.seats).sort((a, b) => this.chips[b] - this.chips[a]).map((s) => `${this.names[s]}: ${commas(this.chips[s])} chips`); }
-    winners() { const top = Math.max(...this.chips); return range(this.seats).filter((s) => this.chips[s] === top); }
+    chipsLine(s) { return this.chips[s] === 1 ? "1 chip" : `${commas(this.chips[s])} chips`; }
+    seatLine(s) { return this.chips[s] <= 0 && !this.bets[s] ? "Out of chips" : `${this.chipsLine(s)} left`; }
+    score(s) { return this.chips[s]; }
+    endLine(s) { return this.chipsLine(s); }
     glowfin(s) {
       const t = this.turn(s); if (!t) return null;
       const ids = t.buttons.map((b) => b.id);
-      if (this.phase === "bet") return [ids.includes("bet") ? "bet" : ids[0], []];
+      if (this.phase === "bet") return [this.chips[s] > 60 ? "bet20" : ids[0], []];
       const h = this.hands[s][this.cur[s]], [n, soft] = bjTotal(h), d = bjValue(this.dealer[0]), pair = this.canSplit(s), dbl = ids.includes("double");
       const choice = pair && (h[0].r === 1 || bjValue(h[0]) === 8) ? "split"
         : pair && bjValue(h[0]) === 9 && ![7, 10, 11].includes(d) ? "split"
@@ -329,172 +322,224 @@
     }
   }
 
+  /** Everyone with the best score */
+  const winnersOf = (g) => { const all = range(g.seats).map((s) => g.score(s)), top = Math.max(...all); return range(g.seats).filter((s) => all[s] === top); };
+  const currentOf = (g) => { const s = range(g.seats).find((k) => g.turn(k)); return s === undefined ? -1 : s; };
+
   const GAMES = {
     CRAZY_EIGHTS: { make: (n) => new CrazyEights(n), min: 2, max: 6, start: 4 },
     GO_FISH: { make: (n) => new GoFish(n), min: 2, max: 5, start: 4 },
-    BLACKJACK: { make: (n) => new Blackjack(n), min: 1, max: 6, start: 4, grownUps: true },
+    BLACKJACK: { make: (n) => new Blackjack(n), min: 1, max: 6, start: 3, grownUps: true },
   };
 
-  // ======================================================= the table on the page
-  const css = `
-  .ct{width:100%;height:100%;display:flex;flex-direction:column;gap:8px;padding:6px 12px 12px;box-sizing:border-box;user-select:none}
-  .ct-felt{position:relative;flex:1;min-height:240px;background:#0F4A56;border:6px solid #0B3640;border-radius:min(120px,18vw)}
-  .ct-seat{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(104px,16vw,230px);max-width:30vw;padding:4px 6px;border-radius:10px;background:rgba(0,0,0,.35);border:2px solid transparent;box-sizing:border-box;text-align:center}
-  .ct-seat.on{background:rgba(255,255,255,.2);border-color:#3FE0E8}
-  .ct-seat b{display:block;font-size:clamp(14px,1.15vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ct-seat small{display:block;font-size:clamp(12px,1vw,15px);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ct-seat .rv{display:flex;gap:3px;justify-content:center;margin-top:4px}.ct-seat .rv .tb-card{width:clamp(30px,min(3.4vw,5vh),52px)}
-  .ct-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-  .ct-mid .msg{font-weight:600;font-size:clamp(14px,1.3vw,20px)}.ct-mid .lbl{color:#FFC94D;font-size:clamp(13px,1.1vw,17px)}
-  .ct-felt.sides .ct-mid{width:52%}
-  @media (max-width:700px){.ct-felt.sides .ct-mid{width:34%}.ct-felt.sides .ct-mid .msg{font-size:13px}.ct-seat small{white-space:normal}}
-  .ct-row{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
-  .ct-mid .tb-card,.ct-trick .tb-card{width:min(clamp(52px,5.6vw,88px),9vw,11vh)}
-  .ct-deck{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--ink2)}
-  .ct-meld{--mw:min(clamp(30px,3.6vw,56px),6vw);position:relative;height:calc(var(--mw) * 1.4);flex:none}.ct-meld .tb-card{position:absolute;top:0;width:var(--mw)}
-  .ct-trick{position:absolute;transform:translate(-50%,-50%)}
-  .ct-hand{background:var(--pg2);border-radius:14px;padding:8px 12px}
-  .ct-hand .say{font-weight:600;margin-bottom:6px;text-align:center}.ct-hand .say.dim{font-weight:400;color:var(--ink2)}
-  .ct-cards{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;justify-content:center}
-  .ct-cards .tb-card{width:min(clamp(48px,6.4vw,100px),11vw,14vh);transition:transform .12s}.ct-cards .tb-card.up{transform:translateY(-8px)}.ct-cards .tb-card.no{opacity:.42}
-  .ct-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:center}.ct-btns .btn:not(.ready){opacity:.45}
-  html:not(.touch) .ct-btns .btn.cur{background:#fff;color:#000}
-  @media (max-height:480px){.ct{padding:0 12px 6px;gap:6px}.ct-felt{min-height:130px;border-width:4px}
-    .ct-hand{padding:4px 10px 6px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}.ct-hand .say{margin-bottom:0;font-size:13px;grid-column:1/-1}.ct-cards{padding-top:6px}.ct-btns{margin-top:0;max-width:52vw}
-    .ct-seat{padding:2px 6px;top:clamp(20px,var(--y),calc(100% - 20px))}.ct-seat:has(.rv){display:grid;grid-template-columns:1fr auto;gap:0 6px;width:clamp(150px,20vw,190px)}.ct-seat .rv{margin:0;grid-area:1/2/3/3}.ct-seat .rv .tb-card{width:24px}
-    .ct-cards .tb-card{width:min(5.4vw,46px)}
-    .ct-mid{gap:2px}.ct-mid .tb-card,.ct-trick .tb-card{width:32px}}
-  html:not(.touch) .ct-cards .tb-card.cur{box-shadow:0 0 0 4px #3FE0E8}
-  `;
-  let styled = false;
-  const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
-  const cardHtml = (c, cls, data) => (!c ? `<div class="tb-card back ${cls || ""}" ${data || ""}></div>` : `<div class="tb-card${c.s === 1 || c.s === 2 ? " red" : ""} ${cls || ""}" ${data || ""}><span class="r">${rankName(c.r)}${SUITS[c.s]}&#xFE0E;</span><span class="s">${SUITS[c.s]}&#xFE0E;</span></div>`);
+  // ======================================================= how a card looks (the app's CardLook.kt)
+  const SHAPES = [
+    "M-.34 .95C-.18 .82 -.09 .62 -.07 .34C-.22 .62 -.98 .62 -.94 .02C-.9 -.4 -.55 -.42 -.36 -.32C-.62 -.95 .62 -.95 .36 -.32C.55 -.42 .9 -.4 .94 .02C.98 .62 .22 .62 .07 .34C.09 .62 .18 .82 .34 .95Z",
+    "M0 -1L.72 0L0 1L-.72 0Z",
+    "M0 .9C-1.25 .05 -1 -.95 -.45 -.95C-.15 -.95 0 -.7 0 -.5C0 -.7 .15 -.95 .45 -.95C1 -.95 1.25 .05 0 .9Z",
+    "M0 -1C1.2 -.1 1.05 .62 .52 .62C.28 .62 .12 .5 .07 .36C.09 .66 .2 .86 .36 .95H-.36C-.2 .86 -.09 .66 -.07 .36C-.12 .5 -.28 .62 -.52 .62C-1.05 .62 -1.2 -.1 0 -1Z",
+  ];
+  const LINES = ["#5EEAD4", "#4DAAF9", "#6B8CFF", "#A56BF5", "#C264F2"];
+  const isRed = (s) => s === 1 || s === 2;
+  const suitAt = (s, x, y, size) => `<path transform="translate(${x} ${y}) scale(${size})" d="${SHAPES[s]}"/>`;
+  const suitSvg = (s) => `<svg class="cd-suit${isRed(s) ? " red" : ""}" viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true"><path d="${SHAPES[s]}"/></svg>`;
+  const BACK = `<svg class="cd-f back" viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="11" fill="#20265e"/><rect x="7" y="7" width="86" height="126" rx="7.7" fill="#161a44"/>${LINES.map((c, i) => { const y = 140 * (0.17 + 0.115 * i), oy = 140 * (0.72 - 0.02 * i), iy = 140 * (0.3 + 0.09 * i); return `<path fill="${c}" d="M20 114.8C34 ${oy} 42 ${iy - 2} 80 ${y - 4}V${y + 4}C44 ${iy + 2} 35.2 ${oy + 1.2} 20 114.8Z"/>`; }).join("")}</svg>`;
+  /** A card's picture: null is a card from the back. tight: the suit goes under the number, for cards that overlap */
+  const face = (c, tight) => (!c ? BACK : `<svg class="cd-f${isRed(c.s) ? " red" : ""}" viewBox="0 0 100 140" role="img" aria-label="${spoken(c)}"><rect class="p" x=".5" y=".5" width="99" height="139" rx="11"/><text x="9" y="36" font-size="34" font-weight="600" letter-spacing="-1">${rankName(c.r)}</text>${tight ? suitAt(c.s, 21, 54, 10) : suitAt(c.s, c.r === 10 ? 62 : 48, 25, 9.5)}${suitAt(c.s, 50, 91, 27)}</svg>`);
 
+  // ======================================================= the table on the page (the app's CardTables.kt)
   const play = (ctx) => {
-    style();
+    const { at, words, page, win } = B.glook;
     const g = ctx.game, stage = ctx.stage, rule = GAMES[g.game];
-    const me = (B.me && B.me.name ? String(B.me.name).trim().split(/\s+/)[0] : "") || "You";
     if (rule.grownUps && B.me && B.me.kids) { stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p>This one isn't on Kids profiles.</p><button class="btn" id="ctBack">Back</button></div>`; $("#ctBack").onclick = ctx.quit; return; }
     stage.style.alignItems = "stretch";
-    let keyHandler = null;
+    let keyHandler = null, round = 0;
     const onKey = (e) => { if (!ctx.alive()) { document.removeEventListener("keydown", onKey, true); return; } if (keyHandler && keyHandler(e)) { e.preventDefault(); e.stopPropagation(); } };
     document.addEventListener("keydown", onKey, true);
     if (B.onLeave) B.onLeave(() => document.removeEventListener("keydown", onKey, true));
-    const token = {};
-    stage.tbToken = token;
-    const later = (fn, ms) => setTimeout(() => { if (ctx.alive() && stage.isConnected && stage.tbToken === token) fn(); }, ms);
 
     const overlay = (title, lines, buttons) => {
       const box = document.createElement("div");
       box.className = "bg-over";
-      box.innerHTML = `<div class="bg-card"><h2>${esc(title)}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join("")}<div class="acts">${buttons.map((b, i) => `<button class="btn${i === 0 ? " white" : ""}" data-i="${i}">${esc(b[0])}</button>`).join("")}</div></div>`;
+      box.innerHTML = `<div class="bg-card"><h2>${esc(title)}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join("")}<div class="acts">${buttons.map((b, i) => `<button class="btn${i === 0 ? " white" : ""}" data-m="${i}">${esc(b[0])}</button>`).join("")}</div></div>`;
       stage.appendChild(box);
       const saved = keyHandler;
       const close = () => { box.remove(); keyHandler = saved; };
       keyHandler = (e) => { if (e.key === "Escape") { close(); return true; } return false; };
-      box.querySelectorAll("button").forEach((b) => { b.onclick = () => { close(); buttons[+b.dataset.i][1](); }; });
+      box.querySelectorAll("button").forEach((b) => { b.onclick = () => { close(); buttons[+b.dataset.m][1](); }; });
       setTimeout(() => { const b = box.querySelector("button"); if (b) b.focus(); }, 50);
     };
 
-    // ---------- seats ----------
-    let seatCount = rule.start || rule.max;
-    const lobby = () => {
-      keyHandler = null;
-      const names = [me, ...range(seatCount - 1).map((i) => (seatCount === 2 ? "Glowfin" : `Glowfin ${i + 1}`))];
-      stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p class="dim">You sit at the bottom. Glowfin plays the other seats.</p>
-        ${rule.min < rule.max ? `<div class="tb-step"><span>Seats</span><button class="btn small" data-a="-">−</button><b>${seatCount}</b><button class="btn small" data-a="+">+</button></div>` : ""}
-        <p>${names.map(esc).join(" · ")}</p>
-        <p class="dim">On the TV app, friends can join with their phones and hold their own cards.</p>
-        <button class="btn white" data-a="go">Start</button><button class="btn" data-a="back">Back</button></div>`;
-      stage.querySelectorAll("[data-a]").forEach((b) => {
-        b.onclick = () => {
-          const a = b.dataset.a;
-          if (a === "-") seatCount = Math.max(rule.min, seatCount - 1);
-          else if (a === "+") seatCount = Math.min(rule.max, seatCount + 1);
-          else if (a === "go") return start(names);
-          else return ctx.quit();
-          lobby();
-          const again = stage.querySelector(`[data-a="${a}"]`); if (again) again.focus();
-        };
+    /** The arrow keys go to the nearest thing that way: cards, people and buttons are real buttons */
+    const arrows = (e) => {
+      const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] })[e.key];
+      if (!d) return false;
+      const all = $$(".glk button:not([disabled])", stage), from = document.activeElement;
+      if (!all.includes(from)) { if (all[0]) all[0].focus(); return true; }
+      const mid = (el) => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+      const [x, y] = mid(from);
+      const best = maxBy(all.filter((el) => { const [a, b] = mid(el); return el !== from && (a - x) * d[0] + (b - y) * d[1] > 8; }), (el) => { const [a, b] = mid(el), dx = Math.abs(a - x), dy = Math.abs(b - y); return -(d[0] ? dx + dy * 3 : dy + dx * 0.4); });
+      if (best) best.focus();
+      return true;
+    };
+
+    // ---------- who's playing ----------
+    let wanted = -1;
+    const noMenu = () => { const s = $("#bgScore"); if (s) s.innerHTML = ""; };
+    const who = () => {
+      keyHandler = null; round++; noMenu();
+      const least = (n) => Math.max(0, rule.min - n), most = (n) => Math.max(0, rule.max - n);
+      const bots = (n) => Math.min(most(n), Math.max(least(n), wanted >= 0 ? wanted : rule.start - n));
+      B.turns.who(stage, {
+        title: g.title, least: 1, most: rule.max, leave: ctx.quit,
+        extra: (n) => ({
+          html: `<div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-" aria-label="Fewer">−</button><b>${bots(n)}</b><button class="btn small" data-a="g+" aria-label="More">+</button></div>`,
+          wire: (box, draw) => {
+            box.querySelector('[data-a="g-"]').onclick = () => { wanted = Math.max(least(n), bots(n) - 1); draw('[data-a="g-"]'); };
+            box.querySelector('[data-a="g+"]').onclick = () => { wanted = Math.min(most(n), bots(n) + 1); draw('[data-a="g+"]'); };
+          },
+        }),
+      }, (people) => {
+        const n = bots(people.length);
+        start([...people, ...range(n).map((i) => ({ key: `glowfin:${i}`, name: n === 1 ? "Glowfin" : `Glowfin ${i + 1}`, pic: "robot" }))], people.length);
       });
-      const first = stage.querySelector('[data-a="go"]'); if (first) first.focus();
     };
 
     // ---------- the table ----------
-    const start = (names) => {
-      const game = rule.make(names), n = names.length;
-      let picked = [], row = 0, spot = 0, busy = false, done = false;
-      const spotAt = (i, k) => { const a = Math.PI / 2 + (i * 2 * Math.PI) / n; return [50 + 41 * k * Math.cos(a), 50 + 40 * k * Math.sin(a)]; };
-      const press = (id) => { if (game.press(0, id, picked.slice().sort((a, b) => a - b))) { picked = []; row = 0; spot = 0; draw(); } };
-      const tap = (i) => {
-        const t = game.turn(0);
-        if (!t || !t.playable.includes(i)) return;
-        picked = picked.includes(i) ? picked.filter((x) => x !== i) : t.pickMany ? [...picked, i] : [i];
-        row = 0; spot = i;
+    const start = (players, people) => {
+      const game = rule.make(players.map((p) => p.name)), n = players.length, mine = ++round;
+      let shown = -1, lastLook = -1;
+      // The game waits while the menu is open
+      const later = (fn, ms) => setTimeout(() => { if (!ctx.alive() || !stage.isConnected || round !== mine) return; if ($(".bg-over", stage)) later(fn, 400); else fn(); }, ms);
+      const menu = () => overlay(g.title, g.steps || [], [["Keep playing", () => {}], ["Change players", who], ["Leave", ctx.quit]]);
+
+      const person = (s, note, o) => `<div class="gl-who${o.lit ? "" : " off"}${o.cls ? " " + o.cls : ""}">${B.turns.face(players[s], s, o.size || 46)}<div>${words(o.words || players[s].name, 18, "b one")}${note ? words(note, 15, "dim one") : ""}</div></div>`;
+      const turnWords = (s) => (s < people && lastLook < 0 ? `${players[s].name}, it's your turn` : `${players[s].name}'s turn`);
+      const head = (note) => at(48, 24, 864, 0, `<b class="gl-w one" style="--f:18">${esc(g.title)}</b><span class="gl-w dim one" style="--f:15">${esc(note)}</span>`, "cd-head");
+      const oval = (x, y, w, h, html) => at(x, y, w, h, html, "cd-oval");
+      /** Cards next to each other, over each other when they don't fit. o = { can(i), up(i), data(i) } */
+      const hand = (cards, o) => {
+        const step = Math.min(98, 778 / Math.max(1, cards.length - 1)), left = (864 - step * (cards.length - 1) - 86) / 2;
+        return at(48, 352, 864, 160, cards.map((c, i) => { const can = !o.can || o.can(i); return `<button class="cd${can ? "" : " no"}${o.up && o.up(i) ? " up" : ""}" style="--l:${(left + step * i).toFixed(1)}"${c && o.live ? ` data-i="${i}"` : ""}${o.live && can ? "" : " disabled"}>${face(c, step < 53)}</button>`; }).join(""), `cd-hand${cards.length > 10 ? " many" : ""}${o.live ? "" : " still"}${o.cls ? " " + o.cls : ""}`);
+      };
+      const key = (x, y, w, h, b, cls) => at(x, y, w, h, `<button class="gl-b" data-b="${esc(b.id)}">${esc(b.label)}</button>`, `cd-key ${cls || ""}`);
+      const press = (id, card) => {
+        const s = currentOf(game);
+        if (s < 0 || s >= people || lastLook >= 0 || !game.press(s, id, card === undefined ? [] : [card])) return;
+        // Their own cards stay a moment, so they see what the move did before the next player's turn
+        if (game.secret && people > 1 && currentOf(game) !== s) { shown = -1; if (!game.over) lastLook = s; }
         draw();
       };
-      const openMenu = () => overlay(g.title, [], [["Keep playing", () => {}], ["New game", () => { stage.tbToken = {}; ctx.again(); }], ["Leave", ctx.quit]]);
+
+      const small = () => !matchMedia("(orientation: landscape) and (min-height: 520px)").matches;
+
+      const eights = (v) => {
+        const t = v.turn, picking = t && game.choosing, h = v.seat >= 0 ? game.hand(v.seat) : [], side = t && t.buttons.find((b) => b.id === "draw" || b.id === "pass");
+        const gap = v.others.length <= 3 ? 76 : 212 / (v.others.length - 1);
+        const q = page(stage, head("Match the suit or the number. An 8 fits on anything.")
+          + `<div class="cd-seats">${v.others.map((s, i) => at(48, 84 + i * gap, 236, 0, person(s, game.seatLine(s), { size: 40 }))).join("")}</div>`
+          + oval(300, 84, 360, 206, `<span class="cd l">${game.deck.length ? BACK : ""}</span><span class="cd r">${face(game.top)}</span>${game.suit !== game.top.s ? suitSvg(game.suit) : ""}`)
+          + (v.now >= 0 ? at(680, 118, 270, 0, person(v.now, game.seatLine(v.now), { lit: true, words: turnWords(v.now) }), "cd-now") : "")
+          + at(680, 184, 232, 0, words(game.message, 16, "soft"), "cd-msg")
+          + (side ? key(680, 262, 190, 46, side, "cd-side") : "")
+          + at(48, 318, 864, 0, words(picking ? "Pick the new suit" : t ? t.prompt : "", 16, "soft"), "cd-hint")
+          + (picking ? `<div class="cd-suits">${range(4).map((k) => at(162 + k * 162, 364, 150, 112, `<button class="gl-b" data-b="suit${k}">${suitSvg(k)}${t.buttons[k].label}</button>`)).join("")}</div>`
+            : hand(v.seat >= 0 ? h : v.now >= 0 ? game.hand(v.now).map(() => null) : [], { live: !!t, can: (i) => !t || t.playable.includes(i) })), "cards eights");
+        $$("[data-i]", q).forEach((b) => { b.onclick = () => press("play", +b.dataset.i); });
+        const bright = $$(".cd-hand button:not([disabled])", q);
+        return picking ? $("[data-b]", q) : bright[Math.floor(bright.length / 2)] || $("[data-b]", q);
+      };
+
+      const fish = (v) => {
+        const t = v.turn, pass = t && t.buttons.some((b) => b.id === "pass"), asking = t && !pass;
+        const h = v.seat >= 0 ? game.hand(v.seat) : [], ranks = [...new Set(h.map((c) => c.r))];
+        const phone = small();
+        let rank = asking && !phone ? ranks[Math.floor(ranks.length / 2)] : 0;
+        const can = (s) => !!t && t.buttons.some((b) => b.id === `ask${s}`);
+        const pitch = v.others.length <= 3 ? 220 : 172, left = game.deck.length;
+        const nm = v.now >= 0 ? players[v.now].name : "";
+        const title = () => (asking && rank ? `${nm}, who has ${aWord(rank)}?` : t ? turnWords(v.now) : game.message || `${nm}'s turn`);
+        const under = () => (!t ? "" : pass ? t.prompt : phone && rank ? "Now tap who to ask." : "Pick a card, then pick who to ask.");
+        const pond = left === 1 ? "1 card to fish" : left ? `${left} cards to fish` : "No cards left to fish";
+        const q = page(stage, head("Four of a kind makes a set")
+          + at(48, 82, 864, 0, words(title(), t ? 28 : 22, "b two", 22) + words(under(), 16, "soft one"), "cd-ask")
+          + (t && game.message ? at(48, 330, 670, 0, words(game.message, 16, "soft two"), "cd-msg") : "")
+          + `<div class="cd-people">${v.others.map((s, i) => at(48 + i * pitch, 176, pitch - 16, 140, `<button class="gl-b" data-b="ask${s}"${can(s) ? "" : " disabled"}>${B.turns.face(players[s], s, 60)}<span>${esc(players[s].name)}</span><small>${esc(game.seatLine(s))}</small></button>`)).join("")}</div>`
+          + at(768, 176, 100, 121, `${left > 1 ? `<span class="cd l">${BACK}</span>` : ""}<span class="cd r">${left ? BACK : ""}</span>`, "cd-pond")
+          + at(728, 310, 184, 0, words(pond, 15, "dim one"), "cd-left")
+          + (pass ? key(48, 322, 190, 44, t.buttons[0], "cd-side") : "")
+          + hand(v.seat >= 0 ? h : v.now >= 0 ? game.hand(v.now).map(() => null) : [], { live: !!asking, up: (i) => asking && h[i].r === rank, cls: "group" })
+          + (asking ? `<div class="gl-a cd-ring"></div>` : ""), "cards fish");
+        const cards = $$("[data-i]", q), ring = $(".cd-ring", q);
+        const mark = () => {
+          cards.forEach((b) => b.classList.toggle("up", h[+b.dataset.i].r === rank));
+          const up = cards.filter((b) => b.classList.contains("up")).map((b) => parseFloat(b.style.getPropertyValue("--l")));
+          if (ring && up.length) ring.style.cssText = `--x:${42 + up[0]};--y:358;--w:${up[up.length - 1] - up[0] + 98};--h:132.4`;
+          const [a, b] = $$(".cd-ask .gl-w", q); a.textContent = title(); b.textContent = under();
+        };
+        if (asking) mark();
+        cards.forEach((b) => {
+          const pick = () => { rank = h[+b.dataset.i].r; mark(); };
+          if (!phone) b.onfocus = pick;
+          b.onclick = () => { pick(); if (!phone) { const p = $(".cd-people button:not([disabled])", q); if (p) p.focus(); } };
+        });
+        $$(".cd-people [data-b]", q).forEach((b) => { b.dataset.ask = 1; b.onclick = () => { if (rank) press(b.dataset.b, h.findIndex((c) => c.r === rank)); }; });
+        return cards.find((b) => h[+b.dataset.i].r === rank) || $(".cd-side button", q);
+      };
+
+      const blackjack = (v) => {
+        const t = v.turn, shows = game.dealerShows, up = shows[0], pitch = Math.min(864 / n, 294), from = 48 + (864 - pitch * n) / 2, roomy = pitch >= 260;
+        const no = Math.max(1, game.handNo + (game.betting ? 1 : 0));
+        const dealer = !up ? "Pretend chips only" : game.dealerHides ? `Shows ${up.r === 1 ? "an ace" : `a ${bjValue(up)}`}` : `Has ${bjTotal(shows)[0]}`;
+        const fan = (cards, w, wide, step, dim) => { const each = Math.min(step || w * 0.68, (wide - w) / Math.max(1, cards.length - 1)); return `<span class="cd-fan${dim ? " no" : ""}" style="--cw:${w};--fw:${(each * (cards.length - 1) + w).toFixed(1)}">${cards.map((c, i) => `<span class="cd" style="--l:${(each * i).toFixed(1)}">${face(c, each < w * 0.62)}</span>`).join("")}</span>`; };
+        const seat = (s) => {
+          const hs = game.hands[s], now = s === v.now, beside = roomy && hs.length < 2, w = roomy ? 74 : Math.min(pitch * 0.3, 62);
+          const wide = beside ? 138 : (pitch - 24) / Math.max(1, hs.length), on = game.playingHand(s), line = game.seatLine(s);
+          const sums = `<div class="sum${now || v.now < 0 ? " on" : ""}">${hs.length ? words(game.totals(s), beside ? 40 : 18, "b one", 22) : ""}${words(game.handLine(s), 15, "dim", 14)}</div>`;
+          return at(from + (players.indexOf(players[s])) * pitch, 296, pitch, 200, `<div class="fans">${hs.map((c, i) => fan(c, w, wide - 8, 0, on >= 0 && on !== i)).join("")}</div>${sums}${person(s, roomy ? line : line.replace(/ left$/, ""), { lit: now, words: now && roomy && !small() ? turnWords(s) : "" })}`, `cd-seat${beside ? " beside" : ""}${now ? " now" : ""}`);
+        };
+        const said = game.betting && t ? `${players[v.now].name}, how much do you bet?` : game.message;
+        const q = page(stage, head(`Hand ${no} of ${game.handsPerNight}. Closest to 21 wins.`)
+          + oval(300, 70, 360, 164, fan(up ? [...shows, ...(game.dealerHides ? [null] : [])] : [null], 82, 300, 92))
+          + at(48, 126, 232, 0, words("Glowfin deals", 18, "b one") + words(dealer, 15, "dim one"), "cd-dealer")
+          + at(270, 248, 420, 0, words(said, 16, "soft"), "cd-msg mid")
+          + `<div class="cd-seats rows">${range(n).map(seat).join("")}</div>`
+          + `<div class="cd-keys">${(t ? t.buttons : []).map((b, i) => key(700, 70 + i * 54, 212, 46, b)).join("")}</div>`, "cards jack");
+        return $("[data-b]", q);
+      };
+
+      const paint = { CRAZY_EIGHTS: eights, GO_FISH: fish, BLACKJACK: blackjack }[g.game];
       const draw = () => {
-        const t = game.turn(0), hand = game.hand(0), c = game.center(), turnSeat = range(n).find((s) => game.turn(s));
-        const buttons = t ? t.buttons : [];
-        if (row === 1 && !buttons.length) row = 0;
-        if (t && !t.playable.length && buttons.length) row = 1;
-        spot = Math.max(0, Math.min(spot, (row === 0 ? hand.length : buttons.length) - 1));
-        const seatsHtml = names.map((nm, i) => {
-          const [x0, y] = spotAt(i, 1), x = Math.min(84, Math.max(16, x0)), rv = c.reveal && c.reveal.get(i);
-          return `<div class="ct-seat${i === turnSeat ? " on" : ""}" style="--x:${x}%;--y:${y}%"><b>${esc(nm)}${i ? " ✦" : ""}</b><small>${esc(game.seatLine(i))}</small>${rv && i ? `<div class="rv">${rv.map((k) => cardHtml(k)).join("")}</div>` : ""}</div>`;
-        }).join("");
-        const trick = c.played ? [...c.played.entries()].map(([s, card]) => { const [x, y] = spotAt(s, 0.5); return `<div class="ct-trick" style="left:${x}%;top:${y}%">${cardHtml(card)}</div>`; }).join("") : "";
-        const mid = `<div class="ct-mid">${game.message ? `<div class="msg">${esc(game.message)}</div>` : ""}
-          ${(c.shared && c.shared.length) || c.deck >= 0 || c.hidden ? `<div class="ct-row">${c.deck >= 0 ? `<div class="ct-deck">${cardHtml(null)}<span>${c.deck} left</span></div>` : ""}${(c.shared || []).map((k) => cardHtml(k)).join("")}${range(c.hidden || 0).map(() => cardHtml(null)).join("")}</div>` : ""}
-          ${c.melds && c.melds.length ? `<div class="ct-row">${c.melds.map((m) => `<div class="ct-meld" style="width:calc(var(--mw) * ${1 + (m.length - 1) * 0.4})">${m.map((k, j) => cardHtml(k, "", `style="left:calc(var(--mw) * ${j * 0.4})"`)).join("")}</div>`).join("")}</div>` : ""}
-          ${c.label ? `<div class="lbl">${esc(c.label)}</div>` : ""}</div>`;
-        const say = t ? t.prompt : turnSeat !== undefined ? `Waiting for ${names[turnSeat]}…` : "";
-        const cards = hand.map((k, i) => cardHtml(k, `${picked.includes(i) ? "up" : ""}${t && !t.playable.includes(i) && t.playable.length ? " no" : ""}${row === 0 && spot === i && t ? " cur" : ""}`, `data-i="${i}"`)).join("");
-        const btns = buttons.map((b, i) => { const ready = b.cards === 0 || (b.cards === -1 && picked.length) || b.cards === picked.length; return `<button class="btn small${ready ? " ready" : ""}${row === 1 && spot === i ? " cur" : ""}" data-b="${esc(b.id)}">${esc(b.label)}</button>`; }).join("");
-        stage.innerHTML = `<div class="ct">
-          <div class="ct-felt${n % 4 === 0 ? " sides" : ""}">${mid}${trick}${seatsHtml}</div>
-          <div class="ct-hand"><div class="say${t ? "" : " dim"}">${esc(say)}</div><div class="ct-cards">${cards}</div>${btns ? `<div class="ct-btns">${btns}</div>` : ""}</div></div>`;
-        stage.querySelectorAll("[data-i]").forEach((el) => { el.onclick = () => tap(+el.dataset.i); });
-        stage.querySelectorAll("[data-b]").forEach((el) => { el.onclick = () => press(el.dataset.b); });
-        ctx.setMenu(openMenu);
-        tick();
+        const now = currentOf(game), hidden = game.secret && people > 1;
+        ctx.setMenu(menu);
+        keyHandler = (e) => { if (e.key === "Escape") { menu(); return true; } return arrows(e); };
+        if (hidden && lastLook < 0 && now >= 0 && now < people && shown !== now && !game.over) {
+          return B.turns.card(stage, players[now], now, { kicker: game.message || g.title, line: "Your cards stay hidden until you're ready. No peeking, everyone else!", button: "Show my cards" }, () => { shown = now; draw(); });
+        }
+        const seat = !game.secret ? (now < people ? now : -1) : people === 1 ? 0 : lastLook >= 0 ? lastLook : now >= 0 && now === shown ? now : -1;
+        const at0 = lastLook >= 0 ? lastLook : now;
+        const v = { seat, now: at0, turn: seat >= 0 && lastLook < 0 && seat === now ? game.turn(seat) : null, others: range(n - 1).map((i) => (Math.max(0, at0) + i + 1) % n) };
+        const first = paint(v);
+        $$("[data-b]:not([data-ask])", stage).forEach((b) => { b.onclick = () => press(b.dataset.b); });
+        if (first && !B.touchScreen()) first.focus({ preventScroll: true });
+        next(now);
       };
-      // Glowfin's seats, the pause after a trick, and the end
-      const tick = () => {
-        if (busy || done) return;
-        if (game.over) {
-          done = true;
-          const w = game.winners().map((s) => names[s]);
-          overlay(w.length === 1 ? `${w[0]} wins!` : `${w.join(" and ")} win!`, game.results(), [["Play again", () => start(names)], ["Change seats", lobby], ["Leave", ctx.quit]]);
-          return;
-        }
-        if (game.waiting) { busy = true; later(() => { busy = false; game.advance(); picked = []; draw(); }, game instanceof Blackjack ? 3000 : 1600); return; }
-        const bot = range(n).find((s) => s > 0 && game.turn(s));
-        if (bot !== undefined) {
-          busy = true;
-          later(() => { busy = false; const ch = game.glowfin(bot); if (ch) game.press(bot, ch[0], ch[1]); draw(); }, 750);
-        }
+      // The moment after a turn, Glowfin's players, the pause after a hand, and the end
+      const next = (now) => {
+        if (lastLook >= 0) return later(() => { lastLook = -1; draw(); }, 1900);
+        if (game.over) return later(end, 1900);
+        if (game.waiting) return later(() => { game.advance(); draw(); }, 4200);
+        if (now >= people) later(() => { const c = game.glowfin(now); if (c) game.press(now, c[0], c[1]); draw(); }, 1300);
       };
-      keyHandler = (e) => {
-        const t = game.turn(0), hand = game.hand(0), buttons = t ? t.buttons : [];
-        const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] })[e.key];
-        if (d) {
-          if (d[1]) { row = Math.max(t && !t.playable.length ? 1 : 0, Math.min(buttons.length ? 1 : 0, row + d[1])); spot = 0; }
-          else spot += d[0];
-          draw(); return true;
-        }
-        if (e.key === "Enter" || e.key === " ") {
-          if (!t) return true;
-          if (row === 0 && hand.length && t.playable.length) { tap(spot); if (!t.pickMany && buttons.length) { row = 1; spot = 0; draw(); } }
-          else if (buttons[spot]) press(buttons[spot].id);
-          return true;
-        }
-        if (e.key === "Escape") { openMenu(); return true; }
-        return false;
+      const end = () => {
+        const won = winnersOf(game).map((s) => players[s].name), none = range(n).every((s) => game.score(s) === 0);
+        noMenu(); keyHandler = arrows;
+        win(stage, g.title, players.map((p, i) => ({ p, seat: i, score: game.score(i), note: game.endLine(i) })), [["bgAgain", "Play again", () => start(players, people)], ["bgPlayers", "Change players", who], ["bgLeave", "Leave", ctx.quit]],
+          none ? game.message.replace(/\.$/, "") : won.length === 1 ? `${won[0]} wins!` : `It's a tie: ${won.join(" and ")}`);
       };
       draw();
     };
-    lobby();
+    who();
   };
 
   B.cardTable = { games: Object.keys(GAMES), play };

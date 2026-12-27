@@ -50,7 +50,10 @@ private val SeatColours =
 
 fun turnColour(seat: Int): Color = SeatColours[seat.coerceAtLeast(0) % SeatColours.size]
 
-/** A player's round picture in their light. [lit] = false: dim and without it (not playing, or out of the game). */
+/**
+ * A player's round picture in their light. [lit] = false: without it, and [dim] too (not playing, or out of the game).
+ * A player who only waits for their turn has no light and isn't dim.
+ */
 @Composable
 fun TurnFace(
     player: TurnPlayer,
@@ -58,6 +61,7 @@ fun TurnFace(
     size: Dp,
     modifier: Modifier = Modifier,
     lit: Boolean = true,
+    dim: Boolean = !lit,
 ) {
     val picture =
         remember(player.picture) {
@@ -70,7 +74,7 @@ fun TurnFace(
             .border(ring, if (lit) turnColour(seat) else BenflixColors.Line, CircleShape)
             .padding(ring + 1.dp),
     ) {
-        ProfilePictureImage(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), alpha = if (lit) 1f else .45f)
+        ProfilePictureImage(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), alpha = if (dim) .45f else 1f)
     }
 }
 

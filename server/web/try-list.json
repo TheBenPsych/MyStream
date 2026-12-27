@@ -1,6 +1,7 @@
 {
   "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "card-games-new-look", "title": "Crazy Eights, Go Fish and Blackjack have a new look, and everyone plays on the one screen: pick who is playing, the screen says whose turn it is, and your cards stay hidden until you are ready. Phones do not join these three any more. Blackjack starts with 100 chips and lasts 10 hands", "where": "TV, phone and browser · Games, Card games", "date": "Dec 26"},
     {"id": "puzzles-new-look", "title": "The four movie puzzles have a new look, and everyone can take turns: pick who is playing, and the game says whose turn it is. At the end a line of light shows who got furthest", "where": "TV, phone and browser · Games, Guess the movie, Higher or Lower, Timeline or 60-second blitz", "date": "Dec 26"},
     {"id": "easier-puzzles", "title": "Movie puzzles are easier: three lives in Timeline and Higher or Lower, wrong answers cost nothing in 60-second blitz, Guess the movie can take two names away, and titles you have watched come up first", "where": "TV, phone and browser · Games, any movie puzzle", "date": "Dec 26"},
     {"id": "going-down", "title": "Going down, a new game: ride an elevator to the lobby with 15 people and press OK to shut the doors before a monster gets in", "where": "TV, phone and browser · Games, Party games", "date": "Dec 26"},
