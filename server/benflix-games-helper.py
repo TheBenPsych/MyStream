@@ -111,6 +111,10 @@ try:  # Famous lists tab on Movies and Shows (IMDb Top 250, Oscars, Emmys), in b
     import benflix_famous as famous
 except ImportError:
     famous = None
+try:  # Requests > For you: each person's picks with the reason, and Finish what you started (benflix_foryou.py, 2026-12-27)
+    import benflix_foryou as foryou
+except ImportError:
+    foryou = None
 try:  # Anime movies go into their show's Specials, plus Missing pieces and filler labels, in benflix_specials.py
     import benflix_specials as specials
 except ImportError:
@@ -2026,6 +2030,11 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
                 return self.send(200, anime_tmdb(query))
+            if path.startswith("/api/requests/foryou"):
+                if foryou is None:
+                    return self.send(404, {"error": "Tower's helper isn't up to date yet."})
+                status, answer = foryou.route(method, path, token, user_id, is_kids, self.read_json)
+                return self.send(status, answer)
             if path.startswith("/api/famous/"):
                 # Movies and Shows, Famous lists tab (everyone signed in except Kids)
                 if famous is None:
@@ -5444,6 +5453,16 @@ if __name__ == "__main__":
             _seerr_link,
             _seerr,
         )
+    if foryou is not None:
+        foryou.start(
+            jellyfin_call,
+            lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
+            _seerr_link,
+            _seerr,
+            have_list,
+            family_people,
+            famous,
+        )
     if keeper is not None:
         # Every job below is noted each time it runs (keeper wraps the function), and listed on Server > Tools > Tower > Jobs
         keeper.start(tower_addresses, tools._docker if tools is not None else None, jellyfin_call)
@@ -5467,6 +5486,8 @@ if __name__ == "__main__":
             keeper.add_card("missing", extras.missing_card, extras.missing_do)
         if famous is not None:
             keeper.job("famous", "Gather the Famous lists (IMDb Top 250, Oscars, Emmys)", "Every week", famous, "gather", run=lambda: famous.gather(True))
+        if foryou is not None:
+            keeper.job("foryou", "Work out everyone's picks for Requests", "Every day", foryou, "refresh_all", run=foryou.refresh_all)
         if arrivals is not None:
             keeper.job("arrivals", "Keep first dates when a better copy arrives", "Every few minutes", arrivals, "check")
         keeper.job("doctor", "Fix asks that got stuck", "Every hour")

@@ -27,6 +27,7 @@ enum class SectionArt(
     MUSIC(R.drawable.light_music),
     GAMES(R.drawable.light_games),
     BOOKS(R.drawable.light_books),
+    MANGA(R.drawable.light_manga),
     REQUESTS(R.drawable.light_requests),
     MINE(R.drawable.light_mine),
     SETTINGS(R.drawable.light_settings),

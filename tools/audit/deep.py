@@ -624,35 +624,81 @@ def requests():
     if not d.open_place("Requests"):
         j.problem("could not open a page from the menu", "Requests")
         return
+    tv = MODE == "tv"
     time.sleep(10)
-    j.step("rq-movies")
-    if MODE == "tv":
-        d.key("DPAD_DOWN", wait=2)
-        d.key("DPAD_RIGHT", wait=2)
-        j.step("rq-movies-lit")
+    j.step("rq-for-you")
+    if tv:
+        # (it opens on the first cover, not on the words)
+        d.key("DPAD_RIGHT", wait=2.5)
+        j.step("rq-for-you-lit")
+        d.key("DPAD_CENTER", wait=2)
+        j.step("rq-ask-panel")
+        d.key("BACK", wait=1.5)
         d.key("DPAD_DOWN", wait=3)
-        j.step("rq-movies-second-row")
-    for word in ("Shows", "Anime", "Music", "Your asks", "Manage"):
-        if MODE == "tv" and word == "Shows":
+        j.step("rq-sets")
+        d.key("DPAD_CENTER", wait=3)
+        j.step("rq-set-open")
+        d.key("DPAD_DOWN", wait=1)
+        d.key("DPAD_RIGHT", wait=2.5)
+        j.step("rq-set-cover")
+        d.key("BACK", wait=2)
+        j.step("rq-set-back")
+        for name in ("rq-songs", "rq-books-or-asks", "rq-last-row"):
+            d.key("DPAD_DOWN", wait=3)
+            j.step(name)
+    else:
+        d.sh("input swipe 500 1700 500 600 400")
+        time.sleep(2)
+        j.step("rq-for-you-lower")
+        n = d.find(d.dump(), r"^The Orbit films")
+        if n is not None:
+            d.tap(n)
+            time.sleep(3)
+            j.step("rq-set-open")
+            d.key("BACK", wait=2)
+        d.sh("input swipe 500 600 500 1700 400")
+        d.sh("input swipe 500 600 500 1700 400")
+    d.check_crash("Requests, For you")
+
+    def word(name):
+        if tv:
             d.key("BACK", wait=1.5)
-        n = d.find(d.dump(), rf"^{word}\b")
-        if n is None and word == "Manage":
-            n = d.find(d.dump(), r"waiting for you$")
+        n = d.find(d.dump(), rf"^{name}\b")
         if n is None:
-            note(f"Requests: no word {word} on the page")
-            continue
+            note(f"Requests: no word {name} on the page")
+            return False
         d.tap(n)
         time.sleep(7)
-        j.step(f"rq-{word.lower().replace(' ', '-')}")
-        d.check_crash(f"Requests, {word}")
-        if word == "Manage" and MODE == "tv":
-            for key in ("DPAD_DOWN", "DPAD_DOWN", "DPAD_DOWN", "DPAD_DOWN"):
-                d.key(key, wait=0.8)
-            j.step("rq-manage-lower")
-            d.key("DPAD_CENTER", wait=1.5)
-            j.step("rq-manage-buttons")
-            d.key("BACK", wait=1.5)
-            j.step("rq-manage-back")
+        d.check_crash(f"Requests, {name}")
+        return True
+
+    if word("Browse"):
+        j.step("rq-browse")
+        if tv:
+            d.key("DPAD_DOWN", wait=1.5)
+            j.step("rq-browse-kinds")
+            d.key("DPAD_DOWN", wait=1.5)
+            j.step("rq-browse-words")
+            d.key("DPAD_DOWN", wait=3)
+            j.step("rq-browse-covers")
+            d.key("DPAD_DOWN", wait=3)
+            j.step("rq-browse-second-row")
+            d.key("DPAD_UP", wait=1)
+            d.key("DPAD_UP", wait=2)
+            j.step("rq-browse-up-again")
+        for kind in ("Shows", "Anime", "Music", "Books", "Manga"):
+            n = d.find(d.dump(), rf"^{kind}$")
+            if n is None:
+                note(f"Browse: no button {kind}")
+                continue
+            d.tap(n)
+            time.sleep(8)
+            j.step(f"rq-browse-{kind.lower()}")
+            d.check_crash(f"Browse, {kind}")
+    for name in ("Your asks", "Manage"):
+        if not word(name):
+            continue
+        j.step(f"rq-{name.lower().replace(' ', '-')}")
 
 
 def settings():

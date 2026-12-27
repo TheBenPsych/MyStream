@@ -45,6 +45,7 @@ js/media.js
 js/music.js
 js/player.js
 js/reader.js
+js/foryou.js
 js/requests.js
 js/search.js
 js/server.js
@@ -82,6 +83,7 @@ img/light/games.webp
 img/light/help.webp
 img/light/home.webp
 img/light/live.webp
+img/light/manga.webp
 img/light/mine.webp
 img/light/movies.webp
 img/light/music.webp

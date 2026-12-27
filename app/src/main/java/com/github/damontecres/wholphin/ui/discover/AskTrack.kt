@@ -49,6 +49,8 @@ import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.services.CantFindEntry
+import com.github.damontecres.wholphin.ui.main.BROWSE_COVER_SIZE
+import com.github.damontecres.wholphin.ui.main.BROWSE_SIZE
 import com.github.damontecres.wholphin.ui.main.DIM
 import com.github.damontecres.wholphin.ui.main.HOME_COVER_SIZE
 import com.github.damontecres.wholphin.ui.main.HOME_SIZE
@@ -110,7 +112,10 @@ internal data class AskWhere(
     val place: Int,
     val words: String,
     val mood: AskMood = AskMood.FINE,
-)
+) {
+    /** On Glowfin now */
+    val here: Boolean get() = place == READY
+}
 
 /** Where a movie or show ask is. [toBen] = Ben is the one looking, so "Waiting for you" instead of "Waiting for Ben". */
 internal fun RequestEntry.askWhere(
@@ -314,7 +319,7 @@ internal fun RequestEntry.askedByMe(
 ): Boolean = !admin || (myId != null && request.requestedBy?.id == myId)
 
 /** Something that arrived, or got a no, stops being news after a week */
-private fun RequestEntry.stillNews(): Boolean =
+internal fun RequestEntry.stillNews(): Boolean =
     (!available && status != RequestStatus.DECLINED) ||
         (BenflixCantFind.daysSince(request.updatedAt ?: request.createdAt) ?: Long.MAX_VALUE) <= NEWS_DAYS
 
@@ -346,9 +351,10 @@ internal fun AskCardsRow(
     isTv: Boolean,
     onFocus: (AskCard) -> Unit,
     modifier: Modifier = Modifier,
+    name: String = YOUR_ASKS,
 ) {
     Column(modifier.fillMaxWidth().scrollAsOneBlock()) {
-        RequestRowName(YOUR_ASKS, isTv)
+        RequestRowName(name, isTv)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(horizontal = BenflixSpace.tvEdge),
@@ -471,14 +477,25 @@ internal fun RequestTop(
     picture: () -> RequestPicture?,
     words: @Composable (Modifier) -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().height(homeTopTall(page))) {
+    // On Browse the kinds and words stand here until the remote goes into the covers
+    val browse = LocalBrowseHead.current != null
+    if (browseHeadShows()) {
+        Spacer(Modifier.fillMaxWidth().height(top + BROWSE_TOP))
+        return
+    }
+    Box(Modifier.fillMaxWidth().height(if (browse) top + BROWSE_TOP else homeTopTall(page))) {
         val grow = homeGrow(page)
         OwnPart {
             val now = picture()
             LightPicture(
                 title = now?.let { it.url ?: NO_PICTURE },
                 url = { now?.url },
-                place = if (now?.cover == true) HOME_COVER_SIZE else HOME_SIZE,
+                place =
+                    when {
+                        browse -> if (now?.cover == true) BROWSE_COVER_SIZE else BROWSE_SIZE
+                        now?.cover == true -> HOME_COVER_SIZE
+                        else -> HOME_SIZE
+                    },
                 grow = grow,
             )
         }
@@ -526,10 +543,11 @@ internal class LitRow {
 internal fun DimmedRow(
     key: String,
     lit: LitRow,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Box(
-        Modifier
+        modifier
             .onFocusChanged { if (it.hasFocus) lit.land(key) }
             .drawWithContent {
                 drawContent()

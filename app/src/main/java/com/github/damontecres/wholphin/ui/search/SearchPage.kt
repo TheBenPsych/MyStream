@@ -46,8 +46,6 @@ fun SearchPage(
     initialQuery: String,
     @Suppress("UNUSED_PARAMETER") userPreferences: UserPreferences,
     modifier: Modifier = Modifier,
-    /** Opened from Requests. It is the same page: everything that can be asked for is always in it. */
-    @Suppress("UNUSED_PARAMETER") requests: Boolean = false,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val isTv = rememberIsTv()

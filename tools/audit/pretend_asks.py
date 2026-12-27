@@ -5,19 +5,22 @@ It stands in front of the private test Jellyfin: everything is passed on, except
 made-up answers with an ask in every place it can be in (waiting, looking, found, coming, stuck, ready, said no).
 The robot's account is an admin here, so Manage shows too. Nothing is saved and nothing on Tower is used.
 
-Usage: pretend_asks.py <port> <the real Jellyfin, like http://127.0.0.1:8096>
+Usage: pretend_asks.py <port> <the real Jellyfin, like http://127.0.0.1:8096> [<port> <the real helper>]
+With the last two it also stands in front of the helper, and answers Requests > For you with made-up picks and sets.
 """
 
 import json
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-PORT, REAL = int(sys.argv[1]), sys.argv[2].rstrip("/")
+# port -> what stands behind it
+BEHIND = {int(port): real.rstrip("/") for port, real in zip(sys.argv[1::2], sys.argv[2::2])}
 DAY = 86400
 ME = 7
 
@@ -99,6 +102,78 @@ def answer(path, query):
     return {}
 
 
+# (title, why it is on the page)
+PICKS = [
+    (1, "Because you finished The Quiet Coast in three nights"), (3, "Because you've watched Night Ferry four times"),
+    (8, "Because Low Light is one of your favorites"), (5, "You've seen five films by Quentin Tarantino"), (6, "Because you watched Salt Road"),
+    (2, "Because you watched Avalanche"), (4, "Because you've watched Open Water three times"), (7, "Because you're watching Second Sun"),
+]
+
+
+def for_you():
+    def part(i, have, season=None, name=None):
+        row = TITLES[i]
+        return {"id": row[0], "mediaType": row[1], "title": name or row[2], "year": str(row[3]), "posterPath": row[4], "backdropPath": row[5],
+                "overview": row[6], "have": have, "asked": False, "jellyfinId": None, **({"season": season} if season else {})}
+
+    def one(key, name, reason, parts, have=None, total=None):
+        here = sum(p["have"] for p in parts)
+        return {"key": key, "kind": key.split(":")[0], "title": name, "name": name, "have": have or here, "total": total or len(parts), "reason": reason, "parts": parts}
+
+    picks = [dict(title(TITLES[i], info=False), mediaInfo={"status": 1}, reason=why) for i, why in PICKS]
+    sets = [
+        one("films:1", "The Orbit films", "One more and you have all the Orbit films", [part(0, True), part(1, True), part(3, True), part(2, False)]),
+        one("seasons:66732", "Stranger Things", "Season 4 of Stranger Things is out", [part(8, n < 4, n, f"Season {n}") for n in range(1, 5)]),
+        one("famous:oscars", "Best Picture winners", "You have 61 of the 97 Best Picture winners", [part(i, i > 6) for i in (4, 5, 6, 7, 8, 9)], 61, 97),
+        one("films:2", "The Harbor films", "Two more and you have all the Harbor films", [part(4, True), part(5, False), part(6, False)]),
+    ]
+    return {"at": int(time.time()), "new": False, "building": False, "picks": picks, "sets": sets}
+
+
+def cover(i):
+    return "https://image.tmdb.org/t/p/w342" + TITLES[i % len(TITLES)][4]
+
+
+def songs(first, many):
+    return [{"id": first + i, "title": f"Song {first + i}", "artist": f"The Band {i % 4 + 1}", "album": "An album", "album_id": 50 + i, "cover": cover(i), "seconds": 200} for i in range(many)]
+
+
+def book(i):
+    return {"key": f"b{i}", "name": f"Book {i}", "author": f"Writer {i % 3 + 1}", "year": 2020, "cover": cover(i), "line": f"The Tide, book {i + 2}", "desc": "A quiet book about the sea."}
+
+
+def manga(i):
+    return {"id": i + 1, "name": f"Manga {i + 1}", "cover": cover(i), "year": 2020, "desc": "A story."}
+
+
+def anime(i):
+    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "TV", "year": 2026, "score": 80, "malScore": 8.1, "episodes": 12,
+            "status": "RELEASING", "cover": cover(i), "banner": None, "story": "A story.", "age": "R+" if i % 7 == 4 else "PG-13"}
+
+
+def lists(path, query):
+    """Requests' music, books, manga and anime lists, which Tower makes; None = not one of them"""
+    if path == "/api/music/discover":
+        return {"songs": songs(1, 20), "trending": [{"id": 1, "genre": "Rock", "songs": songs(30, 20)}], "new": [], "picks": [], "artists": [], "albums": [],
+                "because": [{"artist": "The Band 1", "played": True, "song": "Song 1", "songs": songs(60, 6)}], "genres": [{"id": 1, "name": "Rock"}, {"id": 2, "name": "Pop"}, {"id": 3, "name": "Jazz"}]}
+    if path == "/api/music/status":
+        return {"requests": [], "playlists": [], "problems": []}
+    if path == "/api/books/discover":
+        return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
+            {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
+            {"key": "genres", "title": "Genres", "genres": [{"slug": "f", "name": "Fantasy", "color": "#333344"}, {"slug": "r", "name": "Romance", "color": "#443333"}]}]}
+    if path in ("/api/books/requests", "/api/books/manga/requests"):
+        return {"mine": [], "waiting": [], "others": [], "connected": True}
+    if path == "/api/books/manga/discover":
+        return {"rows": [{"name": "Trending", "items": [manga(i) for i in range(20)]}, {"name": "Popular", "items": [manga(i) for i in range(20, 40)]}], "genres": ["Action", "Comedy", "Romance"]}
+    if path == "/api/books/manga/genre":
+        return {"items": [manga(i) for i in range(20)]}
+    if path == "/api/anime/requests":
+        first = {"top": 0, "upcoming": 40}.get(query.get("list", [""])[0], 100)
+        return {"items": [] if query.get("list") == ["week"] else [anime(first + i) for i in range(30)]}
+    return None
+
+
 class Front(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -121,8 +196,15 @@ class Front(BaseHTTPRequestHandler):
             path = at.path.split("/JellyfinEnhanced/", 1)[1]
             got = answer(path[len("jellyseerr"):], parse_qs(at.query)) if path.startswith("jellyseerr") else {}
             return self.say(200 if got is not None else 404, json.dumps(got or {}).encode(), [("Content-Type", "application/json")])
+        if at.path == "/api/requests/foryou":
+            return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
+        if at.path == "/api/requests/foryou/no":
+            return self.say(200, b'{"ok": true}', [("Content-Type", "application/json")])
+        listed = lists(at.path, parse_qs(at.query)) if self.command == "GET" else None
+        if listed is not None:
+            return self.say(200, json.dumps(listed).encode(), [("Content-Type", "application/json")])
         skip = ("host", "connection", "accept-encoding", "content-length")
-        ask = urllib.request.Request(REAL + self.path, data=body or None, method=self.command, headers={k: v for k, v in self.headers.items() if k.lower() not in skip})
+        ask = urllib.request.Request(BEHIND[self.server.server_port] + self.path, data=body or None, method=self.command, headers={k: v for k, v in self.headers.items() if k.lower() not in skip})
         try:
             got = urllib.request.urlopen(ask, timeout=60)
         except urllib.error.HTTPError as e:
@@ -138,4 +220,5 @@ class Front(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", PORT), Front).serve_forever()
+    for port in BEHIND:
+        threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", port), Front).serve_forever).start()

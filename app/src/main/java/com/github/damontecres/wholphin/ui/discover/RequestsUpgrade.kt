@@ -35,7 +35,6 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.DiscoverItem
-import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -50,7 +49,6 @@ import java.time.Year
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val RED get() = BenflixColors.Text
 private val PANEL = Color(0xFF18181C)
 private val CHIP = Color(0xFF2C2C33)
 private val MUTED = Color(0xFFA1A1AA)
@@ -113,20 +111,10 @@ data class FindFilters(
 /** "MOVIE-123", used to remember requested and hidden titles */
 fun DiscoverItem.requestKey(): String = "${type.name}-$id"
 
-/** Ages that count as family-friendly */
-private val FAMILY_MOVIE = setOf("G", "PG", "PG-13", "U", "12", "12A")
-private val FAMILY_TV = setOf("TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG")
-
-/** An age rating and whether its tags look grown-up, for the Family-friendly switch */
+/** What a title's own page says about it, looked up for the covers */
 data class ItemRating(
     val age: String?,
-    val adultTags: Boolean,
-) {
-    fun familyFriendly(type: SeerrItemType): Boolean =
-        !adultTags &&
-            age != null &&
-            (if (type == SeerrItemType.TV) age in FAMILY_TV else age in FAMILY_MOVIE)
-}
+)
 
 private val COMING_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
 
