@@ -2271,12 +2271,12 @@
      ],
      "look": [
       {
-       "text": "A nest of warm stone, glowing coals and old dragon scales. This is where the egg belongs. When you're ready, choose Finish the journey."
+       "text": "A nest of warm stone, glowing coals and old dragon scales. This is where the egg belongs. When you're ready, choose Finish the trip."
       }
      ],
      "use": [
       {
-       "text": "Not yet... look around first, then choose Finish the journey when you're ready."
+       "text": "Not yet... look around first, then choose Finish the trip when you're ready."
       }
      ]
     },

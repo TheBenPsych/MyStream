@@ -275,7 +275,8 @@ object EmberArt {
         rc.piece?.let { piece(p, it, t, o) }
         if (o.cart) cart(p, t, o)
         o.creature?.let { creature(p, it, 104, 40, t) }
-        weather(p, o.weather, t, rc.sky)
+        // It never snows indoors
+        if (rc.sky != Sky.CAVE) weather(p, o.weather, t, rc.sky)
         if (o.crt) for (y in 0 until H step 2) p.r(0, y, W, 1, 0x22000000)
     }
 
@@ -930,7 +931,11 @@ object EmberArt {
                 for (k in 0 until 10) p.r(56 + k * 5, 52 + (k % 2), 3, 2, c(if ((t / 3 + k) % 3 == 0) 0xFFB040 else 0xE0662A))
                 when (key) {
                     "nest" -> {
-                        if (o.egg) egg(p, 80, 46, t, false)
+                        if (o.hatched) {
+                            creature(p, "babydragon", 72, 38, t)
+                        } else if (o.egg) {
+                            egg(p, 80, 46, t, false)
+                        }
                     }
 
                     "coldnest" -> {

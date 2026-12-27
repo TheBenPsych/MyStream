@@ -769,7 +769,7 @@ def ember():
         i += 1
         n = None
         # Mostly on down the road, with a night in camp now and then, and food when it runs low
-        wanted = [r"^Look for food$", r"^Go on$", r"^Pack up and go on$", r"^Keep going$", r"^Move on$", r"^Done shopping$", r"^Look at something else$"]
+        wanted = [r"^Look for food$", r"^Go on$", r"^Pack up and go on$", r"^Keep going$", r"^Move on$", r"^Finish the trip$", r"^Done shopping$", r"^Look at something else$"]
         if kind == "road" and i % 5 == 0:
             wanted.insert(0, r"^Make camp$")
         if kind == "stop" and ("market", 0) not in seen:
