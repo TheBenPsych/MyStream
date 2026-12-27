@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.CalmLook
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -467,4 +468,4 @@ private const val KIND_READ_WIDE = 360
 private const val KIND_READ_TALL = 270
 
 /** Glowfin's own black, which the pictures melt into */
-private val PICTURE_GROUND = Color(0xFF0C0D12)
+private val PICTURE_GROUND = CalmLook.ink

@@ -2964,14 +2964,6 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* ---------- Glowfin new look, Requests (Ben approved 2026-11-22) ---------- */
 /* Tabs as see-through pills, then the search box, a round Filters button and Ben's yellow Waiting pill */
 .rqtabs { align-items: center; }
-.rqtabs .rqsearch { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; padding: 0 14px; height: 38px; border-radius: var(--r-pill); background: rgba(var(--nightrgb),.35); border: 1px solid rgba(255,255,255,.14); color: rgba(236,238,251,.9); }
-.rqtabs .rqsearch .i { width: 17px; height: 17px; flex: none; }
-.rqtabs .rqsearch input { width: 220px; background: none; border: 0; outline: 0; color: var(--snow); font: inherit; font-size: var(--fs-3); }
-.rqtabs .rqsearch:focus-within { background: #fff; color: var(--night); outline: 2.5px solid var(--aqua); }
-.rqtabs .rqsearch:focus-within input { color: var(--night); }
-.rqtabs .rqround { flex: none; width: 38px; height: 38px; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(var(--nightrgb),.35); border: 1px solid rgba(255,255,255,.14); color: var(--snow); cursor: pointer; }
-.rqtabs .rqround .i { width: 18px; height: 18px; }
-.rqtabs .rqround:hover, .rqtabs .rqround:focus-visible { background: #fff; color: var(--night); outline: 2.5px solid var(--aqua); }
 /* The coloured status tag at the top and the small dot on covers already asked for */
 .door-top .dt-tag.rqtag.t-nyet, .door-top .dt-tag.rqtag.t-wait { background: rgba(242,179,61,.18); border-color: rgba(242,179,61,.65); color: #FFE7B5; }
 .door-top .dt-tag.rqtag.t-nyet::before, .door-top .dt-tag.rqtag.t-wait::before { background: #F2B33D; }
@@ -3018,7 +3010,6 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 .side .rqsw.on { background: #fff; color: var(--night); box-shadow: 0 0 0 3px rgba(var(--aquargb),.45); }
 .side .rqsw.on small { color: #4A5078; }
 @media (max-width: 700px) {
-  .rqtabs .rqsearch input { width: 130px; }
 }
 /* Glowfin new look: Requests > Music and Books cover top (Books covers are tall) */
 .mtop.rqctop { margin: 0 24px 6px; }
@@ -3846,16 +3837,7 @@ html.calm:not(.kids) .tile2 { box-shadow: none; }
 
 /* ---------- Calm Requests (Ben 2026-12-02, calm batch 10) ---------- */
 /* R1: plain word tabs, then Search, Filters and "2 waiting for you" as a quiet line of words under them */
-.rqtabs .rqbreak, .rqtabs .cw { display: none; }
 html.calm:not(.kids) .rqtabs { flex-wrap: wrap; row-gap: 2px; }
-html.calm:not(.kids) .rqtabs .rqbreak { display: block; flex-basis: 100%; height: 0; }
-html.calm:not(.kids) .rqtabs .cw { display: inline; }
-html.calm:not(.kids) .rqtabs .rqsearch { margin-left: -6px; height: 32px; background: none; border: 0; color: var(--ink2); }
-html.calm:not(.kids) .rqtabs .rqsearch input { width: 200px; font-size: var(--fs-2); color: var(--ink2); }
-html.calm:not(.kids) .rqtabs .rqsearch:focus-within { background: #fff; outline: 0; color: var(--night); }
-html.calm:not(.kids) .rqtabs .rqround { width: auto; height: 32px; gap: 6px; padding: 0 12px; border-radius: var(--r-pill); background: none; border: 0; color: var(--ink2); font: 500 var(--fs-2) "Glowfin Lexend", sans-serif; display: inline-flex; align-items: center; }
-html.calm:not(.kids) .rqtabs .rqround .i { width: 15px; height: 15px; }
-html.calm:not(.kids) .rqtabs .rqround:hover, html.calm:not(.kids) .rqtabs .rqround:focus-visible { background: #fff; color: var(--night); outline: 0; }
 /* R2A: one bigger dot with a black ring: yellow not on Glowfin yet, white asked, aqua on its way, grey out later,
    red-orange couldn't find it, no mark once it's here */
 html.calm:not(.kids) .poster .rqdot { width: 11px; height: 11px; border: 3px solid #000; background: #F2B33D; }
@@ -5227,11 +5209,9 @@ div.askw { cursor: default; }
 @media (hover: hover) { .askw .im { transition: transform var(--t-fast); } html:not(.touch) .askw:not(.beside):hover .im { box-shadow: 0 0 0 2.5px #fff; } }
 /* The words at the top: how many wait for Ben */
 .rqwaitn { text-shadow: none; display: inline-block; min-width: 18px; margin-left: 7px; padding: 0 5px; border-radius: var(--r-pill); background: #F2B33D; color: #101010; font-size: var(--fs-1); font-weight: 700; line-height: 18px; text-align: center; }
-.rqwaitn[hidden], .rqsearch[hidden] { display: none !important; }
+.rqwaitn[hidden] { display: none !important; }
 @media (min-width: 1100px) {
   html.calm:not(.kids):not(.touch) .rqtabs { flex-wrap: nowrap; }
-  html.calm:not(.kids):not(.touch) .rqtabs .rqbreak { display: none; }
-  html.calm:not(.kids):not(.touch) .rqtabs .rqsearch { margin-left: auto; }
 }
 .rqctop .askside { margin-top: 8px; }
 /* Your asks and Manage: groups, one list, and one fixed place at the bottom with the buttons */
@@ -5286,4 +5266,58 @@ div.askw { cursor: default; }
   html:not(.kids):not(.touch) .rqhome { --words: 46px; }
   html:not(.kids):not(.touch) #page .rqhome #doorTop[data-open] { height: calc(var(--u) * 292 - 118px - var(--words)); min-height: 200px; }
   html:not(.kids):not(.touch) #page .rqhome #doorTop[data-open] .art { --htop: calc(var(--bar) + var(--words) + 4px); }
+}
+
+/* ---------- Requests as its own place (Ben 2026-12-26): For you and Browse (js/foryou.js) ---------- */
+.rqhead6 { display: flex; flex-direction: column; gap: 16px; padding: 10px var(--gutter) 6px; }
+.rqkinds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.rqkinds a { display: block; border-radius: var(--r-c); overflow: hidden; background: rgba(255,255,255,.07); color: var(--ink); text-align: center; text-decoration: none; }
+.rqkinds .im { display: block; height: clamp(76px, 18vh, 190px); background: #0c0d12 center / cover no-repeat; }
+.rqkinds b { display: block; padding: 7px 4px; font-size: var(--fs-3); font-weight: 500; }
+.rqkinds a.on { box-shadow: 0 0 0 2px var(--aqua); }
+.rqkinds a:focus-visible { outline: 0; background: #fff; color: #000; }
+.rqwords { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; min-height: 40px; }
+.rqwords::-webkit-scrollbar { display: none; }
+.rqwords .chip { flex: none; margin: 0; }
+.rowx h3 button.more { font: inherit; font-size: var(--fs-2); font-weight: 600; }
+#rows .rqwall { padding: 0 var(--gutter); grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr)); }
+#rows.showall > :not(#rqall) { display: none; }
+#rqall h3 .chip { margin: 0; }
+@media (hover: hover) { .rqkinds a:hover { background: #fff; color: #000; } }
+/* A computer: the pictures and words stand where the top describes a title, and give way to it on the covers */
+@media (min-width: 761px) {
+  html:not(.touch) .rqstage { position: relative; }
+  html:not(.touch) .rqhead6 { position: absolute; z-index: 4; left: 0; right: 0; top: 0; transition: opacity var(--t-fast); }
+  html:not(.touch) .rqstage .rqctop, html:not(.touch) .rqstage .rqctop.tall { height: max(230px, calc(18vh + 116px)) !important; margin-top: 0; }
+  html:not(.touch) :not(.choosing) > .rqhead6 { opacity: 0; pointer-events: none; }
+  html:not(.touch) .choosing > :is(.door-top, .rqctop) > :is(.info, .art), html:not(.touch) .choosing > .door-top .hlines { opacity: 0 !important; }
+  html:not(.touch) .choosing.alone > .rqhead6 { position: static; }
+}
+/* For you: why it was picked is the biggest thing on the page, its name comes second */
+html:not(.kids):not(.touch) .ghome .dt-name .t.why { font-size: max(24px, calc(var(--u) * 27)); line-height: 1.18; text-wrap: balance; }
+.door-top .youname { font-size: var(--fs-5, 22px); font-weight: 600; color: var(--snow); }
+.setcard { flex: none; width: 300px; padding: 10px; border: 0; border-radius: var(--r-c); background: rgba(255,255,255,.07); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.setcard .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.setcard i, .setpart .im { display: block; aspect-ratio: 2 / 3; border-radius: var(--r-s); background: var(--pg3) center / cover no-repeat; }
+.setcard i.gap, .setpart.gap .im { opacity: .45; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+.setcard .nm { display: flex; justify-content: space-between; gap: 10px; padding: 10px 2px 0; }
+.setcard b { font-size: var(--fs-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setcard small { flex: none; font-size: var(--fs-3); color: inherit; opacity: .75; }
+.setcard:focus-visible { outline: 0; background: #fff; color: #000; }
+@media (hover: hover) { html:not(.touch) .setcard:hover { background: #fff; color: #000; } }
+.setparts { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; }
+.setpart { padding: 0; border: 0; background: none; color: var(--ink2); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.setpart.gap { color: var(--ink); } .setpart small { display: block; padding-top: 6px; font-size: var(--fs-2); }
+.setpart:focus-visible { outline: 0; } .setpart:focus-visible .im { box-shadow: 0 0 0 2.5px #fff; }
+/* Phones: the first pick is a wide card, then the rows */
+.youfirst { padding: 6px var(--gutter) 18px; }
+.youfirst button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+.youfirst .im { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-c); background: var(--pg3) center / cover no-repeat; margin-bottom: 6px; }
+.youfirst .why { font-size: 22px; line-height: 1.25; } .youfirst b { font-size: var(--fs-4); font-weight: 600; }
+.youfirst .btn { width: 100%; justify-content: center; margin-top: 6px; }
+@media (max-width: 760px) {
+  .rqkinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .rqkinds .im { height: 74px; }
+  .setcard { width: 262px; }
+  #rows .rqwall { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 }
