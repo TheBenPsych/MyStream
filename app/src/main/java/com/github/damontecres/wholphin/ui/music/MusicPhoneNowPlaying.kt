@@ -108,7 +108,7 @@ internal fun PhoneNowPlaying(
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 )
                 if (!from.isNullOrBlank()) {
-                    MusicKicker("From $from", Modifier.padding(top = 4.dp))
+                    MusicKicker(fromWords(from), Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.height(6.dp))
                 OwnPart {

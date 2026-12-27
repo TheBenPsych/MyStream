@@ -52,6 +52,7 @@ import com.github.damontecres.wholphin.data.model.AudioItem
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
 import com.github.damontecres.wholphin.ui.door.coverLight
+import com.github.damontecres.wholphin.ui.nav.LocalRailBleed
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.takeFocus
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -101,7 +102,9 @@ internal fun WideNowPlaying(
     modifier: Modifier = Modifier,
 ) {
     val isTv = rememberIsTv()
-    val overlap = LocalTopBarOverlap.current
+    // (the player has the whole screen, with no menu beside it: the words need their own line, away from the TV's edge)
+    val overlap = LocalTopBarOverlap.current.coerceAtLeast(WORDS_LINE)
+    val edge = if (LocalRailBleed.current > 0.dp) BenflixSpace.tvEdge else BenflixSpace.tvOuterEdge
     coverLight(url = now.audio?.imageUrl)
     val songFocus = remember { FocusRequester() }
     val tabFocus = remember { FocusRequester() }
@@ -114,7 +117,7 @@ internal fun WideNowPlaying(
             Modifier
                 .fillMaxSize()
                 .padding(
-                    start = BenflixSpace.tvEdge,
+                    start = edge,
                     end = BenflixSpace.tvOuterEdge,
                     top = overlap + 12.dp,
                     bottom = if (low) 8.dp else 22.dp,
@@ -173,9 +176,12 @@ internal fun WideNowPlaying(
             PlayerButtonRow(viewModel, now, playFocus, onPlayFocus, Modifier.align(Alignment.CenterHorizontally))
         }
         // (last, so it is drawn over the page; the page itself starts under it)
-        MusicWordsLine(down = playFocus, newMusic = !KidsLook.on)
+        MusicWordsLine(down = playFocus, newMusic = !KidsLook.on, modifier = Modifier.padding(start = edge - BenflixSpace.tvEdge))
     }
 }
+
+/** "From Sunday evening", and the mix that starts by itself after the last song: "More like Low Tide" */
+internal fun fromWords(place: String): String = if (place.startsWith("More like ")) place else "From $place"
 
 /** The cover with the song's name, who it is by, the album and what it plays from */
 @Composable
@@ -211,7 +217,7 @@ private fun SongSide(now: PlayerNow) {
                 )
                 val album = listOfNotNull(audio?.albumTitle?.ifBlank { null }, audio?.year?.toString()).joinToString(" · ")
                 if (album.isNotBlank()) QuietLine(album)
-                now.from?.takeIf { it.isNotBlank() && it != audio?.albumTitle }?.let { QuietLine("From $it") }
+                now.from?.takeIf { it.isNotBlank() && it != audio?.albumTitle }?.let { QuietLine(fromWords(it)) }
             }
         }
     }
@@ -523,7 +529,10 @@ internal fun rememberQueue(
 private val COVER_SIZE = 212.dp
 private val SMALL_COVER = 170.dp
 private val SMALL_NAME = 60.dp
-private val SIDE_WIDE = 300.dp
+private val SIDE_WIDE = 344.dp
+
+/** The line of the Music page's words along the top */
+private val WORDS_LINE = 62.dp
 private val BUTTON_SIZE = 50.dp
 private val NAME_ROOM = 24.dp
 
