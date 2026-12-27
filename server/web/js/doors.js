@@ -67,11 +67,12 @@
     // Ben 2026-11-18: the same places as the Music tabs (no Music search of its own; the menu's Search finds music)
     const has2 = (c) => location.hash.startsWith("#/mlibrary") && has("c") === c;
     const music = [
-      ["For you", "home", "#/music", () => location.hash === "#/music"],
+      ["Listen", "home", "#/music", () => location.hash === "#/music"],
+      ["Playlists", "list", "#/mlibrary?c=playlists", () => has2("playlists")],
       ["Albums", "note", "#/mlibrary?c=albums", () => has2("albums")],
       ["Artists", "user", "#/mlibrary?c=artists", () => has2("artists")],
-      ["Playlists", "list", "#/mlibrary?c=playlists", () => has2("playlists")],
       ["Songs", "music", "#/songs", () => location.hash === "#/songs"],
+      ["New music", "star", "#/newmusic", () => location.hash === "#/newmusic"],
     ];
     const place = () => has("p") || "home";
     const c = bookCounts || {};
@@ -89,7 +90,7 @@
     if (/^#\/(shows$|grid\/shows|browse\/shows)/.test(hash)) return "shows";
     if (/^#\/live(\?|$)/.test(hash)) return "live";
     if (/^#\/(games(\?|$)|console\/)/.test(hash)) return "games";
-    if (/^#\/(music$|mlibrary|mthemes\/|songs$|liked$|mgrid\/)/.test(hash)) return "music";
+    if (/^#\/(music$|newmusic$|mlibrary|songs$|liked$|mgrid\/)/.test(hash)) return "music";
     if (/^#\/books(\?|$)/.test(hash)) return "books";
     if (/^#\/server(\/|$)/.test(hash)) return "server";
     return null;

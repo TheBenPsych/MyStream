@@ -1990,8 +1990,8 @@ B.PAGE_TABS = {
   movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies", true], ["Collections", "#/grid/movies?type=BoxSet&title=Collections", true], ["Genres", "#/browse/movies/genres", true], ["Famous lists", "#/famous/movies", true], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
   shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows", true], ["Genres", "#/browse/shows/genres", true], ["Famous lists", "#/famous/shows", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
   anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
-  // Glowfin Music (M1); My List = your liked songs
-  music: [["For you", "#/music"], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Playlists", "#/mlibrary?c=playlists", true], ["Songs", "#/songs", true], ["My List", "#/liked"]],
+  // Music from scratch (Ben 2026-12-27): the word that holds the filters is Yours
+  music: [["Listen", "#/music"], ["Playlists", "#/mlibrary?c=playlists", true], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Songs", "#/songs", true], ["New music", "#/newmusic"]],
   // Glowfin Books (B1); My List = the books marked Want to read
   books: [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Manga", "#/books?p=manga", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]],
   // Ben 2026-11-18: Live TV has tabs too (no slide-out menu any more)
@@ -2046,7 +2046,7 @@ B.pageTabs = (hash) => {
   const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Manga" || label === "Famous lists")));
   const filters = list.filter((x) => x[2]), tabs = list.filter((x) => !x[2]);
   if (now[2]) lastFilter[t.page] = now[0];
-  if (filters.length) tabs.splice(1, 0, ["All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
+  if (filters.length) tabs.splice(1, 0, [t.page === "music" ? "Yours" : "All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
   const link = (x, on, words) => `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(x[1])}">${words}</a>`;
   const short = (l) => (l === "Recently watched" ? "Recent" : l);
   return `<nav class="ptabs" aria-label="${esc(t.page)} places">${tabs.map((x) => link(x, x[2] ? now[2] : x === now, `<span class="lg">${esc(x[0])}</span><span class="sm">${esc(short(x[0]))}</span>`)).join("")}</nav>`
