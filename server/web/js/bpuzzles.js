@@ -371,7 +371,8 @@
       const shown = yes ? real : pickN(off, 1)[0] || real;
       return { t, text: `${t.name} came out in the ${shown}s`, truth: shown === real };
     };
-    const endsAt = Date.now() + 60000, f = fact(), over = false;
+    const endsAt = Date.now() + 60000;
+    let f = fact(), over = false;
     const draw = (say, good) => {
       const left = Math.max(0, endsAt - Date.now());
       const q = screen(ctx, `${head("60-second blitz", `${Math.ceil(left / 1000)}s left · ${right} right · Best ${ctx.best()}`)}<div class="bg-clock"><i id="bgClk" style="width:${(left / 600).toFixed(1)}%"></i></div><div class="bg-blitz">${f.t.poster ? `<img src="${f.t.poster}" alt="">` : ""}<b>${esc(f.text)}</b></div><div class="bgq-say ${good === false ? "bad" : ""}" id="bgSay">${esc(say || "True or false?")}</div><div class="bgq-choices two" id="bgCh"></div>`);

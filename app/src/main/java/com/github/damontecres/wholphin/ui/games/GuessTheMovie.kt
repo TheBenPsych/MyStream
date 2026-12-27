@@ -708,7 +708,12 @@ private fun EndCard(
     onClick: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
+    LaunchedEffect(Unit) {
+        focus.tryRequestFocus()
+        // Asked once more: on a TV the button was left without its highlight after the last round
+        delay(200)
+        focus.tryRequestFocus()
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),

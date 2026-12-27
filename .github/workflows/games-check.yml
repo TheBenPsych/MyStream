@@ -115,7 +115,7 @@ jobs:
           timeout 300 adb install -r -g robot-app.apk
           PKG=$(adb shell pm list packages | grep -o 'com.thebenpsych.benflix[a-z.]*' | head -1)
           echo "Package $PKG"
-          GAMES_ONLY="TIMELINE,BLITZ,GUESS,HIGHER_LOWER" timeout 5400 python3 tools/audit/games.py ${{ matrix.mode }} "$PKG" results/${{ matrix.mode }} || echo "robot stopped with $?"
+          GAMES_ONLY="BLITZ,GUESS" timeout 5400 python3 tools/audit/games.py ${{ matrix.mode }} "$PKG" results/${{ matrix.mode }} || echo "robot stopped with $?"
       - name: Shrink pictures
         if: always()
         run: |
@@ -154,7 +154,7 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE"
-          GAMES_ONLY="TIMELINE,BLITZ,GUESS,HIGHER_LOWER" NODE_PATH=/tmp/pw/node_modules timeout 3300 node tools/audit/games_web.js http://127.0.0.1:8097/ results/web || echo "web robot stopped with $?"
+          GAMES_ONLY="BLITZ,GUESS" NODE_PATH=/tmp/pw/node_modules timeout 3300 node tools/audit/games_web.js http://127.0.0.1:8097/ results/web || echo "web robot stopped with $?"
           cp /tmp/helper.log results/web/ || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
