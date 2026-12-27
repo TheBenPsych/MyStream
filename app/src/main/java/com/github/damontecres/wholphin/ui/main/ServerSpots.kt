@@ -310,8 +310,11 @@ internal fun LazyListScope.foundItems(
             Column { card.rows.forEach { r -> SpotCheck(r, r.actions.map { a -> a.label to { press(a) } }) } }
         }
     }
-    item(key = "found-closer") { SpotRowName("Look closer") }
-    pageLines(ways, wrong.more)
+    // (after the finding is in, so the remote starts on its first button and not down here)
+    if (card != null) {
+        item(key = "found-closer") { SpotRowName("Look closer") }
+        pageLines(ways, wrong.more)
+    }
 }
 
 // ---------- People ----------

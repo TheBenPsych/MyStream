@@ -546,14 +546,18 @@ fun ServerStatusPage(
         settled = false
         repeat(FOCUS_TRIES) { n ->
             delay(FOCUS_STEP_MS)
+            // Back goes to the line you came from first: the page may already have lit its first button by itself
+            val back = aim
+            if (back != null && n <= AIM_TRIES) {
+                if (focusOf(back).tryRequestFocus()) aim = null
+                return@repeat
+            }
             if (inPage) {
                 settled = true
                 return@LaunchedEffect
             }
             if (!ready && n < WAIT_TRIES) return@repeat
-            val back = aim
-            val landed = back != null && focusOf(back).tryRequestFocus()
-            if (!landed && (back == null || n > AIM_TRIES)) pageFocus.tryRequestFocus()
+            pageFocus.tryRequestFocus()
         }
         settled = true
     }
