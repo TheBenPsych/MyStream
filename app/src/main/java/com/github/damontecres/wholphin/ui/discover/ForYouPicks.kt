@@ -119,6 +119,35 @@ class ForYouViewModel
             tell(JSONObject().put("key", set.key).put("asked", true))
         }
 
+        /** Everything with a "Not for me", newest first; null while Tower is asked */
+        internal val hiddenTitles = MutableStateFlow<List<HiddenTitle>?>(null)
+
+        internal fun loadHidden() {
+            hiddenTitles.value = null
+            viewModelScope.launchIO {
+                hiddenTitles.value =
+                    try {
+                        val items = helper.getJson("$PATH/no").optJSONArray("items") ?: JSONArray()
+                        (0 until items.length()).mapNotNull { i ->
+                            val o = items.optJSONObject(i) ?: return@mapNotNull null
+                            HiddenTitle(o.optString("key"), o.optString("title").ifBlank { "Name not found" })
+                        }
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        // (an older Tower without the list: what this device hid still shows)
+                        Timber.w(ex, "Hidden titles")
+                        emptyList()
+                    }
+            }
+        }
+
+        /** Undo a "Not for me" */
+        internal fun bringBack(hidden: HiddenTitle) {
+            _gone.update { it - hidden.key }
+            tell(JSONObject().put("key", hidden.key).put("undo", true))
+        }
+
         private fun tell(what: JSONObject) {
             viewModelScope.launchIO {
                 try {

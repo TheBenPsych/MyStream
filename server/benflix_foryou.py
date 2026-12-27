@@ -11,6 +11,7 @@ How it works, in plain words:
 - Worked out once a day for each person and kept on disk, so the page opens at once. Not on Kids.
 
 GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": [...]}
+GET  /api/requests/foryou/no  {"items": [{"key", "title", "at"}]}: everything this person hid, newest first
 POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back;
                               "asked": true instead says everything missing from that set was just asked for)
 
@@ -554,6 +555,10 @@ def route(method, path, token, user_id, is_kids, read_json):
         if not page:
             return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
         return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), building=False)
+    if path == "/api/requests/foryou/no" and method == "GET":
+        with _lock:
+            mine = [{"key": k, "title": v.get("title") or "", "at": v.get("at") or 0} for k, v in (_nos.get(user_id) or {}).items()]
+        return 200, {"items": sorted(mine, key=lambda x: -x["at"])}
     if path == "/api/requests/foryou/no" and method == "POST":
         body = read_json() or {}
         key = str(body.get("key") or "")

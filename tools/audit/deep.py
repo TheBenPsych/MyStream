@@ -698,7 +698,53 @@ def requests():
     for name in ("Your asks", "Manage"):
         if not word(name):
             continue
-        j.step(f"rq-{name.lower().replace(' ', '-')}")
+        at = f"rq-{name.lower().replace(' ', '-')}"
+        j.step(at)
+        if tv:
+            # (Down from the words lands on the first cover, or on the first person waiting)
+            d.key("DPAD_DOWN", wait=2.5)
+            j.step(f"{at}-lit")
+            for n in (1, 2):
+                d.key("DPAD_RIGHT", 2, wait=0.6)
+                time.sleep(1.5)
+                j.step(f"{at}-right-{n}")
+            if name == "Your asks":
+                d.key("DPAD_RIGHT", 5, wait=0.4)
+                time.sleep(1.5)
+                j.step(f"{at}-end")
+                continue
+            for n in range(1, 4):
+                d.key("DPAD_DOWN", n, wait=0.8)
+                j.step(f"{at}-down-{n}")
+            d.key("DPAD_CENTER", wait=2)
+            j.step(f"{at}-line-open")
+            d.key("BACK", wait=1.5)
+            d.key("DPAD_UP", 12, wait=0.3)
+            j.step(f"{at}-top")
+        else:
+            d.sh("input swipe 500 1700 500 500 400")
+            time.sleep(2)
+            j.step(f"{at}-lower")
+            d.sh("input swipe 500 1700 500 500 400")
+            time.sleep(2)
+            j.step(f"{at}-lowest")
+            for _ in range(3):
+                d.sh("input swipe 500 600 500 1700 200")
+            time.sleep(1)
+        n = d.find(d.dump(), r"^Choices$")
+        if n is not None:
+            d.tap(n)
+            time.sleep(2)
+            j.step(f"{at}-choices")
+            n = d.find(d.dump(), r"^Hidden titles")
+            if n is not None:
+                d.tap(n)
+                time.sleep(3)
+                j.step(f"{at}-hidden")
+                d.key("BACK", wait=1.5)
+        elif name == "Manage":
+            note("Manage: no Choices button")
+        d.check_crash(f"Requests, {name}, inside")
 
 
 def settings():

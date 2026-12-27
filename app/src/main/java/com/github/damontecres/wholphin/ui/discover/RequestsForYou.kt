@@ -106,7 +106,7 @@ import java.util.Locale
  */
 
 /** What the top describes */
-private class OnForYou(
+internal class OnForYou(
     /** The big words */
     val reason: String,
     val title: String,
@@ -538,7 +538,7 @@ private fun ForYouPanels(
 
 /** The top half on a TV: the reason in big words at the left, the picture out to the screen's edge at the right */
 @Composable
-private fun ForYouTop(
+internal fun ForYouTop(
     page: Dp,
     top: Dp,
     on: State<OnForYou?>,
@@ -902,7 +902,7 @@ private fun SetPage(
 }
 
 /** For something a list draws a moment later */
-private suspend fun FocusRequester.focusSoon() {
+internal suspend fun FocusRequester.focusSoon() {
     repeat(FRAMES) {
         if (tryRequestFocus()) return
         withFrameNanos { }
@@ -1075,7 +1075,7 @@ private fun arrivedFor(
         .take(MOST_ARRIVALS)
 
 /** "today", "yesterday", "on Tuesday" or "on December 3" */
-private fun dayAsked(stamp: String): String? {
+internal fun dayAsked(stamp: String): String? {
     val day =
         try {
             OffsetDateTime.parse(stamp).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
@@ -1097,7 +1097,7 @@ private fun named(
 ): String = if (name.isNullOrBlank()) "$what for you" else "$what for $name"
 
 /** Words at once, the picture once you have stopped */
-private const val REST_MS = 300L
+internal const val REST_MS = 300L
 private const val CARD_COVERS = 4
 
 /** How many frames to wait for something to be there to go to */

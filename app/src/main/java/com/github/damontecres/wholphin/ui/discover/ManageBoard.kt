@@ -1,48 +1,14 @@
 package com.github.damontecres.wholphin.ui.discover
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Border
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.RequestStatus
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.ui.showToast
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
-import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.Glowfin
-import com.github.damontecres.wholphin.ui.theme.GlowfinDisplayFont
-import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -63,17 +29,15 @@ import javax.inject.Inject
 internal enum class ManageLane(
     val title: String,
     val sub: String,
-    val color: Color,
-    val empty: String,
 ) {
-    NEEDS("Needs you", "Say yes or no", Glowfin.Text, "Nobody is waiting on you right now."),
-    WAY("On its way", "Tower is getting these", Color(0xFF7AA7FF), "Nothing is on its way right now."),
-    STUCK("Stuck", "Looking for 5 days or more", Color(0xFFF2B544), "Nothing is stuck. Good."),
-    READY("Ready", "Arrived", Color(0xFF5BD18B), "Nothing has arrived yet."),
-    NO("Said no", "You turned these down", Color(0xFFFF8A8A), "You haven't said no to anything."),
+    NEEDS("Waiting for you", ""),
+    STUCK("Stuck", "These need a different copy"),
+    WAY("On its way", "Tower is getting these"),
+    READY("Ready", "These arrived"),
+    NO("Said no", "You turned these down"),
 
     // Ben 2026-12-17: every request Tower said yes to by itself (Auto-yes), newest first, so he can check them
-    AUTO("Auto-yes", "Tower said yes for you", Glowfin.MarkWords, "Tower hasn't said yes to anything for you yet."),
+    AUTO("Tower said yes for you", "For the people you trust"),
 }
 
 /** One request Tower said yes to by itself, from Tower's own log (kept a year) */
@@ -185,258 +149,6 @@ internal fun RequestEntry.manageKind(): String =
 internal fun AskLine.manageKind(): String = if (key.startsWith("music-")) "Music" else "Books"
 
 internal val MANAGE_KINDS = listOf("Movies", "Shows", "Anime", "Music", "Books")
-
-/** The five count boxes. On a TV they share the width; on a phone they slide sideways. */
-@Composable
-internal fun ManageTiles(
-    counts: Map<ManageLane, Int>,
-    lane: ManageLane,
-    onLane: (ManageLane) -> Unit,
-) {
-    val isTv = rememberIsTv()
-    if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) {
-        CalmManageNumbers(counts, lane, onLane, isTv)
-        return
-    }
-    val shape = RoundedCornerShape(if (isTv) 22.dp else 16.dp)
-    val row =
-        if (isTv) {
-            Modifier.fillMaxWidth()
-        } else {
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = row.padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        ManageLane.entries.forEach { l ->
-            val on = l == lane
-            Button(
-                onClick = { onLane(l) },
-                shape = ButtonDefaults.shape(shape = shape),
-                // Glowfin new look: see-through pills, the picked box solid white
-                colors =
-                    ButtonDefaults.colors(
-                        containerColor = if (on) MANAGE_PICKED else MANAGE_GLASS,
-                        contentColor = if (on) Glowfin.Ink else Glowfin.Text,
-                        focusedContainerColor = Glowfin.Text,
-                        focusedContentColor = Glowfin.Ink,
-                    ),
-                border =
-                    ButtonDefaults.border(
-                        border = Border(BorderStroke(1.5.dp, if (on) Color.Transparent else MANAGE_EDGE), shape = shape),
-                        focusedBorder = Border(BorderStroke(2.dp, Glowfin.Mark), shape = shape),
-                    ),
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-                // Ben 2026-11-23 (TV photo): the names were cut off ("Need...", "On its..."). Less padding, and the
-                // small line can take two lines
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = if (isTv) Modifier.weight(1f) else Modifier.width(118.dp),
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            Modifier
-                                .size(10.dp)
-                                .clip(BenflixShapes.Small)
-                                .background(l.color),
-                        )
-                        Text(
-                            text = (counts[l] ?: 0).toString(),
-                            fontSize = 26.sp,
-                            fontFamily = GlowfinDisplayFont,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
-                    Text(
-                        text = l.title,
-                        fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (isTv) {
-                        Text(
-                            text = l.sub,
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                            maxLines = 2,
-                            minLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Calm R11 (Ben 2026-12-02): the five boxes become five numbers with their words. The one you're looking at is white
- * with a short line under it, the remote's spot is a white pill; no boxes, glows or colours.
- */
-@Composable
-private fun CalmManageNumbers(
-    counts: Map<ManageLane, Int>,
-    lane: ManageLane,
-    onLane: (ManageLane) -> Unit,
-    isTv: Boolean,
-) {
-    val row =
-        if (isTv) {
-            Modifier.fillMaxWidth()
-        } else {
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 4.dp),
-        modifier = row.padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        ManageLane.entries.forEach { l ->
-            val on = l == lane
-            Button(
-                onClick = { onLane(l) },
-                shape = ButtonDefaults.shape(shape = BenflixShapes.Panel),
-                colors =
-                    ButtonDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = if (on) Glowfin.Text else com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
-                        focusedContainerColor = Glowfin.Text,
-                        focusedContentColor = Glowfin.Ink,
-                    ),
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Column {
-                    Text(
-                        text = (counts[l] ?: 0).toString(),
-                        fontSize = 24.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = l.title,
-                        fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                    Box(
-                        Modifier
-                            .padding(top = 4.dp)
-                            .size(width = 22.dp, height = 2.dp)
-                            .background(if (on) LocalContentColorOrWhite() else Color.Transparent, BenflixShapes.Small),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalContentColorOrWhite(): Color = androidx.tv.material3.LocalContentColor.current
-
-private val MANAGE_GLASS = Color(0x660B0D1A)
-private val MANAGE_PICKED = Color(0xEBFFFFFF)
-private val MANAGE_EDGE = Color(0x24FFFFFF)
-
-/** A chip that shows which one is picked */
-@Composable
-internal fun ManageChip(
-    label: String,
-    on: Boolean,
-    onClick: () -> Unit,
-    face: String? = null,
-) {
-    Button(
-        onClick = onClick,
-        colors =
-            ButtonDefaults.colors(
-                containerColor = if (on) Glowfin.Dim else Glowfin.Raise,
-                contentColor = if (on) Glowfin.Ink else Glowfin.Text,
-                focusedContainerColor = Glowfin.Text,
-                focusedContentColor = Glowfin.Ink,
-            ),
-        scale = ButtonDefaults.scale(focusedScale = 1f),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (face != null) WhoAskedFace(face, 22.dp)
-            Text(label, fontSize = BenflixType.small, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
-    }
-}
-
-/** Everyone / one person, then All / one kind, then Auto-yes */
-@Composable
-internal fun ManageFilters(
-    people: List<Pair<String, Int>>,
-    who: String?,
-    onWho: (String?) -> Unit,
-    kinds: List<String>,
-    kind: String?,
-    onKind: (String?) -> Unit,
-    onAutoYes: () -> Unit,
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        item(key = "everyone") { ManageChip("Everyone", who == null, { onWho(null) }) }
-        items(people, key = { "who-${it.first}" }) { (name, open) ->
-            ManageChip("$name  $open", who == name, { onWho(name) }, face = name)
-        }
-        if (kinds.size > 1) {
-            item(key = "all-kinds") { ManageChip("All kinds", kind == null, { onKind(null) }) }
-            items(kinds, key = { "kind-$it" }) { k -> ManageChip(k, kind == k, { onKind(k) }) }
-        }
-        item(key = "auto-yes") { ManageChip("Auto-yes", false, onAutoYes) }
-    }
-}
-
-/** A plain button for the bulk line and the extra row buttons */
-@Composable
-internal fun ManageButton(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        scale = ButtonDefaults.scale(focusedScale = 1f),
-    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }
-}
-
-/** The square you tick while picking several */
-@Composable
-internal fun ManageTick(
-    on: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        shape = ButtonDefaults.shape(shape = BenflixShapes.Card),
-        border =
-            com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(BenflixShapes.Card),
-        colors =
-            ButtonDefaults.colors(
-                containerColor = if (on) Glowfin.Text else Glowfin.Raise,
-                contentColor = Glowfin.Ink,
-                focusedContainerColor = Glowfin.Text,
-                focusedContentColor = Glowfin.Ink,
-            ),
-        scale = ButtonDefaults.scale(focusedScale = 1f),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.size(44.dp),
-    ) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            Text(if (on) "✓" else "", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-        }
-    }
-}
 
 /** What a stuck row says under it, and the Tower calls behind Stop, Look again and Changed my mind */
 @HiltViewModel
@@ -578,57 +290,3 @@ class ManageViewModel
             }
         }
     }
-
-/** "Today", "Yesterday", "Dec 14" above the Auto-yes lines of that day */
-@Composable
-internal fun AutoYesDayLine(at: Long) {
-    Text(
-        text = autoYesDay(at),
-        fontSize = BenflixType.small,
-        fontWeight = FontWeight.SemiBold,
-        color = Glowfin.Dim,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-    )
-}
-
-/**
- * Under a request Tower said yes to by itself: the time in the Auto-yes box ("Tower said yes 9:02 AM"),
- * a small "Auto-yes" mark in the other boxes
- */
-@Composable
-internal fun AutoYesMark(
-    at: Long,
-    full: Boolean,
-) {
-    Text(
-        text = if (full) "Tower said yes ${autoYesTime(at)}" else "Auto-yes · ${autoYesDay(at)} ${autoYesTime(at)}",
-        fontSize = BenflixType.tag,
-        fontWeight = FontWeight.SemiBold,
-        color = Glowfin.MarkWords,
-        maxLines = 1,
-        modifier = Modifier.padding(start = 28.dp, end = 16.dp, top = 4.dp),
-    )
-}
-
-/** An Auto-yes line whose request has left Seerr's list: only what Tower wrote down when it said yes */
-@Composable
-internal fun AutoYesOnlyRow(a: AutoYes) {
-    Column(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .focusable()
-            .clip(BenflixShapes.Card)
-            .background(Glowfin.Raise)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(a.title, fontSize = BenflixType.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            text = "${a.who} · ${a.what} · Tower said yes ${autoYesTime(a.at)}",
-            fontSize = BenflixType.small,
-            color = Glowfin.Dim,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}

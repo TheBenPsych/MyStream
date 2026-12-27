@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.discover
 
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -37,14 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -60,7 +56,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.api.seerr.RequestApi
 import com.github.damontecres.wholphin.api.seerr.model.MediaRequest
 import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
@@ -79,7 +74,6 @@ import com.github.damontecres.wholphin.services.SearchClock
 import com.github.damontecres.wholphin.services.SeerrServerRepository
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.requestedArrived
-import com.github.damontecres.wholphin.ui.cards.AdultContentBanner
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
@@ -106,15 +100,12 @@ import com.github.damontecres.wholphin.ui.nav.RequestsWaiting
 import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialog
 import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialogMode
 import com.github.damontecres.wholphin.ui.showToast
-import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
-import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -194,6 +185,8 @@ data class RequestEntry(
     // Benflix: being downloaded right now, and how far along (when the server knows)
     val downloading: Boolean = false,
     val downloadPercent: Int? = null,
+    /** Minutes until the download is done (when the server knows) */
+    val minutesLeft: Long? = null,
     // Benflix: when the 7-day "Still looking" clock starts (waits for release + a few weeks)
     val clock: SearchClock? = null,
 )
@@ -253,11 +246,6 @@ class BenflixRequestsViewModel
 
         /** Seerr id of whoever is signed in, for their own "Couldn't find it" cards */
         val mySeerrId = seerrServerRepository.currentUserId
-
-        /** Admin: take "Couldn't find it" off again */
-        fun undoCantFind(entry: RequestEntry) {
-            undoCantFind(entry.cantFindKey() ?: return)
-        }
 
         /** Admin: take "Couldn't find it" off again, and unblock it in Seerr */
         fun undoCantFind(key: String) {
@@ -788,6 +776,22 @@ class BenflixRequestsViewModel
             prefs().edit().putStringSet(HIDDEN_KEY, next).apply()
         }
 
+        /** What was hidden on this device, with its names; [HiddenTitle.key] is written the way Tower does */
+        internal suspend fun hiddenHere(): List<HiddenTitle> =
+            withContext(WholphinDispatchers.IO) {
+                _hidden.value.mapNotNull { key ->
+                    val (kind, id) = key.lowercase().split("-").takeIf { it.size == 2 } ?: return@mapNotNull null
+                    val details = rawDetails(kind, id.toIntOrNull() ?: return@mapNotNull null)
+                    HiddenTitle("$kind:$id", (details?.get("title") ?: details?.get("name")).str() ?: "Name not found")
+                }
+            }
+
+        internal fun unhide(towerKey: String) {
+            val next = _hidden.value - towerKey.replace(':', '-').uppercase()
+            _hidden.value = next
+            prefs().edit().putStringSet(HIDDEN_KEY, next).apply()
+        }
+
         private val _libraryKeys = MutableStateFlow<Set<String>>(emptySet())
 
         /**
@@ -1274,6 +1278,7 @@ class BenflixRequestsViewModel
             // Benflix: how far the download is, for the progress steps
             var percent: Int? = null
             var downloading = false
+            var minutes: Long? = null
             var clock: SearchClock? = null
             if (!available && status == RequestStatus.APPROVED && tmdbId != null) {
                 try {
@@ -1283,6 +1288,7 @@ class BenflixRequestsViewModel
                     val downloads = (media?.get("downloadStatus") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
                     if (downloads.isNotEmpty()) {
                         downloading = true
+                        minutes = minutesLeft(downloads)
                         val size = downloads.sumOf { it["size"].str()?.toDoubleOrNull() ?: 0.0 }
                         val left = downloads.sumOf { it["sizeLeft"].str()?.toDoubleOrNull() ?: 0.0 }
                         if (size > 0) percent = (((size - left) / size) * 100).toInt().coerceIn(0, 99)
@@ -1301,6 +1307,7 @@ class BenflixRequestsViewModel
                 available = available,
                 downloading = downloading,
                 downloadPercent = percent,
+                minutesLeft = minutes,
                 clock = clock,
             )
         }
@@ -1662,10 +1669,8 @@ private fun RequestTab(
         }
 
         else -> {
-            Box(Modifier.fillMaxSize().padding(top = top)) {
-                // Your asks, then Ben's Manage: everyone's, with Yes and No
-                key(index) { RequestList(viewModel, mineOnly = index == YOURS) }
-            }
+            // Your asks, then Ben's Manage: everyone's, with Yes and No
+            key(index) { RequestList(viewModel, mineOnly = index == YOURS, top = top) }
         }
     }
 }
@@ -2342,6 +2347,8 @@ internal fun LoadFailed(
 private fun RequestList(
     viewModel: BenflixRequestsViewModel,
     mineOnly: Boolean,
+    /** TV: how far down the header (and the words in it) reach */
+    top: Dp,
 ) {
     val isTv = rememberIsTv()
     val admin = viewModel.isAdmin
@@ -2401,18 +2408,16 @@ private fun RequestList(
         }
     var autoYes by remember { mutableStateOf(false) }
     if (autoYes) AutoYesDialog(onDismiss = { autoYes = false })
-    // Manage (Ben 2026-11-21): Ben's list is a board. One box picked, filters by person and kind, several at once.
+    var hiddenTitles by remember { mutableStateOf(false) }
+    if (hiddenTitles) HiddenTitlesDialog(viewModel, onDismiss = { hiddenTitles = false })
     val manage = !mineOnly && viewModel.isAdmin
     val manageVm: ManageViewModel = hiltViewModel()
     val holds by manageVm.holds.collectAsState()
     val autoLog by manageVm.auto.collectAsState()
     LaunchedEffect(manage, all) { if (manage) manageVm.loadAuto() }
     val autoAt = remember(autoLog) { autoLog.associate { it.id to it.at } }
-    var lane by rememberSaveable { mutableStateOf(ManageLane.NEEDS) }
     var who by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf(false) }
-    var ticks by remember { mutableStateOf(setOf<String>()) }
     var stopFor by remember { mutableStateOf<RequestEntry?>(null) }
     stopFor?.let { entry ->
         val id = entry.request.id
@@ -2462,75 +2467,52 @@ private fun RequestList(
             }
         }
 
-    fun RequestEntry.isNotFound() = !available && cantFindKey()?.let { it in cantFind } == true
-    val boardEntries =
-        if (manage) {
-            list.orEmpty().filter {
-                (who == null || it.who == who) && (kind == null || it.manageKind() == kind)
-            }
-        } else {
-            emptyList()
-        }
-    val boardLines =
-        if (manage) {
-            otherLines.filter {
-                (who == null || (it.who ?: "Ben") == who) &&
-                    (kind == null || it.manageKind() == kind)
-            }
-        } else {
-            emptyList()
-        }
     val declineReasons by DeclineWhy.reasons.collectAsState()
-    val laneRows =
-        when {
-            !manage -> emptyList()
-            lane == ManageLane.AUTO -> boardEntries.filter { it.request.id in autoAt }.sortedByDescending { autoAt[it.request.id] }
-            else -> boardEntries.filter { it.manageLane(it.isNotFound()) == lane }
-        }
-    val laneLines = if (manage) boardLines.filter { it.manageLane() == lane } else emptyList()
-    // Auto-yes lines whose request has left the list the app loaded: shown from Tower's own log
-    val autoOnly =
-        if (manage) {
-            val loaded = list.orEmpty().mapNotNull { it.request.id }.toSet()
-            autoLog.filter { it.id !in loaded && (who == null || it.who == who) && (kind == null || it.kind == kind) }
-        } else {
-            emptyList()
-        }
+    val ratings by viewModel.ratings.collectAsState()
     val openTitle: (DiscoverItem) -> Unit = { viewModel.navigationManager.navigateTo(it.destination) }
-    if (isTv && list != null) {
-        AsksBoardPage(
-            mineOnly = mineOnly,
-            entries = if (mineOnly) list else boardEntries,
-            lines = if (mineOnly) otherLines else boardLines,
-            autoAt = if (mineOnly) emptyMap() else autoAt,
-            autoOnly = autoOnly,
-            oldCards = if (who == null && kind == null) extras else emptyList(),
-            cantFind = cantFind,
-            holds = holds,
-            reasons = declineReasons,
-            filters =
-                if (mineOnly) {
-                    null
-                } else {
-                    ManagePicks(list, otherLines, who, { who = it }, kind, { kind = it }, { autoYes = true })
-                },
-            acts =
-                object : BoardActs {
+    val under = Modifier.padding(top = top)
+    when {
+        list == null && requestsFailed -> {
+            Box(under) { LoadFailed("Couldn't load the requests. Check the connection and try again.", reload) }
+        }
+
+        list == null -> {
+            LoadingPage(under.height(240.dp), focusEnabled = false)
+        }
+
+        mineOnly -> {
+            val asks =
+                remember(list, otherLines, extras, cantFind, declineReasons) {
+                    myAsks(list, otherLines, extras, cantFind, declineReasons, toBen = admin, onOpen = openTitle)
+                }
+            if (asks.isEmpty()) {
+                EmptyPage(BenflixIcon.REQUESTS, "Nothing asked for yet", NOTHING_ASKED_YET, under)
+            } else {
+                YourAsksPage(asks, isTv, top)
+            }
+        }
+
+        else -> {
+            val acts =
+                object : ManageActs {
                     override fun open(item: DiscoverItem) = openTitle(item)
 
                     override fun answer(
-                        entries: List<RequestEntry>,
+                        entry: RequestEntry,
                         yes: Boolean,
+                    ) = viewModel.answer(entry, yes)
+
+                    override fun yesToAll(
+                        entries: List<RequestEntry>,
+                        lines: List<AskLine>,
                     ) {
-                        val one = entries.singleOrNull()
-                        if (one != null) viewModel.answer(one, yes) else viewModel.answerMany(entries, yes)
+                        lines.forEach { it.onYes?.invoke() }
+                        viewModel.answerMany(entries, true)
                     }
 
                     override fun cantFind(entry: RequestEntry) {
                         cantFindFor = entry
                     }
-
-                    override fun tryAgain(entry: RequestEntry) = viewModel.undoCantFind(entry)
 
                     override fun tryAgain(key: String) = viewModel.undoCantFind(key)
 
@@ -2548,504 +2530,43 @@ private fun RequestList(
                         stopFor = entry
                     }
 
-                    override fun changeToYes(requestId: Int) = manageVm.undo(requestId, reload)
-                },
-        )
-        return
-    }
-    // Phones: Your asks are rows of covers
-    if (mineOnly && list != null && (list.isNotEmpty() || otherLines.isNotEmpty())) {
-        FamilyAskRows(
-            entries = list,
-            others = otherLines,
-            cantFind = cantFind,
-            reasons = declineReasons,
-            isTv = isTv,
-            onOpen = openTitle,
-        )
-        return
-    }
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        if (manage && list != null) {
-            item(key = "manage-tiles") {
-                val counts =
-                    ManageLane.entries.associateWith { l ->
-                        if (l == ManageLane.AUTO) {
-                            boardEntries.count { it.request.id in autoAt } + autoOnly.size
-                        } else {
-                            boardEntries.count { it.manageLane(it.isNotFound()) == l } + boardLines.count { it.manageLane() == l } +
-                                if (l == ManageLane.STUCK && who == null && kind == null) extras.size else 0
-                        }
-                    }
-                ManageTiles(
-                    counts = counts,
-                    lane = lane,
-                    onLane = {
-                        lane = it
-                        picking = false
-                        ticks = emptySet()
-                    },
-                )
-            }
-            item(key = "manage-filters") {
-                val open = setOf(ManageLane.NEEDS, ManageLane.WAY, ManageLane.STUCK)
-                val names = (list.map { it.who } + otherLines.map { it.who ?: "Ben" }).distinct().sorted()
-                val people =
-                    names.map { n ->
-                        n to (
-                            list.count { it.who == n && it.manageLane(it.isNotFound()) in open } +
-                                otherLines.count { (it.who ?: "Ben") == n && it.manageLane() in open }
-                        )
-                    }
-                val kindsHere =
-                    MANAGE_KINDS.filter { k ->
-                        list.any { it.manageKind() == k } || otherLines.any { it.manageKind() == k }
-                    }
-                ManageFilters(
-                    people = people,
+                    override fun changeToYes(requestId: Int) = manageVm.undo(requestId) { reload() }
+                }
+
+            fun chosen(
+                by: String?,
+                what: String,
+            ) = (who == null || (by ?: "Ben") == who) && (kind == null || what == kind)
+            val asks =
+                remember(list, otherLines, extras, autoLog, cantFind, holds, declineReasons, ratings, who, kind) {
+                    val loaded = list.mapNotNull { it.request.id }.toSet()
+                    ManageAsks(
+                        entries = list.filter { chosen(it.who, it.manageKind()) },
+                        lines = otherLines.filter { chosen(it.who, it.manageKind()) },
+                        autoAt = autoAt,
+                        autoOnly = autoLog.filter { it.id !in loaded && chosen(it.who, it.kind) },
+                        oldCards = if (who == null && kind == null) extras else emptyList(),
+                        cantFind = cantFind,
+                        holds = holds,
+                        reasons = declineReasons,
+                        ages = ratings.mapNotNull { (key, rating) -> rating.age?.let { key to it } }.toMap(),
+                        acts = acts,
+                    )
+                }
+            val picks =
+                ManagePicks(
+                    people = (list.map { it.who } + otherLines.map { it.who ?: "Ben" }).distinct().sorted(),
                     who = who,
                     onWho = { who = it },
-                    kinds = kindsHere,
+                    kinds = MANAGE_KINDS.filter { k -> list.any { it.manageKind() == k } || otherLines.any { it.manageKind() == k } },
                     kind = kind,
                     onKind = { kind = it },
                     onAutoYes = { autoYes = true },
+                    onHidden = { hiddenTitles = true },
                 )
-            }
-        }
-        when {
-            list == null && requestsFailed -> {
-                item {
-                    LoadFailed(
-                        text = "Couldn't load the requests. Check the connection and try again.",
-                        onRetry = { reload() },
-                    )
-                }
-            }
-
-            list == null -> {
-                item { LoadingPage(Modifier.height(240.dp), focusEnabled = false) }
-            }
-
-            manage -> {
-                val rows = laneRows
-                val lines = laneLines
-                val needsEntries = rows.filter { it.status == RequestStatus.PENDING }
-                if (lane == ManageLane.NEEDS && rows.size + lines.size > 1) {
-                    item(key = "manage-bulk") {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        ) {
-                            if (picking) {
-                                val n = ticks.size
-                                val picked = { needsEntries.filter { "seerr-${it.request.id}" in ticks } }
-                                val pickedLines = { lines.filter { it.key in ticks } }
-                                ManageButton(
-                                    label = if (n > 0) "Yes to $n" else "Yes",
-                                    enabled = n > 0,
-                                    onClick = {
-                                        pickedLines().forEach { it.onYes?.invoke() }
-                                        viewModel.answerMany(picked(), true)
-                                        ticks = emptySet()
-                                        picking = false
-                                    },
-                                )
-                                ManageButton(
-                                    label = if (n > 0) "No to $n" else "No",
-                                    enabled = n > 0,
-                                    onClick = {
-                                        pickedLines().forEach { it.onNo?.invoke() }
-                                        viewModel.answerMany(picked(), false)
-                                        ticks = emptySet()
-                                        picking = false
-                                    },
-                                )
-                                ManageButton(
-                                    label = "Done picking",
-                                    onClick = {
-                                        ticks = emptySet()
-                                        picking = false
-                                    },
-                                )
-                            } else {
-                                ManageButton(
-                                    label = "Yes to all ${rows.size + lines.size}",
-                                    onClick = {
-                                        lines.forEach { it.onYes?.invoke() }
-                                        viewModel.answerMany(needsEntries, true)
-                                    },
-                                )
-                                ManageButton(label = "Pick several", onClick = { picking = true })
-                            }
-                        }
-                    }
-                }
-                // "Couldn't find it" cards whose request Seerr has dropped stay here for good
-                val oldCards = if (lane == ManageLane.STUCK && who == null && kind == null) extras else emptyList()
-                if (rows.isEmpty() && lines.isEmpty() && oldCards.isEmpty() && (lane != ManageLane.AUTO || autoOnly.isEmpty())) {
-                    item(key = "manage-empty") {
-                        Text(
-                            text = if (who != null || kind != null) "Nothing here with these filters." else lane.empty,
-                            fontSize = BenflixType.body,
-                            color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-                        )
-                    }
-                }
-                itemsIndexed(rows, key = { _, it -> "manage-${it.request.id ?: it.hashCode()}" }) { index, entry ->
-                    Column {
-                        val tickKey = "seerr-${entry.request.id}"
-                        val saidAt = autoAt[entry.request.id]
-                        if (lane == ManageLane.AUTO && saidAt != null) {
-                            val before = rows.getOrNull(index - 1)?.let { autoAt[it.request.id] }
-                            if (before == null || autoYesDay(before) != autoYesDay(saidAt)) AutoYesDayLine(saidAt)
-                        }
-                        val notFound = if (entry.available) null else entry.cantFindKey()?.let { cantFind[it] }
-                        val approved = !entry.available && entry.status == RequestStatus.APPROVED
-                        val tmdb = entry.request.media?.tmdbId
-                        val holdKind = if (entry.item?.type == SeerrItemType.MOVIE) "movie" else "tv"
-                        val requestId = entry.request.id
-                        val changedMind: (() -> Unit)? =
-                            if (entry.status == RequestStatus.DECLINED && requestId != null) {
-                                ({ manageVm.undo(requestId) { reload() } })
-                            } else {
-                                null
-                            }
-                        if (lane == ManageLane.STUCK && approved && tmdb != null) {
-                            LaunchedEffect(tmdb) { manageVm.loadHold(holdKind, tmdb) }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            if (picking && entry.status == RequestStatus.PENDING) {
-                                ManageTick(on = tickKey in ticks, onClick = {
-                                    ticks =
-                                        if (tickKey in
-                                            ticks
-                                        ) {
-                                            ticks - tickKey
-                                        } else {
-                                            ticks + tickKey
-                                        }
-                                })
-                            }
-                            Box(Modifier.weight(1f)) {
-                                RequestRow(
-                                    entry = entry,
-                                    lookYourself = false,
-                                    showWho = true,
-                                    canAnswer = entry.status == RequestStatus.PENDING && !entry.available,
-                                    onOpen = { entry.item?.let { viewModel.navigationManager.navigateTo(it.destination) } },
-                                    onAnswer = { viewModel.answer(entry, it) },
-                                    cantFind = notFound,
-                                    isAdminList = true,
-                                    onCantFind =
-                                        if (lane == ManageLane.STUCK && approved &&
-                                            notFound == null
-                                        ) {
-                                            ({ cantFindFor = entry })
-                                        } else {
-                                            null
-                                        },
-                                    onUndoCantFind =
-                                        if (!entry.available && notFound != null) {
-                                            (
-                                                {
-                                                    viewModel.undoCantFind(
-                                                        entry,
-                                                    )
-                                                }
-                                            )
-                                        } else {
-                                            null
-                                        },
-                                    holdLine =
-                                        if (lane == ManageLane.STUCK &&
-                                            tmdb != null
-                                        ) {
-                                            holds["$holdKind:$tmdb"]?.takeIf { it.isNotBlank() }
-                                        } else {
-                                            null
-                                        },
-                                    onLookAgain =
-                                        if (lane == ManageLane.STUCK && approved &&
-                                            tmdb != null
-                                        ) {
-                                            ({ manageVm.again(holdKind, tmdb) })
-                                        } else {
-                                            null
-                                        },
-                                    onStop = if (approved) ({ stopFor = entry }) else null,
-                                    onChangedMind = changedMind,
-                                )
-                            }
-                        }
-                        // Ben 2026-12-17: the time Tower said yes in the Auto-yes box, a small mark in the others
-                        if (saidAt != null) AutoYesMark(saidAt, full = lane == ManageLane.AUTO)
-                    }
-                }
-                if (lane == ManageLane.AUTO) {
-                    itemsIndexed(autoOnly, key = { _, it -> "manage-auto-${it.id}" }) { index, a ->
-                        val before = autoOnly.getOrNull(index - 1)?.at ?: rows.lastOrNull()?.let { autoAt[it.request.id] }
-                        Column {
-                            if (before == null || autoYesDay(before) != autoYesDay(a.at)) AutoYesDayLine(a.at)
-                            AutoYesOnlyRow(a)
-                        }
-                    }
-                }
-                items(oldCards, key = { "manage-cant-find-${it.key}" }) { entry ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        CantFindOnlyRow(
-                            entry = entry,
-                            onOpen = { viewModel.navigationManager.navigateTo(entry.discoverItem().destination) },
-                            onTryAgain = { viewModel.undoCantFind(entry.key) },
-                        )
-                    }
-                }
-                items(lines, key = { "manage-other-${it.key}" }) { line ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    ) {
-                        if (picking && line.onYes != null) {
-                            ManageTick(on = line.key in ticks, onClick = {
-                                ticks =
-                                    if (line.key in ticks) ticks - line.key else ticks + line.key
-                            })
-                        }
-                        Box(Modifier.weight(1f)) { AskLineRow(line) }
-                    }
-                }
-            }
-
-            list.isEmpty() && extras.isEmpty() && otherLines.isEmpty() -> {
-                item {
-                    EmptyPage(
-                        icon = BenflixIcon.REQUESTS,
-                        title = "No requests yet",
-                        line = if (mineOnly) NOTHING_ASKED_YET else "When someone asks for something, it shows up here.",
-                    )
-                }
-            }
-
-            else -> {
-                items(extras, key = { "cant-find-${it.key}" }) { entry ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        CantFindOnlyRow(entry = entry, onOpen = { openTitle(entry.discoverItem()) }, onTryAgain = null)
-                    }
-                }
-            }
+            Box(under) { ManagePage(asks, picks, isTv) }
         }
     }
-}
-
-@Composable
-private fun RequestRow(
-    entry: RequestEntry,
-    showWho: Boolean,
-    lookYourself: Boolean = false,
-    canAnswer: Boolean,
-    onOpen: () -> Unit,
-    onAnswer: (Boolean) -> Unit,
-    cantFind: CantFindEntry? = null,
-    isAdminList: Boolean = false,
-    onCantFind: (() -> Unit)? = null,
-    onUndoCantFind: (() -> Unit)? = null,
-    // Manage (Ben 2026-11-21): why a stuck one is stuck, and Look again / Stop / Changed my mind
-    holdLine: String? = null,
-    onLookAgain: (() -> Unit)? = null,
-    onStop: (() -> Unit)? = null,
-    onChangedMind: (() -> Unit)? = null,
-) {
-    // Benflix: on phones the buttons go on their own line under the text, so the title and steps get the full width
-    val isTv = rememberIsTv()
-    val declineReasons by DeclineWhy.reasons.collectAsState()
-    val buttons: @Composable () -> Unit = {
-        if (canAnswer) {
-            Button(
-                onClick = { onAnswer(true) },
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-            ) { Text("Yes", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }
-            Button(
-                onClick = { onAnswer(false) },
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-            ) { Text("No", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }
-        } else if (entry.item != null) {
-            Button(onClick = onOpen, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text(if (entry.available) "Watch" else "Details", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-        onCantFind?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Can't find", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-        onUndoCantFind?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Try again", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-        onLookAgain?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Look again", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-        onStop?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Stop", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-        onChangedMind?.let {
-            Button(onClick = it, scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text("Changed my mind", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            }
-        }
-    }
-    val daysWaiting =
-        remember(entry.request.updatedAt, entry.request.createdAt) {
-            BenflixCantFind.daysSince(entry.request.updatedAt ?: entry.request.createdAt)
-        }
-    // Calm R10/R11 (Ben 2026-12-02): a plain list, full names, and on a TV the buttons only show on the row the remote
-    // is on (they stay reachable: moving onto the row lands on its first button, which shows them)
-    val calm = GlowfinTheme.calm
-    var rowFocus by remember { mutableStateOf(false) }
-    val buttonsAlpha = if (calm && isTv && !rowFocus) 0f else 1f
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .onFocusChanged { rowFocus = it.hasFocus }
-                .clip(BenflixShapes.Card)
-                .background(
-                    when {
-                        calm && rowFocus -> com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
-                        calm -> Color.Transparent
-                        else -> com.github.damontecres.wholphin.ui.theme.Glowfin.Deep
-                    },
-                ).padding(10.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            val adultFlags by AdultContentFlags.flagged.collectAsState()
-            Box(
-                modifier =
-                    Modifier
-                        .size(54.dp, 80.dp)
-                        .clip(BenflixShapes.Small)
-                        .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Raise),
-            ) {
-                AsyncImage(
-                    model = entry.item?.posterUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                // Benflix: red "ADULT" strip for porn, hentai, softcore or erotica
-                if (entry.item?.let { it.requestKey() in adultFlags } == true) {
-                    AdultContentBanner(short = true, modifier = Modifier.align(Alignment.BottomCenter))
-                }
-            }
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = entry.item?.title ?: "Unknown title",
-                    fontSize = BenflixType.lead,
-                    fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
-                    color = com.github.damontecres.wholphin.ui.theme.Glowfin.Text,
-                    maxLines = if (isTv && !calm) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val whenAsked = remember(entry.request.createdAt) { ago(entry.request.createdAt) }
-                if (canAnswer && showWho) {
-                    // Glowfin R1 Waiting for you: who asked, with their picture
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WhoAskedFace(entry.who, 26.dp)
-                        Text(
-                            text = listOfNotNull("${entry.who} asked", whenAsked).joinToString(" · "),
-                            fontSize = BenflixType.small,
-                            fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold,
-                            color = if (calm) BenflixColors.Soft else com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    Text(
-                        text = listOfNotNull(if (showWho) "Asked by ${entry.who}" else "You asked", whenAsked).joinToString(" · "),
-                        fontSize = BenflixType.small,
-                        color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                StatusTag(entry, cantFind = cantFind, daysWaiting = daysWaiting, lookYourself = lookYourself)
-                if (entry.status == RequestStatus.DECLINED) {
-                    val why = entry.request.id?.let { declineReasons[DeclineWhy.key(it)] }
-                    if (why != null) {
-                        Text(
-                            text = "Why: $why",
-                            fontSize = BenflixType.small,
-                            color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (holdLine != null) {
-                    Text(
-                        text = holdLine,
-                        fontSize = BenflixType.small,
-                        color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (cantFind != null) CantFindNoteLine(cantFind)
-                if (cantFind == null) {
-                    AskTrack(entry.askWhere(null, toBen = canAnswer), Modifier.padding(top = 4.dp).widthIn(max = 320.dp).fillMaxWidth())
-                }
-            }
-            if (isTv) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.alpha(buttonsAlpha),
-                ) { buttons() }
-            }
-        }
-        if (!isTv) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth(),
-            ) { buttons() }
-        }
-    }
-}
-
-/** Redesign 2: the one status pill (Asked, Getting it, Still looking, Couldn't find it, Ready to watch) */
-@Composable
-private fun StatusTag(
-    entry: RequestEntry,
-    cantFind: CantFindEntry? = null,
-    daysWaiting: Long? = null,
-    lookYourself: Boolean = false,
-) {
-    val pill = entry.askPill(cantFind, daysWaiting)
-    AskPillChip(if (lookYourself) pill.copy(state = AskState.LOOKING, words = pill.words + " · look for it yourself") else pill)
 }
 
 /**
@@ -3119,7 +2640,7 @@ private fun PasswordDialog(
 }
 
 internal const val NOTHING_ASKED_YET =
-    "You haven't asked for anything yet. Find something on the Movies, Shows or Anime tab and ask for it."
+    "You haven't asked for anything yet. Find something on For you or Browse and ask for it."
 
 /**
  * Benflix (2026-11-16): [here] from the Jellyfin check: true = all on Benflix, false = a show missing aired

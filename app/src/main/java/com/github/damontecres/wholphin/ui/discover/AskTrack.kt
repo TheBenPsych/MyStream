@@ -85,6 +85,7 @@ private const val ASKED = 0
 private const val SAID_YES = 1
 private const val FOUND = 2
 private const val COMING = 3
+internal const val ASK_COMING = COMING
 private const val READY = 4
 
 internal enum class AskMood {
@@ -115,6 +116,12 @@ internal data class AskWhere(
 ) {
     /** On Glowfin now */
     val here: Boolean get() = place == READY
+
+    /** A copy was found, or some of it is here */
+    val started: Boolean get() = place == FOUND || place == COMING
+
+    /** It got a no */
+    val isNo: Boolean get() = place == ASKED && mood == AskMood.STUCK
 }
 
 /** Where a movie or show ask is. [toBen] = Ben is the one looking, so "Waiting for you" instead of "Waiting for Ben". */

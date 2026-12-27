@@ -71,7 +71,8 @@ def asks():
         row = TITLES[i]
         media = {"id": n + 1, "tmdbId": row[0], "mediaType": row[1], "status": state, "createdAt": stamp(days), "updatedAt": stamp(days), "downloadStatus": []}
         if percent is not None:
-            media["downloadStatus"] = [{"title": row[2], "size": 1000, "sizeLeft": 1000 - percent * 10, "status": "downloading", "timeLeft": "00:20:00"}]
+            media["downloadStatus"] = [{"title": row[2], "size": 1000, "sizeLeft": 1000 - percent * 10, "status": "downloading", "timeLeft": "00:20:00",
+                                        "estimatedCompletionTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + (100 - percent) * 32))}]
         out.append({
             "id": n + 1, "status": answer, "type": row[1], "media": media, "createdAt": stamp(days), "updatedAt": stamp(days), "is4k": False,
             "requestedBy": {"id": ME if who == "demo" else 20 + n, "displayName": who, "username": who, "jellyfinUsername": who},
@@ -157,13 +158,19 @@ def lists(path, query):
         return {"songs": songs(1, 20), "trending": [{"id": 1, "genre": "Rock", "songs": songs(30, 20)}], "new": [], "picks": [], "artists": [], "albums": [],
                 "because": [{"artist": "The Band 1", "played": True, "song": "Song 1", "songs": songs(60, 6)}], "genres": [{"id": 1, "name": "Rock"}, {"id": 2, "name": "Pop"}, {"id": 3, "name": "Jazz"}]}
     if path == "/api/music/status":
-        return {"requests": [], "playlists": [], "problems": []}
+        song = {"artist": "The Band 1", "album": "An album", "bar": 0, "bad": False, "can_retry": True, "why": ""}
+        return {"requests": [
+            dict(song, id="m1", kind="album", title="Low Season", cover=cover(4), words="Looking for a good copy", pill="looking", who="demo", days=2, ready=False, waiting=False),
+            dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", who="demo", days=1, ready=True, waiting=False),
+            dict(song, id="m3", kind="song", title="Static", cover=cover(2), words="Asked", pill="asked", who="Ann", days=0, ready=False, waiting=True)],
+            "playlists": [], "problems": []}
     if path == "/api/books/discover":
         return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
             {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
             {"key": "genres", "title": "Genres", "genres": [{"slug": "f", "name": "Fantasy", "color": "#333344"}, {"slug": "r", "name": "Romance", "color": "#443333"}]}]}
     if path in ("/api/books/requests", "/api/books/manga/requests"):
-        return {"mine": [], "waiting": [], "others": [], "connected": True}
+        mine = [] if "manga" in path else [{"id": "k1", "key": "b3", "name": "Iron Lake", "author": "Writer 1", "cover": cover(6), "types": ["ebook"], "state": "waiting", "words": "Asked, waiting", "who": "demo"}]
+        return {"mine": mine, "waiting": [], "others": [], "connected": True}
     if path == "/api/books/manga/discover":
         return {"rows": [{"name": "Trending", "items": [manga(i) for i in range(20)]}, {"name": "Popular", "items": [manga(i) for i in range(20, 40)]}], "genres": ["Action", "Comedy", "Romance"]}
     if path == "/api/books/manga/genre":
@@ -198,6 +205,8 @@ class Front(BaseHTTPRequestHandler):
             return self.say(200 if got is not None else 404, json.dumps(got or {}).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou":
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
+        if at.path == "/api/requests/foryou/no" and self.command == "GET":
+            return self.say(200, b'{"items": [{"key": "movie:13", "title": "Forrest Gump", "at": 5}, {"key": "films:9", "title": "The Lake films", "at": 3}]}', [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no":
             return self.say(200, b'{"ok": true}', [("Content-Type", "application/json")])
         listed = lists(at.path, parse_qs(at.query)) if self.command == "GET" else None
