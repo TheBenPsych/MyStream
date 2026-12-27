@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.discover
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +67,7 @@ import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.rankedLead
 import com.github.damontecres.wholphin.ui.detail.discover.findAnimeInRequests
+import com.github.damontecres.wholphin.ui.detail.discover.isExplicitAge
 import com.github.damontecres.wholphin.ui.detail.discover.searchNameFor
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -745,8 +748,7 @@ internal fun AnimeShelf(
         Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
             if (isTv) {
                 RequestTop(page = page, top = top, picture = { described()?.picture }) { place ->
-                    val on = described()
-                    val card = on?.card
+                    val card = described()?.card
                     if (card != null) {
                         RequestTopText(
                             title = card.title,
@@ -987,7 +989,7 @@ private fun AnimeWeekRow(
         remember(week, owned) {
             week
                 .orEmpty()
-                .filterNot { owned.has(it.card) }
+                .filterNot { owned.has(it.card) || isExplicitAge(it.card.age) }
                 .filter { it.airingAt >= now - 6 * 3600 }
                 .sortedBy { it.airingAt }
                 .distinctBy { it.card.id }
@@ -1063,17 +1065,11 @@ private fun AnimeWeekRow(
     }
 }
 
-/** What the top describes: an anime you could ask for, or one of your own asks */
+/** The anime the top describes */
 private class OnAnime(
-    val card: AnimeCard? = null,
-    val ask: AskCard? = null,
+    val card: AnimeCard,
 ) {
-    val picture: RequestPicture get() =
-        if (ask != null) {
-            RequestPicture(ask.wide ?: ask.cover, cover = ask.wide == null)
-        } else {
-            RequestPicture(card?.banner ?: card?.cover, cover = card?.banner == null)
-        }
+    val picture: RequestPicture get() = RequestPicture(card.banner ?: card.cover, cover = card.banner == null)
 }
 
 private const val SHOW_DELAY_MS = 450L

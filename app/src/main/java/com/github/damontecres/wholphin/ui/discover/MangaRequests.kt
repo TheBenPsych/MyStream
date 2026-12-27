@@ -61,7 +61,6 @@ import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
@@ -83,11 +82,8 @@ class MangaRequestsViewModel
         val lists = MutableStateFlow<MangaDiscover?>(null)
         val genreItems = MutableStateFlow<List<BookCard>?>(null)
         val requests = MutableStateFlow<BookRequests?>(null)
-        val query = MutableStateFlow("")
-        val found = MutableStateFlow<List<BookCard>?>(null)
         val note = MutableStateFlow<String?>(null)
         val problem = MutableStateFlow<String?>(null)
-        private var searchJob: Job? = null
 
         val isAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 
@@ -124,26 +120,6 @@ class MangaRequestsViewModel
             } catch (ex: Exception) {
                 Timber.w(ex, "Manga requests")
             }
-        }
-
-        fun search(text: String) {
-            query.value = text
-            searchJob?.cancel()
-            if (text.trim().length < 2) {
-                found.value = null
-                return
-            }
-            searchJob =
-                viewModelScope.launchIO {
-                    delay(450)
-                    try {
-                        found.value = books.mangaSearch(text.trim())
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        problem.value = ex.message ?: "Couldn't search right now"
-                    }
-                }
         }
 
         private fun act(block: suspend () -> Unit) {
@@ -188,11 +164,6 @@ class MangaRequestsViewModel
         fun openShelf(titleId: String) = navigationManager.navigateTo(Destination.BookTitle(titleId))
     }
 
-@Composable
-private fun MangaMuted(text: String) {
-    Text(text, color = BenflixColors.Muted, fontSize = BenflixType.body, modifier = Modifier.padding(16.dp))
-}
-
 /** The Manga tab: rows of covers, like the Anime tab */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -204,8 +175,6 @@ fun MangaShelf(
     val d by viewModel.lists.collectAsState()
     val r0 by viewModel.requests.collectAsState()
     val genreItems by viewModel.genreItems.collectAsState()
-    val query by viewModel.query.collectAsState()
-    val found by viewModel.found.collectAsState()
     val note by viewModel.note.collectAsState()
     val problem by viewModel.problem.collectAsState()
     val scope = rememberCoroutineScope()
@@ -245,17 +214,6 @@ fun MangaShelf(
             onRetry = if (b.canRetry) ({ viewModel.retry(b) }) else null,
             who = b.who.takeIf { admin && it.isNotBlank() },
         )
-    }
-    val searchList: @Composable (Modifier) -> Unit = { m ->
-        Column(m) {
-            val f = found
-            when {
-                query.trim().length < 2 -> MangaMuted("Type a manga's name, in English or Japanese.")
-                f == null -> MangaMuted("Looking…")
-                f.isEmpty() -> MangaMuted("Nothing found. Try the Japanese name, or fewer words.")
-                else -> BookWall(BookList("found", "Found", f), f, viewModel::open, viewModel::quickAsk, {}, 0, false, {})
-            }
-        }
     }
     val rows = d?.rows.orEmpty()
     BrowseWords(

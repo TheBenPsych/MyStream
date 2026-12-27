@@ -11,7 +11,8 @@ How it works, in plain words:
 - Worked out once a day for each person and kept on disk, so the page opens at once. Not on Kids.
 
 GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": [...]}
-POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back)
+POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back;
+                              "asked": true instead says everything missing from that set was just asked for)
 
 Saved beside the skip times (/skips/foryou). Only uses the Python standard library.
 """
@@ -529,6 +530,20 @@ def _answer(page, have, nos):
     return {"at": page["at"], "new": page["new"], "picks": picks, "sets": sets}
 
 
+def _asked_for(user, key):
+    """Everything still missing from a set was just asked for, so it leaves the page until something new comes out"""
+    page = _page_for(user)
+    if not page:
+        return
+    with _lock:
+        for s in page["sets"]:
+            if s["key"] == key:
+                for p in s["parts"]:
+                    p["asked"] = p["asked"] or not p["have"]
+        _details.pop(key.replace("seasons:", "tv:"), None)
+        _write(f"page-{user}.json", page)
+
+
 def route(method, path, token, user_id, is_kids, read_json):
     if is_kids:
         return 403, {"error": "Requests aren't on Kids."}
@@ -544,6 +559,9 @@ def route(method, path, token, user_id, is_kids, read_json):
         key = str(body.get("key") or "")
         if not re.fullmatch(r"(movie|tv|films|seasons|famous):[A-Za-z0-9]{1,24}", key):
             return 400, {"error": "Which one?"}
+        if body.get("asked"):
+            _asked_for(user_id, key)
+            return 200, {"ok": True}
         with _lock:
             mine = _nos.setdefault(user_id, {})
             if body.get("undo"):

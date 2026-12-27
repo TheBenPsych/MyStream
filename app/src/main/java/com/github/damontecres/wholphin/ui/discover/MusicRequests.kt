@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,7 +65,6 @@ import com.github.damontecres.wholphin.services.MusicStatus
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
-import com.github.damontecres.wholphin.ui.search.SearchKeyboard
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -82,7 +80,6 @@ import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
@@ -141,8 +138,6 @@ class MusicRequestsViewModel
 
         val status = MutableStateFlow<MusicStatus?>(null)
         val problem = MutableStateFlow<String?>(null)
-        val query = MutableStateFlow("")
-        val results = MutableStateFlow<MusicSearch?>(null)
         val page = MutableStateFlow<MusicPage?>(null)
 
         /** Top songs, new releases, top albums and artists, genres (null while loading) */
@@ -151,7 +146,6 @@ class MusicRequestsViewModel
 
         /** A short line after pressing something, like "Asked for Bohemian Rhapsody" */
         val note = MutableStateFlow<String?>(null)
-        private var searchJob: Job? = null
 
         fun refresh() {
             viewModelScope.launch {
@@ -165,21 +159,6 @@ class MusicRequestsViewModel
                     problem.value = ex.message ?: "Couldn't reach Tower."
                 }
             }
-        }
-
-        fun search(text: String) {
-            query.value = text
-            searchJob?.cancel()
-            if (text.trim().length < 2) {
-                results.value = null
-                return
-            }
-            searchJob =
-                viewModelScope.launch {
-                    delay(400)
-                    results.value = null
-                    results.value = safely { music.search(text.trim()) } ?: MusicSearch(emptyList(), emptyList(), emptyList())
-                }
         }
 
         /**
@@ -277,7 +256,6 @@ class MusicRequestsViewModel
                         null -> {}
                     }
                     loadDiscover(keepBecause = true, asked = if (kind == "song") id else null)
-                    if (query.value.trim().length >= 2) results.value = safely { music.search(query.value.trim()) } ?: results.value
                 }
             }
         }
@@ -364,8 +342,6 @@ private fun MusicShelfContent(
 ) {
     val status by viewModel.status.collectAsState()
     val problem by viewModel.problem.collectAsState()
-    val query by viewModel.query.collectAsState()
-    val results by viewModel.results.collectAsState()
     val page by viewModel.page.collectAsState()
     val note by viewModel.note.collectAsState()
     val discover by viewModel.discover.collectAsState()
@@ -390,7 +366,6 @@ private fun MusicShelfContent(
             com.github.damontecres.wholphin.ui.music.MusicAskNav.open = null
         }
     }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var askSong by remember { mutableStateOf<MusicSong?>(null) }
     var playlistOpen by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -483,20 +458,6 @@ private fun MusicShelfContent(
             onArtist = viewModel::openArtist,
             onAskAlbum = { viewModel.ask("album", it.id, it.title) },
             onBack = viewModel::closePage,
-        )
-        return
-    }
-    if (isTv && searchOpen) {
-        CoverBrowseHead()
-        BackHandler { searchOpen = false }
-        MusicSearchScreen(
-            query = query,
-            onQuery = viewModel::search,
-            results = results,
-            note = note,
-            onSong = onSong,
-            onAlbum = viewModel::openAlbum,
-            onArtist = viewModel::openArtist,
         )
         return
     }
@@ -918,87 +879,6 @@ private fun GenreRow(
                     )
                 }
             }
-        }
-    }
-}
-
-private fun LazyListScope.musicResults(
-    results: MusicSearch?,
-    onSong: (MusicSong) -> Unit,
-    onAlbum: (MusicAlbum) -> Unit,
-    onArtist: (MusicArtist) -> Unit,
-) {
-    if (results == null) {
-        item(key = "searching") { MutedLine("Searching…") }
-        return
-    }
-    if (results.songs.isEmpty() && results.albums.isEmpty() && results.artists.isEmpty()) {
-        item(key = "nothing") { MutedLine("Nothing found. Try fewer words, or the artist's name.") }
-        return
-    }
-    if (results.songs.isNotEmpty()) {
-        item(key = "songs-title") { RowTitle("Songs") }
-        items(results.songs.take(12), key = { "s-${it.id}" }) { SongRow(it, onClick = { onSong(it) }) }
-    }
-    if (results.albums.isNotEmpty()) {
-        item(key = "albums") { AlbumRow("Albums", results.albums, onAlbum) }
-    }
-    if (results.artists.isNotEmpty()) {
-        item(key = "artists") { ArtistRow(results.artists, onArtist) }
-    }
-}
-
-/** TV: the keyboard on the left, songs, albums and artists on the right (like the main Search) */
-@Composable
-private fun MusicSearchScreen(
-    query: String,
-    onQuery: (String) -> Unit,
-    results: MusicSearch?,
-    note: String?,
-    onSong: (MusicSong) -> Unit,
-    onAlbum: (MusicAlbum) -> Unit,
-    onArtist: (MusicArtist) -> Unit,
-) {
-    val keyFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { keyFocus.tryRequestFocus() }
-    Row(
-        Modifier
-            .fillMaxSize()
-            .background(BenflixColors.Tray),
-    ) {
-        Box(Modifier.focusRequester(keyFocus)) {
-            SearchKeyboard(
-                query = query,
-                onQueryChange = onQuery,
-                suggestions =
-                    results
-                        ?.artists
-                        ?.map { it.name }
-                        ?.take(4)
-                        .orEmpty(),
-                onSuggestion = onQuery,
-                big = false,
-                modifier = Modifier.fillMaxHeight(),
-            )
-        }
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp, end = 24.dp),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-            item(key = "typed") {
-                Text(
-                    text = query.ifBlank { "Type a song, album or artist" },
-                    color = if (query.isBlank()) BenflixColors.Muted else BenflixColors.Text,
-                    fontSize = BenflixType.pageTitle,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            note?.let { item(key = "note") { NoteLine(it) } }
-            if (query.trim().length >= 2) musicResults(results, onSong, onAlbum, onArtist)
         }
     }
 }

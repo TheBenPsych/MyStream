@@ -112,7 +112,10 @@ internal data class AskWhere(
     val place: Int,
     val words: String,
     val mood: AskMood = AskMood.FINE,
-)
+) {
+    /** On Glowfin now */
+    val here: Boolean get() = place == READY
+}
 
 /** Where a movie or show ask is. [toBen] = Ben is the one looking, so "Waiting for you" instead of "Waiting for Ben". */
 internal fun RequestEntry.askWhere(
@@ -316,7 +319,7 @@ internal fun RequestEntry.askedByMe(
 ): Boolean = !admin || (myId != null && request.requestedBy?.id == myId)
 
 /** Something that arrived, or got a no, stops being news after a week */
-private fun RequestEntry.stillNews(): Boolean =
+internal fun RequestEntry.stillNews(): Boolean =
     (!available && status != RequestStatus.DECLINED) ||
         (BenflixCantFind.daysSince(request.updatedAt ?: request.createdAt) ?: Long.MAX_VALUE) <= NEWS_DAYS
 
@@ -348,9 +351,10 @@ internal fun AskCardsRow(
     isTv: Boolean,
     onFocus: (AskCard) -> Unit,
     modifier: Modifier = Modifier,
+    name: String = YOUR_ASKS,
 ) {
     Column(modifier.fillMaxWidth().scrollAsOneBlock()) {
-        RequestRowName(YOUR_ASKS, isTv)
+        RequestRowName(name, isTv)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(horizontal = BenflixSpace.tvEdge),

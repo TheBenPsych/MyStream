@@ -1437,6 +1437,7 @@ def _because(seeds=None):
         anyone = []
     random.shuffle(anyone)
     own = list(seeds or [])
+    mine_by = {norm(who) for who, _title in own}
     # Mostly their top songs, with some of the rest so it isn't the same few lists every time
     top, rest = own[:40], own[40:]
     random.shuffle(top)
@@ -1463,6 +1464,8 @@ def _because(seeds=None):
             if len(fresh) < 8:
                 continue
             row["songs"] = random.sample(fresh, len(fresh))
+            # (the rest are only in Music, so the app doesn't say "because you play" them)
+            row["played"] = norm(row["artist"]) in mine_by
             shown.update(x["id"] for x in fresh)
             rows.append(row)
     return rows

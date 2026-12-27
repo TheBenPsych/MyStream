@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -88,12 +89,11 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.TabViewModel
 import com.github.damontecres.wholphin.ui.components.UNSET
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
+import com.github.damontecres.wholphin.ui.detail.discover.ExplicitFlags
 import com.github.damontecres.wholphin.ui.detail.discover.askFailedWords
 import com.github.damontecres.wholphin.ui.detail.discover.askedAlready
-import com.github.damontecres.wholphin.ui.detail.discover.ExplicitFlags
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultContent
 import com.github.damontecres.wholphin.ui.detail.discover.isExplicitContent
-import com.github.damontecres.wholphin.ui.detail.discover.isGrownUpTag
 import com.github.damontecres.wholphin.ui.detail.discover.movieAgeRating
 import com.github.damontecres.wholphin.ui.detail.discover.str
 import com.github.damontecres.wholphin.ui.detail.discover.tags
@@ -121,8 +121,6 @@ import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -130,12 +128,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Semaphore
@@ -147,20 +141,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.tvShowsApi
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ImageType
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -909,7 +893,6 @@ class BenflixRequestsViewModel
                                                     if (isExplicitContent(o, age)) ExplicitFlags.mark(item.requestKey())
                                                     ItemRating(
                                                         age = age,
-                                                        adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
                                                     ).also { KeptRatings.put(who, key, it, here, adult) }
                                                 }
                                             } catch (ex: CancellationException) {
@@ -2093,7 +2076,9 @@ internal fun FindShelf(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 ) {
-                    filters.genre?.takeIf { !worded }?.let { g -> item { ActiveFilterChip(g.label) { filters = filters.copy(genre = null) } } }
+                    filters.genre?.takeIf { !worded }?.let { g ->
+                        item { ActiveFilterChip(g.label) { filters = filters.copy(genre = null) } }
+                    }
                     filters.decade?.let { d -> item { ActiveFilterChip(d.label) { filters = filters.copy(decade = null) } } }
                     filters.minScore?.let { m -> item { ActiveFilterChip("Score $m+") { filters = filters.copy(minScore = null) } } }
                     filters.sort?.let { o -> item { ActiveFilterChip(o.label) { filters = filters.copy(sort = null) } } }
