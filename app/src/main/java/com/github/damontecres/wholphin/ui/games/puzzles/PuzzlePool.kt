@@ -57,6 +57,8 @@ data class PuzzleTitle(
     /** IMDb rating in tenths (7.4 = 74), 0 when there is none */
     val rating: Int,
     val episodes: Int?,
+    /** This profile has watched it, so the puzzles deal it sooner */
+    val watched: Boolean = false,
 ) {
     val kind: BaseItemKind get() = if (isSeries) BaseItemKind.SERIES else BaseItemKind.MOVIE
 
@@ -173,17 +175,19 @@ class PuzzlePool
 
         /**
          * [list] shuffled, with titles this profile saw lately in [game] moved to the back, so the same
-         * ones don't keep coming up (Ben 2026-11-22: "we see a lot of the same stuff").
+         * ones don't keep coming up (Ben 2026-11-22: "we see a lot of the same stuff"). The new ones start with
+         * what this profile [knows], so the first questions are about things they have seen.
          */
         fun <T> freshFirst(
             game: String,
             list: List<T>,
+            knows: (T) -> Boolean = { false },
             id: (T) -> Any,
         ): List<T> {
             val seen = seen(game)
             val (old, new) = list.shuffled().partition { id(it).toString() in seen }
             // The ones seen longest ago come back first
-            return new + old.sortedBy { seen.indexOf(id(it).toString()) }
+            return new.sortedByDescending(knows) + old.sortedBy { seen.indexOf(id(it).toString()) }
         }
 
         /** Remembers that [id] was shown in [game] (the last $SEEN_KEEP are kept) */
@@ -308,10 +312,13 @@ class PuzzlePool
         private fun request(
             parentId: UUID?,
             limit: Int,
+            types: List<BaseItemKind> = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            isPlayed: Boolean? = null,
         ) = GetItemsRequest(
             userId = serverRepository.currentUser?.id,
             parentId = parentId,
-            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            includeItemTypes = types,
+            isPlayed = isPlayed,
             recursive = true,
             imageTypes = listOf(ImageType.PRIMARY),
             sortBy = listOf(ItemSortBy.RANDOM),
@@ -323,7 +330,7 @@ class PuzzlePool
                     ItemFields.STUDIOS,
                     ItemFields.CHAPTERS,
                 ),
-            enableUserData = false,
+            enableUserData = true,
             limit = limit,
         )
 
@@ -355,11 +362,24 @@ class PuzzlePool
                             .content.items
                     }
                 }
-            return items
+            return (watchedMovies() + items)
                 .mapNotNull { toTitle(it, it.id in anime) }
                 .filter { mode.keep(it.anime) }
                 .distinctBy { it.name.lowercase() }
         }
+
+        /** Movies this profile has watched, so there are always some they know (none if Tower can't say) */
+        private suspend fun watchedMovies(): List<BaseItemDto> =
+            try {
+                api.itemsApi
+                    .getItems(request(null, WATCHED_SIZE, listOf(BaseItemKind.MOVIE), isPlayed = true))
+                    .content.items
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Timber.w(ex, "Puzzles: couldn't list watched movies")
+                emptyList()
+            }
 
         private fun toTitle(
             dto: BaseItemDto,
@@ -440,6 +460,7 @@ class PuzzlePool
                 runtimeMin = dto.runTimeTicks?.let { (it / 600_000_000L).toInt() }?.takeIf { it > 0 },
                 rating = dto.communityRating?.let { Math.round(it * 10) } ?: 0,
                 episodes = dto.recursiveItemCount?.takeIf { dto.type == BaseItemKind.SERIES && it > 0 },
+                watched = dto.userData?.played == true,
             )
         }
 
@@ -450,6 +471,7 @@ class PuzzlePool
             private const val CACHE_MS = 15 * 60_000L
             private const val SEEN_KEEP = 80
             private const val POOL_SIZE = 500
+            private const val WATCHED_SIZE = 150
             private const val STILL_WIDTH = 1280
             private const val POSTER_WIDTH = 420
             private const val PHOTO_WIDTH = 600

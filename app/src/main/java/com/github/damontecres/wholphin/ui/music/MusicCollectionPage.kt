@@ -267,6 +267,8 @@ fun MusicCollectionPage(
         val listState =
             androidx.compose.foundation.lazy
                 .rememberLazyListState()
+        com.github.damontecres.wholphin.ui.nav
+            .TapAgainTop(listState)
         val imageUrlService = LocalImageUrlService.current
         val tintUrl =
             remember(state.item?.id, state.collage) {

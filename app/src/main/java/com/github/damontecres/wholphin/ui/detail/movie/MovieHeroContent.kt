@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
+import com.github.damontecres.wholphin.ui.detail.title.titleLinks
 import com.github.damontecres.wholphin.ui.door.lengthText
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -76,6 +77,8 @@ class MovieHeroActions(
     val openPerson: (Person) -> Unit,
     val openCollection: (MovieCollection) -> Unit,
     val openAsk: (DiscoverItem) -> Unit,
+    /** Easier to use 24: a genre, studio or director pressed in About */
+    val openLink: (com.github.damontecres.wholphin.ui.nav.Destination) -> Unit,
     /** Admin only: Change poster */
     val pickPoster: (() -> Unit)? = null,
     /** Change logo in More (the poster picker on its logo tab) */
@@ -273,6 +276,7 @@ fun MovieHeroContent(
                         story = dto.overview,
                         strip = strip,
                         details = remember(movie, isAdmin) { titleDetails(movie, isAdmin) },
+                        links = if (easy) emptyMap() else remember(movie) { titleLinks(movie, show = false, open = actions.openLink) },
                     )
                     if (!easy && state.people.isNotEmpty()) {
                         com.github.damontecres.wholphin.ui.detail.title

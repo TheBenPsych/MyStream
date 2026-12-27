@@ -519,7 +519,7 @@ class GamesViewModel
             /** What each board ranks, shown under its name */
             val BOARD_RANKED =
                 mapOf(
-                    HigherLowerViewModel.BOARD_KEY to "best streak",
+                    HigherLowerViewModel.BOARD_KEY to "most right",
                     com.github.damontecres.wholphin.ui.games.ember.EmberViewModel.BOARD_KEY to "most points in a journey",
                 ) +
                     MovieGame.entries.filter { it.boardKey != null && it.group == MovieGameGroup.PUZZLE }.associate {

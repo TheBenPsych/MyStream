@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -71,6 +73,7 @@ import com.github.damontecres.wholphin.ui.components.BenflixPanelDialog
 import com.github.damontecres.wholphin.ui.door.DoorPoster
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShade
@@ -1416,10 +1419,13 @@ fun TitleOverview(
     modifier: Modifier = Modifier,
     extra: (@Composable () -> Unit)? = null,
     details: List<Pair<String, String>> = emptyList(),
+    /** Easier to use 24: the lines of Details whose words can be pressed, by the line's name */
+    links: Map<String, List<TitleLink>> = emptyMap(),
 ) {
     var showStory by remember { mutableStateOf(false) }
     // (a part already in Details, like "Network CBS", isn't said twice)
-    val shownStrip = remember(strip, details) { strip.filter { p -> details.none { it.first == p.label } } }
+    val shownStrip =
+        remember(strip, details, links) { strip.filter { p -> p.label !in links && details.none { it.first == p.label } } }
     val hasLeft = !story.isNullOrBlank() || shownStrip.isNotEmpty() || extra != null
     val left: @Composable (Modifier) -> Unit = { m ->
         var cut by remember(story) { mutableStateOf(false) }
@@ -1473,7 +1479,9 @@ fun TitleOverview(
                     ).fillMaxWidth(),
         ) {
             if (hasLeft) left(Modifier.weight(1.2f).widthIn(max = 760.dp))
-            if (details.isNotEmpty()) TitleDetailsList(details, wide = true, modifier = Modifier.weight(1f).widthIn(max = 560.dp))
+            if (details.isNotEmpty()) {
+                TitleDetailsList(details, wide = true, modifier = Modifier.weight(1f).widthIn(max = 560.dp), links = links)
+            }
         }
     } else {
         Column(
@@ -1484,7 +1492,7 @@ fun TitleOverview(
                     .then(if (scope.wide) Modifier.widthIn(max = 760.dp) else Modifier.fillMaxWidth()),
         ) {
             if (hasLeft) left(Modifier.fillMaxWidth())
-            if (details.isNotEmpty()) TitleDetailsList(details, wide = false)
+            if (details.isNotEmpty()) TitleDetailsList(details, wide = false, links = links)
         }
     }
     if (showStory && !story.isNullOrBlank()) {
@@ -1498,11 +1506,14 @@ fun TitleDetailsList(
     details: List<Pair<String, String>>,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    links: Map<String, List<TitleLink>> = emptyMap(),
 ) {
+    // (a line only the links know, like Director, goes first)
+    val lines = remember(details, links) { links.keys.filter { k -> details.none { it.first == k } }.map { it to "" } + details }
     Column(verticalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 6.dp), modifier = modifier) {
         Text("Details", color = BenflixColors.Text, fontSize = BenflixType.body, fontWeight = FontWeight.Medium)
-        details.forEach { (label, value) ->
-            Row {
+        lines.forEach { (label, value) ->
+            Row(verticalAlignment = if (label in links) Alignment.CenterVertically else Alignment.Top) {
                 Text(
                     text = label,
                     color = BenflixColors.Muted,
@@ -1510,6 +1521,13 @@ fun TitleDetailsList(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.width(if (wide) 96.dp else 84.dp),
                 )
+                val pressed = links[label]
+                if (pressed != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.offset(x = (-6).dp)) {
+                        pressed.forEach { DetailLink(it, wide) }
+                    }
+                    return@Row
+                }
                 Text(
                     text = value,
                     color = BenflixColors.Soft,
@@ -1519,6 +1537,38 @@ fun TitleDetailsList(
                 )
             }
         }
+    }
+}
+
+/** Easier to use 24: a genre, studio or name in Details. White words with a thin line under them, white fill when lit */
+@Composable
+private fun DetailLink(
+    link: TitleLink,
+    wide: Boolean,
+) {
+    Surface(
+        onClick = link.onClick,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Small),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Text(
+            text = link.words,
+            fontSize = BenflixType.small,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textDecoration = TextDecoration.Underline,
+            // (a finger needs more room than the remote)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = if (wide) 1.dp else 7.dp),
+        )
     }
 }
 
@@ -1674,6 +1724,7 @@ fun TitlePosterRow(
 ) {
     val list = remember(items) { items.distinctBy { it.id } }
     if (list.isEmpty()) return
+    val others = remember(list, current) { list.filter { it.id != current?.id } }
     Column(Modifier.fillMaxWidth().padding(bottom = if (scope.wide) 16.dp else 20.dp)) {
         if (name != null) TitleRowName(name, scope)
         if (scope.wide) {
@@ -1686,7 +1737,12 @@ fun TitlePosterRow(
                         val here = current != null && item.id == current.id
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
-                            DoorPoster(item = item, width = 120.dp, showName = false, onClick = { if (!here) onClick(item) })
+                            DoorPoster(item = item, width = 120.dp, showName = false, onClick = {
+                                if (!here) {
+                                    TitleTrail.from(others, item)
+                                    onClick(item)
+                                }
+                            })
                             if (here) {
                                 Text(
                                     "You are here",

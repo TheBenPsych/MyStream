@@ -31,6 +31,7 @@ import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainList
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -200,6 +201,7 @@ internal fun FamousListsPage(
     var rowsHaveFocus by remember { mutableStateOf(false) }
     val posterWidth = if (isTv) 120.dp else 104.dp
     LazyColumn(
+        state = rememberTapAgainList(),
         modifier = modifier.fillMaxSize().onFocusChanged { rowsHaveFocus = it.hasFocus },
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(if (isTv) 22.dp else 18.dp),

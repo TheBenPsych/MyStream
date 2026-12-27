@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -61,6 +60,8 @@ import com.github.damontecres.wholphin.ui.door.DoorPoster
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
 import com.github.damontecres.wholphin.ui.formatTime
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.TitleTrail
+import com.github.damontecres.wholphin.ui.nav.rememberTapAgainList
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -105,7 +106,7 @@ internal fun HomeFits(
     val fits =
         remember(state.titles, state.seen, state.here, room) { Fits.fitting(state.titles, room, state.seen, state.here) }
 
-    val list = rememberLazyListState()
+    val list = rememberTapAgainList()
     // The line of the page the remote is on: 0 is the top (people and times), then the rows of covers
     var line by remember { mutableIntStateOf(0) }
     var lit by remember { mutableStateOf<UUID?>(null) }
@@ -247,7 +248,10 @@ internal fun HomeFits(
                                     item = title.item,
                                     width = cover,
                                     showName = false,
-                                    onClick = { viewModel.navigationManager.navigateTo(title.item.destination()) },
+                                    onClick = {
+                                        TitleTrail.from(fits.map { it.item }, title.item)
+                                        viewModel.navigationManager.navigateTo(title.item.destination())
+                                    },
                                     onFocus = { lit = title.item.id },
                                 )
                                 OwnPart {
