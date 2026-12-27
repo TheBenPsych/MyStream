@@ -5152,6 +5152,44 @@ html:not(.touch) .bg-slot:not(:disabled):hover, .bg-slot:focus-visible { backgro
   .pz-top { min-height: 0; } .pz-new { width: 74px; }
 }
 
+/* Card tables (js/bcards.js, the app's CardTables.kt). The cards are drawn, so they are sharp at any size. */
+.cd { position: relative; display: block; padding: 0; border: 0; background: none; border-radius: 11% / 7.9%; }
+.cd-f { display: block; width: 100%; height: auto; } .cd-f .p { fill: #f4f5f9; stroke: rgba(5, 6, 12, .45); } .cd-f { fill: #14172b; font-family: Lexend, sans-serif; } .cd-f.red, .cd-suit.red { fill: #dc2f5b; }
+.cd.no .p, .cd-fan.no .p { fill: #6d7080; } .cd.no .cd-f, .cd-fan.no .cd-f { fill: #1c1f33; } .cd.no .cd-f.red, .cd-fan.no .cd-f.red { fill: #5d1029; }
+button.cd { cursor: pointer; font: inherit; } button.cd:disabled { cursor: default; } button.cd:focus-visible { outline: none; }
+html:not(.touch) button.cd:not(:disabled):is(:hover, :focus) { box-shadow: 0 0 0 2px var(--night), 0 0 0 5px var(--aqua); }
+.cd-suit { width: 40px; height: 40px; fill: #f4f5f9; flex: none; } .gl-b:is(:hover, :focus-visible) .cd-suit:not(.red) { fill: currentColor; }
+.cards .gl-in { padding-bottom: 28px; } .cards .gl-who.off .tn-pic { border-color: var(--rest); }
+.cd-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; } .cards .cd-head .one { white-space: normal; }
+.cd-seats { display: flex; flex-wrap: wrap; gap: 10px 20px; } .cd-seats.rows { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+.cd-oval { box-sizing: border-box; background: #121629; border: 2px solid #262c4d; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 18px; } .cd-oval > .cd { width: 76px; }
+.cd-hand { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 10px; } .cd-hand.many { grid-template-columns: repeat(6, minmax(0, 1fr)); } .cd-hand .cd { max-width: 88px; width: 100%; }
+.cd-hand .cd.up { box-shadow: 0 0 0 2px var(--night), 0 0 0 5px var(--fill); } .cd-ring, .cd-pond { display: none; }
+.cd-hand.still .cd-f.back { opacity: .8; }
+.cd-suits { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .cd-suits .gl-b { flex-direction: column; gap: 6px; height: 100%; min-height: 96px; }
+.cd-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; } .cd-people .gl-b { flex-direction: column; gap: 2px; background: var(--pg2); padding: 12px 6px; height: 100%; opacity: 1; } .cd-people .gl-b:not(:disabled):is(:focus-visible) { background: var(--fill); color: var(--onfill); }
+.cd-people .tn-pic { margin-bottom: 4px; } .cd-people span:not(.tn-pic), .cd-people small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cd-people small { font-size: 15px; font-weight: 400; opacity: .72; }
+.cd-fan { position: relative; display: block; flex: none; --cu: calc(var(--k, .6) * 1px); width: calc(var(--fw) * var(--cu)); height: calc(var(--cw) * 1.4 * var(--cu)); } .cd-fan .cd { position: absolute; top: 0; left: calc(var(--l) * var(--cu)); width: calc(var(--cw) * var(--cu)); }
+.cd-oval .cd-fan { --k: .72; }
+.cd-seat { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; } .cd-seat .gl-who { order: -1; } .cd-seat .fans { display: flex; gap: 8px; } .cd-seat .sum { min-width: 58px; text-align: right; }
+.cd-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (orientation: landscape) and (min-height: 520px) {
+  .cards .gl-in { padding: 0; } .cd-seats, .cd-suits, .cd-people, .cd-keys, .cd-seats.rows { display: contents; } .cd-head { flex-wrap: nowrap; }
+  .cards .gl-who .tn-pic { flex: none; } .cd-suits .gl-b, .cd-people .gl-b { height: 100%; } .cd-key .gl-b { min-height: 0; height: 100%; padding: 0; }
+  .cd-oval { padding: 0; } .cd-oval > .cd { position: absolute; top: calc(32 * var(--u)); width: calc(98 * var(--u)); } .cd-oval > .cd.l { left: calc(72 * var(--u)); transform: rotate(-3deg); } .cd-oval > .cd.r { left: calc(186 * var(--u)); transform: rotate(3deg); }
+  .cd-oval .cd-suit { position: absolute; left: calc(298 * var(--u)); } .cd-suit { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+  .cd-hand { display: block; } .cd-hand .cd { position: absolute; left: calc(var(--l) * var(--u)); top: calc(24 * var(--u)); width: calc(86 * var(--u)); max-width: none; }
+  .eights .cd-hand button.cd:not(:disabled):is(:hover, :focus) { top: calc(8 * var(--u)); }
+  .cd-hand.group .cd { top: calc(28 * var(--u)); } .cd-hand.group .cd.up { top: calc(12 * var(--u)); box-shadow: none; } html:not(.touch) .cd-hand.group button.cd:not(:disabled):focus { box-shadow: none; }
+  .cd-ring { display: block; border: calc(3 * var(--u)) solid var(--fill); border-radius: calc(15 * var(--u)); pointer-events: none; } .cd-hand:focus-within + .cd-ring { border-color: var(--aqua); }
+  .cd-hint, .cd-left, .cd-msg.mid { text-align: center; } .cd-dealer { text-align: right; }
+  .cd-people .gl-b { padding: 0; } .cd-people .tn-pic { --s: calc(60 * var(--u)) !important; } .cd-people small { font-size: calc(15 * var(--u)); }
+  .cd-pond { display: block; } .cd-pond .cd { position: absolute; top: 0; width: calc(86 * var(--u)); } .cd-pond .cd.l { left: 0; transform: rotate(-5deg); } .cd-pond .cd.r { left: calc(14 * var(--u)); transform: rotate(4deg); }
+  .cd-fan, .cd-oval .cd-fan { --cu: var(--u); } .cd-seat { display: block; } .cd-seat .fans { position: absolute; left: calc(12 * var(--u)); top: calc(10 * var(--u)); gap: calc(8 * var(--u)); } .cd-seat.now .fans { top: calc(2 * var(--u)); }
+  .cd-seat .sum { position: absolute; left: calc(12 * var(--u)); right: 0; top: calc(108 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); text-align: left; color: var(--ink2); } .cd-seat .sum.on { color: var(--ink); }
+  .cd-seat.beside .sum { left: calc(158 * var(--u)); top: calc(6 * var(--u)); display: block; } .cd-seat .gl-who { position: absolute; left: calc(12 * var(--u)); right: 0; top: calc(142 * var(--u)); }
+}
+
 /* ---------- Light Trails part 5: Requests (Ben 2026-12-26). Every ask is one line of light through five places:
    Asked, Said yes, Found, Coming, Ready. Amber = waiting for a yes, red = stuck or a no. ---------- */
 .atrack { --lit: linear-gradient(90deg, var(--violet), var(--aqua)); --tip: var(--aqua); position: relative; display: block; height: 10px; }
