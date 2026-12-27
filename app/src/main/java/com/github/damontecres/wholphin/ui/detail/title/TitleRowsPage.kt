@@ -62,7 +62,6 @@ import androidx.tv.material3.Text
 import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.main.LightPicture
 import com.github.damontecres.wholphin.ui.main.LightSize
 import com.github.damontecres.wholphin.ui.main.PICTURE_END
@@ -80,7 +79,11 @@ import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.lightAmount
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.touch.isTvKnown
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.FirstRowPinBringIntoViewSpec
@@ -550,9 +553,9 @@ internal fun CalmProgressBar(
 }
 
 /**
- * A calm title page button (T2). The main one is white with its words (dark grey while the remote is somewhere
- * else, A1). The others are solid dark circles with a line icon; the remote on one turns it white and its word
- * shows. Kids (big) keeps the words on every button. Greyed-out buttons fade but can still be reached.
+ * A calm title page button (T2). The main one shows its words and has a thin edge, the others are solid dark circles
+ * with a line icon. The remote on one turns it white and its word shows. Kids (big) keeps the words on every button.
+ * Greyed-out buttons fade but can still be reached.
  */
 @Composable
 internal fun CalmTitleButton(
@@ -574,14 +577,9 @@ internal fun CalmTitleButton(
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
     val off = button.off
-    val container =
-        when {
-            primary && (lit || hasFocus) -> BenflixColors.FocusFill
-
-            // (Full check 2B, Ben 2026-12-21: dark like the other buttons, it was a light grey that still looked lit)
-            else -> BenflixColors.Raised
-        }
-    val content = if (primary && (lit || hasFocus)) BenflixColors.OnFocusFill else BenflixColors.Text
+    // On a TV white means the remote is on it; a phone's main button is always white
+    val rest = if (primary && (lit || isTvKnown)) mainAtRest(shape) else plainAtRest()
+    val content = rest.words
     val showWords = primary || big || fill || (hasFocus && !wordUnder)
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },
@@ -590,12 +588,12 @@ internal fun CalmTitleButton(
         colors =
             fadingSurfaceColors(
                 amount = lightAmount(hasFocus),
-                container = container,
+                container = rest.fill,
                 content = content,
                 litContainer = BenflixColors.FocusFill,
                 litContent = BenflixColors.OnFocusFill,
             ),
-        border = doorFocusBorder(shape),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier

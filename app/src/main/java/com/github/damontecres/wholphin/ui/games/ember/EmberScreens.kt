@@ -375,8 +375,7 @@ private fun SetupScreen(
     val card: @Composable (Int, DraftMember, Modifier) -> Unit = { i, d, mod ->
         GameButton(
             onClick = { changing = i },
-            fill = if (i == changing) BenflixColors.Text else null,
-            onFill = BenflixColors.PlainPage,
+            picked = i == changing,
             modifier = mod,
         ) { color ->
             val face: @Composable () -> Unit = {

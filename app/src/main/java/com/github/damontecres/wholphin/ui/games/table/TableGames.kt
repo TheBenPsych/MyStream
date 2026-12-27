@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.oneremote.BackToTheTvGame
@@ -53,6 +53,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -378,24 +382,12 @@ internal fun TableButton(
     /** For a button that is wider than its words (a list of buttons under each other): keeps the words in the middle */
     wide: Boolean = false,
 ) {
+    val dark = Color.White.copy(alpha = .1f)
+    val rest = if (primary) mainAtRest(CircleShape, dark) else plainAtRest(dark, Color.White)
     Button(
         onClick = onClick,
-        colors =
-            if (primary) {
-                ButtonDefaults.colors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black,
-                )
-            } else {
-                ButtonDefaults.colors(
-                    containerColor = Color.White.copy(alpha = .1f),
-                    contentColor = Color.White,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black,
-                )
-            },
+        colors = rest.buttonColors(),
+        border = rest.buttonBorder(CircleShape),
         modifier = modifier,
     ) {
         // Only a wide button fills: in a row it would take the whole row and push the others off the screen

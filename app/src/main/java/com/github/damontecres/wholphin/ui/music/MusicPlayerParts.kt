@@ -61,6 +61,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
 import org.jellyfin.sdk.model.api.LyricDto
 import org.jellyfin.sdk.model.extensions.ticks
@@ -333,30 +338,26 @@ private fun PlainCircle(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (primary) BenflixColors.Text else Color.Transparent,
-                contentColor =
-                    if (primary) {
-                        BenflixColors.Tray
-                    } else if (lit) {
-                        BenflixColors.Music
-                    } else {
-                        BenflixColors.Text
-                    },
-                focusedContainerColor = if (primary) BenflixColors.Text else BenflixColors.FocusRow,
-                focusedContentColor =
-                    if (primary) {
-                        BenflixColors.Tray
-                    } else if (lit) {
-                        BenflixColors.Music
-                    } else {
-                        BenflixColors.Text
-                    },
-            ),
+            if (primary) {
+                mainAtRest(shape).surfaceColors()
+            } else {
+                val words = if (lit) BenflixColors.Music else BenflixColors.Text
+                ClickableSurfaceDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = words,
+                    focusedContainerColor = BenflixColors.FocusRow,
+                    focusedContentColor = words,
+                )
+            },
         border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder = Border(androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
-            ),
+            if (primary) {
+                mainAtRest(shape).surfaceBorder(shape)
+            } else {
+                ClickableSurfaceDefaults.border(
+                    focusedBorder =
+                        Border(androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus), inset = 3.dp, shape = shape),
+                )
+            },
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         // Glowfin: the aqua ring with the soft violet glow around it
         modifier = modifier.glowFocus(shape, spread = 8.dp).size(size),
@@ -442,25 +443,12 @@ fun PlayerTabs(
             val on = t == tab
             val faded = t == PlayerTab.LYRICS && noLyrics
             val shape = BenflixShapes.Pill
+            val rest = if (on) pickedAtRest(shape) else plainAtRest(Color.Transparent, BenflixColors.Soft)
             Surface(
                 onClick = { onTab(t) },
                 shape = ClickableSurfaceDefaults.shape(shape),
-                colors =
-                    ClickableSurfaceDefaults.colors(
-                        containerColor = if (on) BenflixColors.Text else Color.Transparent,
-                        contentColor = if (on) BenflixColors.Tray else BenflixColors.Soft,
-                        focusedContainerColor = BenflixColors.Text,
-                        focusedContentColor = BenflixColors.Tray,
-                    ),
-                border =
-                    ClickableSurfaceDefaults.border(
-                        focusedBorder =
-                            Border(
-                                androidx.compose.foundation.BorderStroke(3.dp, BenflixColors.Focus),
-                                inset = 3.dp,
-                                shape = shape,
-                            ),
-                    ),
+                colors = rest.surfaceColors(),
+                border = rest.surfaceBorder(shape),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 modifier = if (isTv) Modifier.onFocusChanged { if (it.isFocused) onTab(t) } else Modifier,
             ) {

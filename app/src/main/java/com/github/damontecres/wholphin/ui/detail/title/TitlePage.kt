@@ -82,7 +82,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlassWashFrom
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.theme.rememberGlassWashOn
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
@@ -1165,7 +1169,7 @@ internal fun InfoLine(
 }
 
 /**
- * A title page button: the first is white with its full words, the rest grey with an icon and a word.
+ * A title page button: the first is the main one with its full words, the rest have an icon and a word.
  * A greyed-out one ([TitleButton.off]) is faded but still reachable; pressing it does nothing (phones
  * show why).
  */
@@ -1182,7 +1186,7 @@ internal fun TitleButtonView(
     lit: Boolean = true,
 ) {
     // Calm (batches 7-8, Ben 2026-12-02): every page built on this frame (albums, books, channels) gets the approved
-    // title page buttons: white main button, dark round buttons whose word shows when the remote is on them
+    // title page buttons: the main one with its words, round ones whose word shows when the remote is on them
     if (GlowfinTheme.calm) {
         CalmTitleButton(
             button = button,
@@ -1197,37 +1201,28 @@ internal fun TitleButtonView(
         )
         return
     }
-    // Glowfin "fresh" pick: round buttons. The main one is solid white; the rest are see-through so the art
-    // shows through them (a plain see-through fill, no blur, so it stays smooth on weak TVs).
+    // Glowfin "fresh" pick: round buttons, see-through so the art shows through them (a plain
+    // see-through fill, no blur, so it stays smooth on weak TVs).
     val shape = BenflixShapes.Pill
-    val primaryFill = BenflixColors.Text
-    val container = if (primary) primaryFill else Color.White.copy(alpha = .14f)
-    val content =
-        if (primary) {
-            BenflixColors.Tray
-        } else {
-            BenflixColors.Text
-        }
+    val clear = Color.White.copy(alpha = .14f)
+    val rest = if (primary) mainAtRest(shape, clear) else plainAtRest(clear)
+    var hasFocus by remember { mutableStateOf(false) }
+    val content = if (hasFocus) BenflixColors.OnFocusFill else rest.words
     val off = button.off
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = content,
-                focusedContainerColor = if (primary) primaryFill else Color.White.copy(alpha = .3f),
-                focusedContentColor = content,
-                pressedContainerColor = container,
-                pressedContentColor = content,
-            ),
-        border = doorFocusBorder(shape),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
             modifier
                 .then(if (primary) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = .22f), shape))
                 .alpha(if (off != null) .45f else 1f)
-                .onFocusChanged { onFocus(it.isFocused) },
+                .onFocusChanged {
+                    hasFocus = it.isFocused
+                    onFocus(it.isFocused)
+                },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

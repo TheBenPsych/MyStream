@@ -63,6 +63,10 @@ import com.github.damontecres.wholphin.ui.theme.ListStyle
 import com.github.damontecres.wholphin.ui.theme.fadingSurfaceColors
 import com.github.damontecres.wholphin.ui.theme.frostedSheet
 import com.github.damontecres.wholphin.ui.theme.lightAmount
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.Dialog
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -776,7 +780,7 @@ private fun RoundCheck(
     }
 }
 
-/** A word button in the Glowfin look: the main one white with dark words, the rest dark; the one you're on gets the aqua ring */
+/** A word button in the Glowfin look: dark, the main one with a thin edge, white while the remote is on it */
 @Composable
 fun GlowfinTextButton(
     label: String,
@@ -785,28 +789,12 @@ fun GlowfinTextButton(
     primary: Boolean = false,
 ) {
     val shape = BenflixShapes.Card
-    val container = if (primary) Glowfin.Text else Glowfin.Raise
-    val content = if (primary) Glowfin.Ink else Glowfin.Text
+    val rest = if (primary) mainAtRest(shape) else plainAtRest()
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = content,
-                focusedContainerColor = if (primary || calmKit) Glowfin.Text else Glowfin.FocusRow,
-                focusedContentColor = if (calmKit) Glowfin.Ink else content,
-                pressedContainerColor = container,
-                pressedContentColor = content,
-            ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(2.5.dp, if (calmKit) Color.Transparent else Glowfin.Aqua),
-                        shape = shape,
-                    ),
-            ),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier,
     ) {

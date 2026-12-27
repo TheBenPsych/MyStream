@@ -1253,8 +1253,8 @@ private fun SongTools(
     ) {
         if (styles.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = "all") { MusicButton("All", null, onClick = { onStyle("") }, primary = style.isEmpty()) }
-                items(styles, key = { it }) { st -> MusicButton(st, null, onClick = { onStyle(st) }, primary = style == st) }
+                item(key = "all") { MusicButton("All", null, onClick = { onStyle("") }, picked = style.isEmpty()) }
+                items(styles, key = { it }) { st -> MusicButton(st, null, onClick = { onStyle(st) }, picked = style == st) }
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

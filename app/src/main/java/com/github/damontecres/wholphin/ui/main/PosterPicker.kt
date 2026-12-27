@@ -49,7 +49,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -358,15 +360,10 @@ fun PosterPickerPage(
                 onClick = viewModel::use,
                 enabled = state.preview != null && !state.saving,
                 shape = ButtonDefaults.shape(BenflixShapes.Pill),
-                colors =
-                    ButtonDefaults.colors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
-                        focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                        focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-                    ),
+                colors = mainAtRest(BenflixShapes.Pill).buttonColors(),
+                border = mainAtRest(BenflixShapes.Pill).buttonBorder(BenflixShapes.Pill),
                 scale = ButtonDefaults.scale(focusedScale = 1f),
-                modifier = Modifier.benflixOuterFocusRing(BenflixShapes.Pill).focusRequester(useFocus),
+                modifier = Modifier.focusRequester(useFocus),
             ) {
                 Text(
                     text = if (state.saving) "Saving…" else "Use this ${state.pictureWord}",

@@ -586,8 +586,8 @@ fun MusicArtistPage(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(start = side, bottom = 10.dp),
                             ) {
-                                MusicButton("Albums", null, onClick = { singlesOn = false }, primary = !singlesOn)
-                                MusicButton("Singles", null, onClick = { singlesOn = true }, primary = singlesOn)
+                                MusicButton("Albums", null, onClick = { singlesOn = false }, picked = !singlesOn)
+                                MusicButton("Singles", null, onClick = { singlesOn = true }, picked = singlesOn)
                             }
                         }
                         val size = if (wide) 132.dp else 116.dp
