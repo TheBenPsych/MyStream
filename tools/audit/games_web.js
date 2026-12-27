@@ -147,6 +147,12 @@ async function playTable(page, vp, key, isPhone) {
     await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
     await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
   }
+  // At a card table a second person plays along on a wide window, so hands have to stay hidden between turns
+  else if (!isPhone && ["CRAZY_EIGHTS", "GO_FISH"].includes(key) && await go.count()) {
+    await page.locator('#bgStage [data-a="add"]').click().catch(() => {});
+    await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
+    await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
+  }
   if (await go.count()) await go.click().catch(() => {});
   else await page.locator("#bgStage button", { hasText: /^(Start|Play|Deal)/ }).first().click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -156,7 +162,7 @@ async function playTable(page, vp, key, isPhone) {
   while (Date.now() - t0 < 22000) {
     const w = await page.evaluate(() => document.querySelector("#bgStage").innerHTML.length + document.querySelector("#bgStage").innerText).catch(() => "");
     if (w !== last) { last = w; changes++; same = Date.now(); }
-    if (await page.locator("#bgStage .bg-over").count()) { over = true; await shot(page, vp, "over", isPhone); break; }
+    if (await page.locator("#bgStage .bg-over, #bgStage #bgAgain").count()) { over = true; await shot(page, vp, "over", isPhone); break; }
     // Whatever can be pressed now, twice as fast as a person
     await page.evaluate(() => {
       const all = Array.from(document.querySelectorAll("#bgStage [data-i], #bgStage [data-b], #bgStage [data-sq], #bgStage [data-c], #bgStage [data-r], #bgStage [data-box], #bgStage button:not([disabled])")).filter((e) => e.offsetParent && !/leave|back/i.test(e.innerText || ""));

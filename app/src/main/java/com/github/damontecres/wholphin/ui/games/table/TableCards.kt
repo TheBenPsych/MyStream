@@ -29,13 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.games.turns.TurnBadge
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -43,58 +41,6 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
-
-private val CardRed = Color(0xFFD7263D)
-
-/** One playing card, face up or down (null [card] draws an empty spot) */
-@Composable
-internal fun PlayingCard(
-    card: Card?,
-    faceUp: Boolean,
-    width: Dp,
-    modifier: Modifier = Modifier,
-    picked: Boolean = false,
-    cursor: Boolean = false,
-    /** Can't be played now. Darkened, not see-through, so fanned cards don't shine through each other */
-    dim: Boolean = false,
-    /** The suit goes under the number, so it still shows when the next card covers most of this one */
-    tight: Boolean = false,
-) {
-    val shape = RoundedCornerShape(width * .1f)
-    val h = width * 1.4f
-    Box(
-        modifier
-            .size(width, h)
-            .then(
-                when {
-                    card == null -> Modifier.border(2.dp, Color.White.copy(alpha = .28f), shape)
-                    !faceUp -> Modifier.background(Brush.linearGradient(listOf(Color(0xFF1FA3B5), Color(0xFF233C8C))), shape)
-                    else -> Modifier.background(if (picked) Color(0xFFFFF3C4) else Color.White, shape)
-                },
-            ).then(if (card != null && !faceUp) Modifier.border(2.dp, Color.White.copy(alpha = .5f), shape) else Modifier)
-            .then(if (picked) Modifier.border(3.dp, TableColors.Pick, shape) else Modifier)
-            .then(if (cursor) Modifier.border(4.dp, if (picked) TableColors.Pick else TableColors.P1, shape) else Modifier),
-    ) {
-        if (card != null && faceUp) {
-            val color = if (card.red) CardRed else TableColors.Ink
-            Text(
-                card.rankName + (if (tight) "\n" else "") + card.suitMark + "︎",
-                fontSize = (width.value * .27f).sp,
-                lineHeight = (width.value * .3f).sp,
-                fontWeight = FontWeight.Bold,
-                color = color,
-                modifier = Modifier.padding(start = width * .07f, top = width * .02f),
-            )
-            Text(
-                card.suitMark + "︎",
-                fontSize = (width.value * .5f).sp,
-                color = color,
-                modifier = Modifier.align(Alignment.Center).offset(y = h * .1f),
-            )
-            if (dim) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .5f), shape))
-        }
-    }
-}
 
 // ---------------------------------------------------------------- Solitaire
 
