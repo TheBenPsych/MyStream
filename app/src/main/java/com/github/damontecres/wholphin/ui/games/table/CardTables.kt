@@ -465,7 +465,11 @@ internal fun FishTable(
         }
     }
 
-    val name = table.now.takeIf { it >= 0 }?.let { table.players[it].name }.orEmpty()
+    val name =
+        table.now
+            .takeIf { it >= 0 }
+            ?.let { table.players[it].name }
+            .orEmpty()
     val asking = turn != null && !pass
     val head =
         when {
