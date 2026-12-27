@@ -289,7 +289,7 @@
     if (!el.isConnected) return;
     const needs = me.lines.filter((l) => l.verdict === "bad").concat(me.lines.filter((l) => l.verdict === "warn"));
     const fine = me.lines.filter((l) => l.verdict === "good" || l.verdict === "skip");
-    const saved = me.saved === true ? "Saved on Tower: Server > Health > Device checks." : me.saved ? `Couldn't save it on Tower (${me.saved}).` : "Saving it on Tower…";
+    const saved = me.saved === true ? "Saved on Tower: Server > Something's wrong > A video won't play > Device checks." : me.saved ? `Couldn't save it on Tower (${me.saved}).` : "Saving it on Tower…";
     el.innerHTML = `<div class="srv-banner ${me.level === "ok" ? "" : me.level}"><div class="h"><span class="big-dot"></span>${esc(me.headline)}</div><div class="r">${esc(saved)}</div><div class="pills"><button class="btn small white" id="dcCopy">Copy report for Claude</button><button class="btn small" id="dcAgain">Check again</button><button class="btn small" id="dcDone">Done</button></div></div>` +
       (needs.length ? `<div class="list">${needs.map(rowHtml).join("")}</div>` : "") +
       `<details style="margin-top:12px"><summary class="btn small">${fine.filter((l) => l.verdict === "good").length} things are fine</summary><div class="list">${fine.map(rowHtml).join("")}</div></details>` +

@@ -400,7 +400,7 @@ for _ in $(seq 1 100); do
 done
 if [ -z "$LIST" ]; then
   docker logs --since 20m benflix-games 2>&1 | grep 'Game streaming:' | tail -5 | sed 's/^/    /'
-  stop "The list of games isn't ready yet." "Open Glowfin > Server > Game streaming: it says what it is waiting for."
+  stop "The list of games isn't ready yet." "Open Glowfin > Server > Something's wrong > A game won't start > Game streaming: it says what it is waiting for."
 fi
 echo "  ok  $LIST games"
 
@@ -416,5 +416,5 @@ cat <<EOF
   2. Pick any game. It opens straight away, with no menu first.
   3. Start and Select together opens the player's menu. Leaving a game always saves it, and it opens
      right where you left it.
-  On, off and what is playing: Glowfin > Server > Game streaming.
+  On, off and what is playing: Glowfin > Server > Something's wrong > A game won't start > Game streaming.
 EOF

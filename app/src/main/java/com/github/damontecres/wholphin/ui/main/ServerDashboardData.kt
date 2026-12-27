@@ -31,6 +31,7 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
@@ -68,6 +69,9 @@ data class WatchingNow(
     val mbps: Double? = null,
     /** Benflix: watching from outside the home network */
     val away: Boolean = false,
+    /** The Server page's Today: whose face to show, and a wide picture of what they watch */
+    val userId: java.util.UUID? = null,
+    val wideUrl: String? = null,
 )
 
 /** Benflix: one thing someone started watching (from Jellyfin's activity log) */
@@ -249,21 +253,6 @@ class ServerDashboardData
                 }
             }
         }
-
-        /** Approve or turn down a request in Harbor from the remote; false when it didn't work */
-        suspend fun harborAnswer(
-            id: Int,
-            yes: Boolean,
-        ): Boolean =
-            try {
-                _harbor.value = towerTools.harborAnswer(id, yes)
-                true
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Server page: Harbor answer failed")
-                false
-            }
 
         private suspend fun loadTower(fresh: Boolean) {
             try {
@@ -577,6 +566,8 @@ class ServerDashboardData
                                 imageType = ImageType.PRIMARY,
                                 maxHeight = POSTER_HEIGHT,
                             ),
+                        userId = s.userId,
+                        wideUrl = wideUrl(item),
                         progress = progress,
                         timeLeft =
                             minutesLeft?.let {
@@ -588,6 +579,31 @@ class ServerDashboardData
                             },
                     )
                 }
+
+        /** A wide picture of what is playing: its own, else its show's, else the poster cut wide */
+        private fun wideUrl(item: BaseItemDto): String {
+            val series = item.parentBackdropItemId
+            val (id, type) =
+                when {
+                    item.type == BaseItemKind.EPISODE && item.imageTags?.containsKey(ImageType.PRIMARY) == true -> {
+                        item.id to
+                            ImageType.PRIMARY
+                    }
+
+                    item.backdropImageTags.orEmpty().isNotEmpty() -> {
+                        item.id to ImageType.BACKDROP
+                    }
+
+                    series != null && item.parentBackdropImageTags.orEmpty().isNotEmpty() -> {
+                        series to ImageType.BACKDROP
+                    }
+
+                    else -> {
+                        (item.seriesId ?: item.id) to ImageType.PRIMARY
+                    }
+                }
+            return api.imageApi.getItemImageUrl(itemId = id, imageType = type, maxWidth = WIDE_PICTURE)
+        }
 
         /**
          * Benflix: the library numbers. Jellyfin's "item counts" can take ages on a big library, so each
@@ -694,6 +710,7 @@ class ServerDashboardData
             private const val LOG_LIMIT = 1_000
             private const val REFRESH_MS = 15_000L
             private const val FRESH_MS = 60_000L
+            private const val WIDE_PICTURE = 480
             private const val POSTER_HEIGHT = 240
             private const val TICKS_PER_MINUTE = 600_000_000L
             private const val HISTORY_LIMIT = 300

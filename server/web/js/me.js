@@ -285,7 +285,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
     if (g.id === "look") sp.innerHTML = setHead("Follows you on every TV, phone and browser") + ROW.theme() + setHead("Only in this browser") + ROW.glass() + ROW.menuNames() + ROW.textSize();
     if (g.id === "family") {
       sp.innerHTML = setRow("People and their limits", "Add people, set screens, libraries and passwords.", `<a class="valbtn" href="#/server/people/people">Open</a>`)
-        + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
+        + setRow("What Kids watched", "On the Server page: open Kids under People.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
     }
     if (g.id === "devices") {
       sp.innerHTML = `<p class="dim">The TV or phone you want to sign in shows a square and a 6-digit code on its sign-in page. Point a phone's camera at the square, or type the code here.</p>

@@ -53,8 +53,8 @@ import com.github.damontecres.wholphin.ui.components.BoardRow
 import com.github.damontecres.wholphin.ui.components.GroupWord
 import com.github.damontecres.wholphin.ui.components.ListBoard
 import com.github.damontecres.wholphin.ui.components.toTheRight
-import com.github.damontecres.wholphin.ui.main.ServerGroup
 import com.github.damontecres.wholphin.ui.main.ServerLine
+import com.github.damontecres.wholphin.ui.main.ServerMap
 import com.github.damontecres.wholphin.ui.main.ServerPageJump
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalMeModel
@@ -216,7 +216,7 @@ fun BenflixSettingsPage(
             query = query,
             onFind = { showSearch = true },
             onAll = { query = "" },
-            tools = if (isAdmin && query.length > 1) ServerGroup.find(query).take(MAX_SERVER_MATCHES) else emptyList(),
+            tools = if (isAdmin && query.length > 1) ServerMap.find(query).take(MAX_SERVER_MATCHES) else emptyList(),
             onTool = { openServerPage(viewModel, it) },
             modifier = modifier,
         )
@@ -376,7 +376,7 @@ private fun SettingsTvPage(
                     tools.forEach { line ->
                         BoardRow(
                             title = line.title,
-                            value = "Server, " + line.group.title,
+                            value = "Server, " + line.spot.word,
                             explain = line.line,
                             onClick = { onTool(line) },
                             acts = listOf(BoardAct("Open") { onTool(line) }),
@@ -404,13 +404,11 @@ private val LIST_EDGE = 16.dp
 
 /**
  * Approved ss-family: the "Find a setting" box at the top of the list (for Ben it also finds Server tools).
- * The Server page uses it too, with its own [hint] ("Find a tool").
  */
 @Composable
 internal fun FindBox(
     query: String,
     onClick: () -> Unit,
-    hint: String? = null,
 ) {
     val shape = BenflixShapes.Pill
     Surface(
@@ -450,7 +448,7 @@ internal fun FindBox(
             Icon(imageVector = BenflixIcon.SEARCH.vector, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                text = query.ifBlank { hint ?: stringResource(R.string.benflix_settings_search) },
+                text = query.ifBlank { stringResource(R.string.benflix_settings_search) },
                 fontSize = 15.sp,
                 color = if (query.isBlank()) Glowfin.Dim else Glowfin.Text,
                 maxLines = 1,
@@ -478,7 +476,7 @@ private fun ServerToolMatches(
     onOpen: (ServerLine) -> Unit,
 ) {
     if (query.trim().length < 2) return
-    val found = remember(query) { ServerGroup.find(query) }
+    val found = remember(query) { ServerMap.find(query) }
     if (found.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         Text(
@@ -492,7 +490,7 @@ private fun ServerToolMatches(
             GlowfinListRow(
                 label = line.title,
                 selected = false,
-                supporting = "Server › " + line.group.title,
+                supporting = "Server › " + line.spot.word,
                 chevron = true,
                 onClick = { onOpen(line) },
             )

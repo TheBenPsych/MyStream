@@ -44,6 +44,7 @@ js/me.js
 js/media.js
 js/music.js
 js/player.js
+js/portal.js
 js/reader.js
 js/asks.js
 js/foryou.js

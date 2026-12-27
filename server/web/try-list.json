@@ -1,6 +1,7 @@
 {
-  "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Overview as 'Try these on a real screen'. Remove a line once it is old news.",
+  "about": "Things that went in without being tried on a real screen. Whoever ships something untested adds a line here (newest first) and it shows on Server > Tower > Setup and add-ons > Test drive as 'Try these on a real screen'. Remove a line once it is old news.",
   "items": [
+    {"id": "server-from-scratch", "title": "The Server page is new: four words along the top (Today, People, Library, Tower). Today says in one sentence if anything needs you, and Something's wrong finds the cause when you say what is going wrong", "where": "TV, phone and browser · your picture, then Server", "date": "Dec 27"},
     {"id": "ember-road-new-look", "title": "Ember Road has a new look and plays better: one remote, no phones, the screen says whose turn it is, nobody drops out, and an egg you keep warm usually hatches on the way", "where": "TV and phone · Games, Party games, Ember Road", "date": "Dec 26"},
     {"id": "quiz-games-new-look", "title": "Quiz night, Closest wins and Name that intro need no phones any more: everyone plays on the one screen, and it says whose turn it is. You can play them alone too", "where": "TV, phone and browser · Games, Party games", "date": "Dec 26"},
     {"id": "board-games-new-look", "title": "Chess, Checkers, Four in a Row, Five Dice and Solitaire have a new look with drawn boards and pieces. Pick who is playing by name, and a line of light shows whose turn it is", "where": "TV, phone and browser · Games, Board and dice games and Card games", "date": "Dec 26"},

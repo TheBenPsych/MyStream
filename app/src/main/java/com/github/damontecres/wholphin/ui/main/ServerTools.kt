@@ -40,10 +40,10 @@ import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.preferences.StringInput
 import com.github.damontecres.wholphin.ui.preferences.StringInputDialog
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.StartupTimer
@@ -131,8 +131,16 @@ class ServerToolsViewModel
                     _state.value = _state.value.copy(peopleFailed = true)
                 }
             }
-            work(showBusy = false) {
-                _state.value = _state.value.copy(libraries = actions.libraries())
+            // (quietly: nobody pressed anything, and only one person's own page shows them)
+            viewModelScope.launch {
+                try {
+                    val found = actions.libraries()
+                    _state.update { it.copy(libraries = found) }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Server tools: could not read the libraries")
+                }
             }
         }
 
@@ -534,11 +542,6 @@ sealed interface ServerToolsDialog {
         val user: UserDto,
     ) : ServerToolsDialog
 
-    /** Benflix: what you can do for a person (new password, quality away from home, remove) */
-    data class PersonMenu(
-        val user: UserDto,
-    ) : ServerToolsDialog
-
     /** Benflix: the most a person can stream when they're away from home */
     data class AwayQuality(
         val user: UserDto,
@@ -556,16 +559,6 @@ sealed interface ServerToolsDialog {
 
     /** Benflix: how many screens at once */
     data class Screens(
-        val user: UserDto,
-    ) : ServerToolsDialog
-
-    /** What a person may do: away from home, downloads, deleting, Live TV, account on or off */
-    data class Allowed(
-        val user: UserDto,
-    ) : ServerToolsDialog
-
-    /** Benflix: which libraries they see */
-    data class Libraries(
         val user: UserDto,
     ) : ServerToolsDialog
 
@@ -666,10 +659,8 @@ fun ServerActionRow(
     }
 }
 
-/** Benflix: the Server page's card colour (neutral graphite, no red tint) */
-internal val ServerCardColor =
-    androidx.compose.ui.graphics
-        .Color(0xFF1C1C21)
+/** The Server page's cards: a little lighter than the page's own colour, whichever that is */
+internal val ServerCardColor = BenflixColors.ServerCard
 
 /** Benflix: problems people sent with "Report a problem" */
 fun LazyListScope.problemReportItems(
@@ -770,56 +761,6 @@ fun LazyListScope.startupSpeedItem(sectionTitle: @Composable (String) -> Unit) {
                 }
             }
         }
-    }
-}
-
-/** Benflix: everyone with an account, and Add a person */
-fun LazyListScope.peopleItems(
-    state: ServerToolsState,
-    history: List<WatchedEntry>?,
-    showDialog: (ServerToolsDialog) -> Unit,
-    sectionTitle: @Composable (String) -> Unit,
-) {
-    val people = state.people
-    item { sectionTitle(if (people == null) "People" else "People (${people.size})") }
-    item {
-        ServerActionRow(
-            headline = "Add a person",
-            supporting = "Makes their account and gives you a password and install code to send them",
-            onClick = { showDialog(ServerToolsDialog.AddPerson) },
-        )
-    }
-    if (people == null) {
-        item {
-            ServerActionRow(
-                headline = if (state.peopleFailed) "Couldn't read the people list. Press Refresh to try again." else "Checking…",
-            )
-        }
-        return
-    }
-    items(people, key = { "person-${it.id}" }) { user ->
-        ServerActionRow(
-            headline = user.name.orEmpty(),
-            supporting =
-                listOfNotNull(
-                    if (user.policy?.isAdministrator == true) "Admin" else null,
-                    if (user.policy?.isDisabled == true) "Turned off" else null,
-                    if (user.policy?.enableRemoteAccess == false) "Home Wi-Fi only" else null,
-                    if (user.policy?.enableContentDeletion == true) "Can delete" else null,
-                    user.lastActivityDate?.let { "Last seen ${it.toLocalDate()}" } ?: "Never signed in",
-                    awayQualityLabel(user.policy?.remoteClientBitrateLimit)
-                        .takeIf { (user.policy?.remoteClientBitrateLimit ?: 0) > 0 }
-                        ?.let { "Away from home: $it" },
-                    (user.policy?.maxActiveSessions ?: 0).takeIf { it > 0 }?.let { screensLabel(it) },
-                    history?.let { list ->
-                        val theirs = list.filter { it.userId == user.id }
-                        if (theirs.isEmpty()) "Nothing watched this week" else "${theirs.size} watched this week"
-                    },
-                ).joinToString(" · ") +
-                    (history?.firstOrNull { it.userId == user.id }?.let { "\nLast: ${lastWatched(it.text)}" } ?: ""),
-            onClick = { showDialog(ServerToolsDialog.PersonMenu(user)) },
-            actions = listOf("Options" to { showDialog(ServerToolsDialog.PersonMenu(user)) }),
-        )
     }
 }
 
@@ -985,91 +926,6 @@ fun ServerToolsDialogs(
             )
         }
 
-        is ServerToolsDialog.PersonMenu -> {
-            val user = dialog.user
-            DialogPopup(
-                showDialog = true,
-                title = user.name.orEmpty(),
-                dialogItems =
-                    buildList {
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("Send a message") },
-                                supportingContent = {
-                                    Text("Pops up on their screen now, or the next time they open Glowfin")
-                                },
-                                onClick = { showDialog(ServerToolsDialog.WritePopupTo(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("New password") },
-                                supportingContent = { Text("Gives them a fresh password to sign in with") },
-                                onClick = { showDialog(ServerToolsDialog.Person(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = {
-                                    Text(
-                                        "Quality away from home: ${awayQualityLabel(user.policy?.remoteClientBitrateLimit)}",
-                                    )
-                                },
-                                supportingContent = { Text("The most they can stream when they're not on your home Wi-Fi") },
-                                onClick = { showDialog(ServerToolsDialog.AwayQuality(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("Screens at once: ${screensLabel(user.policy?.maxActiveSessions)}") },
-                                supportingContent = { Text("How many TVs or phones they can watch on at the same time") },
-                                onClick = { showDialog(ServerToolsDialog.Screens(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = {
-                                    Text(
-                                        if (user.policy?.enableAllFolders != false) {
-                                            "Libraries: all"
-                                        } else {
-                                            "Libraries: ${user.policy?.enabledFolders.orEmpty().size} picked"
-                                        },
-                                    )
-                                },
-                                supportingContent = { Text("Which libraries they can see") },
-                                onClick = { showDialog(ServerToolsDialog.Libraries(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("What they may do") },
-                                supportingContent = { Text("Watching away from home, downloads, deleting, Live TV, account on or off") },
-                                onClick = { showDialog(ServerToolsDialog.Allowed(user)) },
-                            ),
-                        )
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("Sign out everywhere") },
-                                supportingContent = { Text("Like if they lost a phone or hit their screen limit") },
-                                onClick = { showDialog(ServerToolsDialog.SignOut(user)) },
-                            ),
-                        )
-                        if (user.policy?.isAdministrator != true) {
-                            add(
-                                DialogItem(
-                                    headlineContent = { Text("Remove ${user.name}") },
-                                    onClick = { showDialog(ServerToolsDialog.RemovePerson(user)) },
-                                ),
-                            )
-                        }
-                    },
-                onDismissRequest = onDismiss,
-                dismissOnClick = false,
-                waitToLoad = false,
-            )
-        }
-
         is ServerToolsDialog.AwayQuality -> {
             val user = dialog.user
             val current = user.policy?.remoteClientBitrateLimit ?: 0
@@ -1178,64 +1034,6 @@ fun ServerToolsDialogs(
             )
         }
 
-        is ServerToolsDialog.Libraries -> {
-            // Read the person again each time, so ticks show straight after a change
-            val user = state.people?.firstOrNull { it.id == dialog.user.id } ?: dialog.user
-            val all = user.policy?.enableAllFolders != false
-            val picked = user.policy?.enabledFolders.orEmpty()
-            DialogPopup(
-                showDialog = true,
-                title = "${user.name} can see",
-                dialogItems =
-                    buildList {
-                        add(
-                            DialogItem(
-                                headlineContent = { Text("Everything") },
-                                supportingContent = { Text("Every library, including new ones you add later") },
-                                selected = all,
-                                onClick = { viewModel.toggleLibrary(user, null) },
-                            ),
-                        )
-                        state.libraries.orEmpty().forEach { lib ->
-                            add(
-                                DialogItem(
-                                    headlineContent = { Text(lib.name.orEmpty()) },
-                                    selected = all || lib.id in picked,
-                                    onClick = { viewModel.toggleLibrary(user, lib.id) },
-                                ),
-                            )
-                        }
-                    },
-                onDismissRequest = onDismiss,
-                dismissOnClick = false,
-                waitToLoad = false,
-            )
-        }
-
-        is ServerToolsDialog.Allowed -> {
-            // Read the person again each time, so the ticks show straight after a change
-            val user = state.people?.firstOrNull { it.id == dialog.user.id } ?: dialog.user
-            DialogPopup(
-                showDialog = true,
-                title = "What ${user.name} may do",
-                dialogItems =
-                    PersonAllowed.entries
-                        // The admin can't switch their own account off
-                        .filter { it != PersonAllowed.ACCOUNT || user.policy?.isAdministrator != true }
-                        .map { what ->
-                            DialogItem(
-                                headlineContent = { Text(what.title) },
-                                supportingContent = { Text(what.line) },
-                                selected = what.isOn(user.policy),
-                                onClick = { viewModel.toggleAllowed(user, what) },
-                            )
-                        },
-                onDismissRequest = onDismiss,
-                dismissOnClick = false,
-                waitToLoad = false,
-            )
-        }
-
         is ServerToolsDialog.SignOut -> {
             ConfirmDialog(
                 title = "Sign ${dialog.user.name} out everywhere?",
@@ -1317,12 +1115,6 @@ fun awayQualityLabel(bitsPerSecond: Int?): String =
         bitsPerSecond >= 4_000_000 -> "Data saver (4 Mbps)"
         else -> "Low (${bitsPerSecond / 1_000_000} Mbps)"
     }
-
-/** Benflix: "Ben is playing The Office - S1E1 on Living Room TV" becomes "The Office - S1E1" */
-internal fun lastWatched(logLine: String): String {
-    val playing = logLine.substringAfter(" is playing ", logLine)
-    return playing.substringBeforeLast(" on ").ifBlank { playing }
-}
 
 /** "Sam", "Sam and Alex", "Sam, Alex and Jo" */
 internal fun listNames(names: List<String>): String =

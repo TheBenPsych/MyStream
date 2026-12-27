@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -7,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,13 +21,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,10 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,21 +62,13 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.ui.components.BenflixIcon
-import com.github.damontecres.wholphin.ui.components.BenflixPlayFilled
+import com.github.damontecres.wholphin.services.TowerSetupCheck
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
-import com.github.damontecres.wholphin.ui.door.DOOR_HOME
-import com.github.damontecres.wholphin.ui.door.DoorSection
-import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
-import com.github.damontecres.wholphin.ui.nav.MeFrame
-import com.github.damontecres.wholphin.ui.nav.MeSpot
-import com.github.damontecres.wholphin.ui.preferences.FindBox
-import com.github.damontecres.wholphin.ui.preferences.GlowfinPageHeading
 import com.github.damontecres.wholphin.ui.preferences.StringInput
 import com.github.damontecres.wholphin.ui.preferences.StringInputDialog
-import com.github.damontecres.wholphin.ui.preferences.glowfinDimmedPage
+import com.github.damontecres.wholphin.ui.setup.AvatarChoices
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -97,46 +92,6 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import timber.log.Timber
 import javax.inject.Inject
-
-/** Benflix: the parts of the Server page, like the menu in Jellyfin's Dashboard */
-enum class ServerSection(
-    val title: String,
-    val hint: String,
-    val icon: ImageVector,
-) {
-    OVERVIEW("Overview", "How the server is doing, requests and problems that need you", BenflixIcon.HOME.vector),
-    NOW("Watching", "Who's watching, and how hard the server works for it", BenflixPlayFilled),
-    LIBRARY("Library", "Movie and show numbers, disk space, the library checkup and downloads", BenflixIcon.LIST.vector),
-    PEOPLE("People", "Accounts for family and friends, and messages to them", BenflixIcon.PERSON.vector),
-    HEALTH("Health", "Tower's parts, the black box before a crash, and the changes diary", BenflixIcon.HEART.vector),
-    TOOLS(
-        "Tools",
-        "Scan for new stuff, the server's chores, tidy track names, and restarting Jellyfin",
-        BenflixIcon.WRENCH.vector,
-    ),
-    ;
-
-    /** Redesign 2: the key on the door-style rail (Overview is the rail's Home) */
-    val key: String get() = if (this == OVERVIEW) DOOR_HOME else name.lowercase()
-
-    val railIcon: BenflixIcon
-        get() =
-            when (this) {
-                OVERVIEW -> BenflixIcon.HOME
-                NOW -> BenflixIcon.PLAY
-                LIBRARY -> BenflixIcon.FILM
-                PEOPLE -> BenflixIcon.PERSON
-                HEALTH -> BenflixIcon.HEART
-                TOOLS -> BenflixIcon.WRENCH
-            }
-
-    internal fun railItem(light: Light?): DoorSection =
-        DoorSection(key, title + if (light == Light.BAD || light == Light.WARN) " •" else "", railIcon)
-
-    companion object {
-        fun fromKey(key: String): ServerSection = entries.firstOrNull { it.key == key } ?: OVERVIEW
-    }
-}
 
 /** Benflix: green, gold or red for the traffic lights */
 internal enum class Light { GOOD, WARN, BAD, UNKNOWN }
@@ -204,7 +159,7 @@ class ServerStatusViewModel
                 _notice.value =
                     "Scanning" to
                     "Jellyfin is looking for new files in ${library?.name ?: "every library"}. " +
-                    "New things show up on Home when it's done. You can watch it under Server chores."
+                    "New things show up on Home when it's done. You can watch it in Every job on Tower."
                 delay(1_000)
                 refreshChores()
             }
@@ -252,7 +207,7 @@ class ServerStatusViewModel
                         "Everyone was warned. Jellyfin restarts in $minutes minute" +
                         (if (minutes == 1) "" else "s") +
                         ", even if you leave this page. Just keep Glowfin open on this device until then. " +
-                        "You can call it off under Tools."
+                        "You can call it off under Tower, Restart."
                     return@act
                 }
                 actions.restartJellyfin()
@@ -309,12 +264,10 @@ class ServerStatusViewModel
     }
 
 /**
- * Benflix Server page (only for admins), laid out like Jellyfin's dashboard (Ben 2026-12-16, see ServerDash.kt):
- * one list of headings with every page under them.
- * TV: the headings on the left like Settings, the lit heading's pages on the right, the Dashboard first (one big
- * status line, five glance tiles, Needs you, Watching now). Each tool still opens on its own page, full width.
- * Phones: one list with what needs you on top; pull down to refresh.
- * Each part shows as soon as its own answer arrives; until then a grey "loading" box.
+ * Benflix Server page (only for admins), from scratch (Ben 2026-12-27, "throw everything out"): four words along the top,
+ * Today, People, Library and Tower, each with one big sentence and a few calm lines. The page's colour says how Tower
+ * is. What each word shows is in ServerSpots.kt; every older page still opens from a line (ServerMap.kt says where).
+ * Phones: the same, and pull down to refresh.
  */
 @Composable
 fun ServerStatusPage(
@@ -322,18 +275,20 @@ fun ServerStatusPage(
     viewModel: ServerStatusViewModel = hiltViewModel(),
     toolsViewModel: ServerToolsViewModel = hiltViewModel(),
     adminTitle: AdminTitleViewModel = hiltViewModel(),
-    requestsViewModel: com.github.damontecres.wholphin.ui.discover.BenflixRequestsViewModel = hiltViewModel(),
     towerViewModel: ServerTowerViewModel = hiltViewModel(),
     speedCheck: ServerSpeedCheckViewModel = hiltViewModel(),
     care: ServerCareViewModel = hiltViewModel(),
     cardsModel: TowerCardsViewModel = hiltViewModel(),
+    driveModel: DriveHealthViewModel = hiltViewModel(),
 ) {
     val isTv = rememberIsTv()
+    val context = LocalContext.current
     val data = viewModel.data
     val userDto by viewModel.serverRepository.currentUserDtoFlow.collectAsState(null)
     val isAdmin = userDto?.policy?.isAdministrator == true
     LaunchedEffect(isAdmin) { if (isAdmin) data.preload() }
     LaunchedEffect(Unit) {
+        AvatarChoices.init(context)
         com.github.damontecres.wholphin.ui.components.ServerAlertNotice
             .clear()
     }
@@ -342,40 +297,16 @@ fun ServerStatusPage(
         if (isAdmin) data.startWatching()
         onPauseOrDispose { data.stopWatching() }
     }
-    // Server like Jellyfin's dashboard (Ben 2026-12-16): one list of headings with every page under them, instead
-    // of tabs and tool tiles. Settings' "Find a setting" opens one of its pages straight away. New UI 5 (Ben
-    // 2026-12-21): the TV has the phone's list too: what needs you, what you do most, then the headings, folded.
-    val jump = remember { ServerPageJump.take() }
-    val jumped = jump != null
-    val group = remember { jump?.let { ServerGroup.line(it) }?.group ?: ServerGroup.DASHBOARD }
-    // The page that is open (a tool, or a part like Right now); null shows the list
-    var openKey by rememberSaveable { mutableStateOf(jump) }
-    val openLine = openKey?.let { ServerGroup.line(it) }
+    // Settings' "Find a setting" opens one of the pages straight away
+    val jump = remember { ServerPageJump.take()?.let { ServerMap.line(it) } }
+    var spot by rememberSaveable { mutableStateOf(jump?.spot ?: ServerSpot.TODAY) }
+    // The pages that are open, one on top of the other; Back closes the last one
+    var trail by rememberSaveable { mutableStateOf(jump?.let { ServerMap.trailTo(it) }.orEmpty()) }
+    val openKey = trail.lastOrNull()
+    val openLine = openKey?.let { ServerMap.line(it) }
     val shownTool = openLine?.tool
     val shownPart = openLine?.part
-    // The line you opened last, so Back from its page lands on it
-    var lastKey by remember { mutableStateOf<String?>(null) }
-    // D4 "Find a tool"
-    var query by rememberSaveable { mutableStateOf("") }
-    // The headings of the list that are open (they stay as you left them when you come back from a page)
-    var openGroups by rememberSaveable { mutableStateOf(if (jumped) listOf(group.name) else emptyList()) }
-    var showFind by remember { mutableStateOf(false) }
-    var backToList by remember { mutableStateOf(0) }
-    val listFocus = remember { FocusRequester() }
-    val contentFocus = remember { FocusRequester() }
-    // TV: start on the first thing you do most (or on the page itself when Settings sent you to one)
-    LaunchedEffect(isAdmin) {
-        if (!isTv || !isAdmin) return@LaunchedEffect
-        delay(FIRST_FOCUS_MS)
-        if (jumped || !listFocus.tryRequestFocus()) contentFocus.tryRequestFocus()
-    }
-    LaunchedEffect(isAdmin) {
-        if (isAdmin) {
-            viewModel.checkSetup()
-            // The Dashboard's tiles, Needs you and the list's dots need Tower's answer too
-            data.refreshTower(fresh = false)
-        }
-    }
+    val shownWrong = openKey?.takeIf { it.startsWith(WRONG_KEY) }?.let { k -> ServerWrong.entries.firstOrNull { WRONG_KEY + it.name == k } }
 
     val toolsState by toolsViewModel.state.collectAsState()
     var toolsDialog by remember { mutableStateOf<ServerToolsDialog?>(null) }
@@ -406,64 +337,54 @@ fun ServerStatusPage(
     val libraries by viewModel.libraries.collectAsState()
     val plannedRestart by viewModel.plannedRestart.collectAsState()
     val notice by viewModel.notice.collectAsState()
-    val requests by requestsViewModel.requests.collectAsState()
-    val seerrActive by requestsViewModel.active.collectAsState(false)
-    val lookYourself by com.github.damontecres.wholphin.ui.nav.RequestsWaiting.lookYourself
-        .collectAsState()
     val tower by data.tower.collectAsState()
     val towerProblem by data.towerProblem.collectAsState()
-    // Harbor on the TV (part 6): when Harbor is on Tower, Overview reads it instead of Sonarr and Seerr
     val harbor by data.harbor.collectAsState()
-    val hb = harbor?.takeIf { it.linked }
-    val harborScope = rememberCoroutineScope()
-    var harborMiss by remember { mutableStateOf(false) }
-    val answerHarbor: (Int, Boolean) -> Unit = { id, yes ->
-        harborScope.launch { harborMiss = !data.harborAnswer(id, yes) }
-    }
     val tracks by towerViewModel.tracks.collectAsState()
     val speedState by speedCheck.state.collectAsState()
     val tracksProblem by towerViewModel.tracksProblem.collectAsState()
     val setupNeed by viewModel.setupNeed.collectAsState()
+    val drives by driveModel.list.collectAsState()
+    val towerCards by cardsModel.cards.collectAsState()
 
-    LaunchedEffect(openKey, isAdmin) {
+    // What the open page needs, asked when it opens
+    LaunchedEffect(openKey, spot, isAdmin) {
         if (!isAdmin) return@LaunchedEffect
-        val tool = shownTool
-        val part = shownPart
         when {
-            tool != null -> {
-                when (tool.group) {
-                    // One of Health's cards: its Tower card loads itself
-                    null -> {
+            shownTool != null -> {
+                when (shownTool) {
+                    ServerTool.SCAN, ServerTool.CHORES -> {
+                        viewModel.loadTools()
+                    }
+
+                    ServerTool.SPACE, ServerTool.TIDY, ServerTool.CHECKUP -> {
+                        care.loadLibrary()
                         data.refreshTower(fresh = false)
                     }
 
-                    ServerToolGroup.LIBRARY -> {
-                        viewModel.loadTools()
-                        care.loadLibrary()
-                    }
-
-                    ServerToolGroup.DOWNLOADS -> {
+                    ServerTool.DOWNLOADS, ServerTool.APPS, ServerTool.DRIVES -> {
                         data.refreshTower()
                     }
 
-                    ServerToolGroup.PEOPLE -> {
+                    ServerTool.VERSIONS -> {
                         toolsViewModel.loadVersions()
                     }
 
-                    ServerToolGroup.FIXES -> {
+                    ServerTool.TRACKS -> {
                         towerViewModel.loadTracks()
                     }
 
-                    ServerToolGroup.TOWER -> {
-                        viewModel.loadTools()
-                        data.refreshTower()
+                    ServerTool.SETUP -> {
                         viewModel.checkSetup(fresh = true)
                     }
+
+                    // (one of Tower's cards loads itself)
+                    else -> {}
                 }
             }
 
-            part != null -> {
-                when (part) {
+            shownPart != null -> {
+                when (shownPart) {
                     ServerPart.WEEK -> {
                         care.loadReport()
                     }
@@ -477,250 +398,182 @@ fun ServerStatusPage(
                     ServerPart.ACTIVITY -> {
                         care.loadActivity()
                     }
-
-                    ServerPart.PEOPLE -> {
-                        toolsViewModel.loadPeople()
-                        data.loadHistory()
-                    }
-
-                    ServerPart.LIBRARY -> {
-                        data.refreshTower()
-                    }
                 }
+            }
+
+            shownWrong != null -> {
+                cardsModel.load(shownWrong.card)
+            }
+
+            openKey == ServerPage.BY_ITSELF.asLine().key -> {
+                cardsModel.load(BY_ITSELF_CARD)
             }
 
             else -> {
-                // The list shows what needs you and its dots
-                requestsViewModel.loadRequests(mineOnly = false)
-                care.loadSignins()
-                if (toolsState.versions == null) toolsViewModel.loadVersions()
-                ServerTool.health.forEach { t -> t.card?.let { cardsModel.load(it) } }
+                viewModel.checkSetup()
                 data.refreshTower(fresh = false)
+                care.loadSignins()
+                when (spot) {
+                    ServerSpot.TODAY -> {}
+
+                    ServerSpot.PEOPLE -> {
+                        toolsViewModel.loadPeople()
+                        if (toolsState.versions == null) toolsViewModel.loadVersions()
+                        data.loadHistory()
+                        care.loadActivity()
+                    }
+
+                    ServerSpot.LIBRARY -> {
+                        care.loadLibrary()
+                        cardsModel.load(MISSING_CARD)
+                    }
+
+                    ServerSpot.TOWER -> {
+                        driveModel.load()
+                        cardsModel.load(BY_ITSELF_CARD)
+                        cardsModel.load(CRASHES_CARD)
+                    }
+                }
             }
         }
     }
-    val sectionTitle: @Composable (String) -> Unit = { SectionTitle(it) }
-    val openLineNow: (ServerLine) -> Unit = { line ->
-        query = ""
-        lastKey = line.key
-        openKey = line.key
+
+    // Getting around. On a TV the remote follows: into the page that opened, or back onto the line you came from
+    var moves by remember { mutableStateOf(0) }
+    var aim by remember { mutableStateOf<String?>(null) }
+    var settled by remember { mutableStateOf(false) }
+    var inPage by remember { mutableStateOf(false) }
+    val pageFocus = remember { FocusRequester() }
+    val spotFocus = remember { mutableMapOf<String, FocusRequester>() }
+    val focusOf: (String) -> FocusRequester = { spotFocus.getOrPut(it) { FocusRequester() } }
+    val listStates = remember { mutableMapOf<String, LazyListState>() }
+    val pathOf: (ServerSpot, List<String>) -> String = { s, t -> (listOf(s.name) + t).joinToString("/") }
+    val openPage: (String) -> Unit = { key ->
+        val next = trail + key
+        // (a page opens at its top; the one under it keeps its place)
+        listStates.remove(pathOf(spot, next))
+        trail = next
+        aim = null
+        moves++
     }
-    val openTool: (ServerTool) -> Unit = { tool -> openLineNow(tool.asLine()) }
-    val openPart: (ServerPart) -> Unit = { part -> openLineNow(part.asLine()) }
-    val openHealth: () -> Unit = { openTool(ServerTool.HEALTH_NOW) }
-    // Redesign 2 (approved sv2-glance): what needs you, with its buttons right on the card
-    val pendingStatus = com.github.damontecres.wholphin.data.model.RequestStatus.PENDING
-    val healthNeeds =
-        remember(header, disks, problems, reports, tower, setupNeed) {
-            buildList {
-                if (header?.online == false) {
-                    add(NeedLine("offline", "Glowfin can't reach Jellyfin. Is Tower on?", Light.BAD))
-                }
-                brokenApps(tower).forEach { app ->
-                    add(
-                        NeedLine(
-                            key = "app-${app.name}",
-                            text = "${app.nice} isn't running properly",
-                            light = Light.BAD,
-                            supporting = app.status,
-                            actions =
-                                if (app.restartable) {
-                                    listOf((if (app.running) "Restart" else "Start") to { towerViewModel.ask(TowerAsk.Restart(app)) })
-                                } else {
-                                    emptyList()
-                                },
-                        ),
-                    )
-                }
-                tower?.downloads.orEmpty().filter { it.stuck }.forEach { d ->
-                    add(
-                        NeedLine(
-                            key = "stuck-${d.app}-${d.id}",
-                            text = "Stuck download: ${d.title}",
-                            light = Light.WARN,
-                            supporting = d.why ?: "It stopped moving",
-                            actions = listOf("Find another" to { towerViewModel.ask(TowerAsk.Replace(d)) }),
-                        ),
-                    )
-                }
-                if (setupNeed != null) {
-                    add(
-                        NeedLine(
-                            key = "setup",
-                            text = "Tower needs the setup command",
-                            light = Light.WARN,
-                            supporting = "The yellow card above has it, with Copy",
-                        ),
-                    )
-                }
-                tower?.takeIf { it.healthLevel == "warn" || it.healthLevel == "bad" }?.let { t ->
-                    add(
-                        NeedLine(
-                            key = "health",
-                            text = t.healthHeadline ?: "Tower's health needs a look",
-                            light = if (t.healthLevel == "bad") Light.BAD else Light.WARN,
-                            supporting = "Server > Health has the details",
-                            actions = listOf("Go" to openHealth),
-                        ),
-                    )
-                }
-                tower?.drivesBad.orEmpty().forEach { d ->
-                    add(
-                        NeedLine(
-                            key = "drive-${d.where}-${d.name}",
-                            text = "Drive ${d.name}: ${d.words}",
-                            light = driveLight(d),
-                            supporting = d.where.ifBlank { null },
-                            actions = listOf("Go" to { openTool(ServerTool.DRIVES) }),
-                        ),
-                    )
-                }
-                disks.orEmpty().filter { it.nearlyFull }.forEach {
-                    add(
-                        NeedLine(
-                            key = "disk-${it.name}",
-                            text = "The disk with ${it.name} is ${(it.usedShare * 100).toInt()}% full",
-                            light = Light.WARN,
-                            actions = listOf("Go" to { openPart(ServerPart.LIBRARY) }),
-                        ),
-                    )
-                }
-                reports.orEmpty().size.takeIf { it > 0 }?.let {
-                    add(
-                        NeedLine(
-                            key = "reports",
-                            text = if (it == 1) "1 problem reported by family" else "$it problems reported by family",
-                            light = Light.WARN,
-                            actions = listOf("Go" to { openPart(ServerPart.PROBLEMS) }),
-                        ),
-                    )
-                }
-                problems.orEmpty().sumOf { it.count }.takeIf { it >= MANY_PROBLEMS }?.let {
-                    add(
-                        NeedLine(
-                            key = "problems",
-                            text = "$it problems on the server in the last day",
-                            light = Light.WARN,
-                            actions = listOf("Go" to { openPart(ServerPart.PROBLEMS) }),
-                        ),
-                    )
-                }
+    val closePage: () -> Unit = {
+        aim = trail.lastOrNull()
+        trail = trail.dropLast(1)
+        moves++
+    }
+    val toSpot: (ServerSpot) -> Unit = { s ->
+        listStates.remove(pathOf(s, emptyList()))
+        spot = s
+        trail = emptyList()
+    }
+    val openPageLine: (ServerLine) -> Unit = { openPage(it.key) }
+    val openTool: (ServerTool) -> Unit = { openPage(it.asLine().key) }
+    // Where one of Tower's buttons says to go
+    val go: (String) -> Unit = { name ->
+        when (name) {
+            "today", "people" -> {
+                toSpot(if (name == "today") ServerSpot.TODAY else ServerSpot.PEOPLE)
+                aim = null
+                moves++
+            }
+
+            "requests" -> {
+                viewModel.navigationManager.navigateTo(com.github.damontecres.wholphin.ui.nav.Destination.Requests)
+            }
+
+            else -> {
+                ServerMap.go(name)?.let(openPageLine)
             }
         }
-    // Idea Box 25 "New sign-in alert"
-    val signinNeeds =
-        remember(signins) {
-            signins.map { s ->
-                NeedLine(
-                    key = "signin-${s.id}",
-                    text = "New sign-in on ${s.user}'s account",
-                    light = Light.WARN,
-                    supporting =
-                        listOfNotNull(
-                            s.device,
-                            when (s.away) {
-                                true -> "away from home"
-                                false -> "at home"
-                                null -> null
-                            },
-                            s.whenWords(),
-                        ).joinToString(" · "),
-                    actions =
-                        listOf(
-                            "That's fine" to { care.answerSignin(s, signOut = false) },
-                            "Sign it out" to { care.answerSignin(s, signOut = true) },
-                        ),
-                )
+    }
+    BackHandler(enabled = isAdmin && trail.isNotEmpty()) { closePage() }
+    val ways = ServerWays(open = openPageLine, openKey = openPage, go = go, dialog = { toolsDialog = it }, focusOf = focusOf)
+
+    val left = remember { LeftAlone(context) }
+    val needs =
+        towerNeeds(
+            online = header?.online,
+            tower = tower,
+            towerProblem = towerProblem,
+            setupWaiting = setupNeed != null,
+            harbor = harbor?.takeIf { it.linked },
+            signins = signins,
+            left = left,
+            isTv = isTv,
+            openTool = openTool,
+            onSlow = { openPage(WRONG_KEY + ServerWrong.SLOW.name) },
+            onGo = go,
+            onAsk = towerViewModel::ask,
+            onSignin = care::answerSignin,
+            onCopy = {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin setup command", TowerSetupCheck.COMMAND))
+                Toast.makeText(context, "Copied. Now paste it in Unraid's Terminal.", Toast.LENGTH_LONG).show()
+            },
+        )
+    val checking = header == null || (tower == null && towerProblem == null)
+    val people =
+        remember(toolsState.people, toolsState.versions, history, activity, watching, userDto?.id) {
+            toolsState.people?.let { peopleFacts(it, toolsState.versions, history, activity, watching, userDto?.id) }
+        }
+    val person =
+        openKey?.takeIf { it.startsWith("who") }?.substringAfter(':')?.let { id ->
+            people?.firstOrNull {
+                it.user.id.toString() ==
+                    id
             }
         }
-    val requestNeeds =
-        remember(requests, lookYourself, hb, harborMiss) {
-            val waiting = requests.orEmpty().filter { it.status == pendingStatus }
-            if (hb != null) {
-                buildList {
-                    if (harborMiss) add(NeedLine("harbor-miss", "Angler didn't take that answer", Light.WARN, "Try again in a moment"))
-                    addAll(harborNeeds(hb, answerHarbor))
-                }
-            } else {
-                buildList {
-                    if (waiting.size > 1) {
-                        add(
-                            NeedLine(
-                                key = "req-all",
-                                text = "${waiting.size} requests are waiting for you",
-                                light = Light.WARN,
-                                actions = listOf("Yes to all" to requestsViewModel::approveAll),
-                            ),
-                        )
-                    }
-                    waiting.forEach { r ->
-                        add(
-                            NeedLine(
-                                key = "req-${r.request.id}",
-                                text = r.item?.title ?: "A request",
-                                light = Light.WARN,
-                                supporting =
-                                    "Asked by ${r.who}" + (
-                                        r.item
-                                            ?.releaseDate
-                                            ?.year
-                                            ?.let { " · $it" } ?: ""
-                                    ),
-                                poster = r.item?.posterUrl,
-                                actions =
-                                    listOf(
-                                        "Yes" to { requestsViewModel.answer(r, true) },
-                                        "No" to { requestsViewModel.answer(r, false) },
-                                    ),
-                            ),
-                        )
-                    }
-                    if (lookYourself.isNotEmpty()) {
-                        val n = lookYourself.size
-                        add(
-                            NeedLine(
-                                key = "look-yourself",
-                                text =
-                                    if (n == 1) {
-                                        "1 request has been searching for 2 weeks"
-                                    } else {
-                                        "$n requests have been searching for 2 weeks"
-                                    },
-                                light = Light.WARN,
-                                supporting = "Look for it yourself in Requests",
-                                actions =
-                                    listOf(
-                                        "Go" to {
-                                            viewModel.navigationManager.navigateTo(
-                                                com.github.damontecres.wholphin.ui.nav.Destination.Requests,
-                                            )
-                                        },
-                                    ),
-                            ),
-                        )
-                    }
-                }
-            }
+    val litPerson = rememberSaveable { mutableStateOf<String?>(null) }
+    // Someone you just removed: their page closes by itself
+    LaunchedEffect(openKey, people, person) {
+        if (openKey?.startsWith("who") == true && people != null && person == null) {
+            trail = emptyList()
+            aim = null
+            moves++
         }
-    val bannerLight =
+    }
+
+    // Nothing to light yet: a page that is still being asked for waits a moment, so the remote starts at its top
+    val ready =
         when {
-            header == null -> Light.UNKNOWN
-            healthNeeds.any { it.light == Light.BAD } -> Light.BAD
-            hb?.alerts.orEmpty().any { it.red } -> Light.BAD
-            hb?.alerts.orEmpty().isNotEmpty() -> Light.WARN
-            healthNeeds.isNotEmpty() -> Light.WARN
-            else -> Light.GOOD
+            shownWrong != null -> towerCards[shownWrong.card] != null
+            openKey == null && spot == ServerSpot.TODAY -> !checking
+            openKey == null && spot == ServerSpot.PEOPLE -> people != null || toolsState.peopleFailed
+            else -> true
         }
-    val bannerReason =
-        healthNeeds.firstOrNull()?.let { first ->
-            first.text + if (healthNeeds.size > 1) " (and ${healthNeeds.size - 1} more below)" else ""
-        } ?: hb?.alerts?.firstOrNull()?.title
+    LaunchedEffect(moves, isAdmin, ready) {
+        if (!isTv || !isAdmin) return@LaunchedEffect
+        settled = false
+        repeat(FOCUS_TRIES) { n ->
+            delay(FOCUS_STEP_MS)
+            // Back goes to the line you came from first: the page may already have lit its first button by itself
+            val back = aim
+            if (back != null && n <= AIM_TRIES) {
+                if (focusOf(back).tryRequestFocus()) aim = null
+                return@repeat
+            }
+            if (inPage) {
+                settled = true
+                return@LaunchedEffect
+            }
+            if (!ready && n < WAIT_TRIES) return@repeat
+            pageFocus.tryRequestFocus()
+        }
+        settled = true
+    }
+
     val ago by produceState(agoText(updatedAt), updatedAt) {
         while (true) {
             value = agoText(updatedAt)
             delay(30_000)
         }
     }
+    val statusWords =
+        when {
+            loadingParts > 0 -> "Loading new numbers…"
+            waitingOn.isNotEmpty() -> "Still checking: " + waitingOn.joinToString(", ").lowercase() + "…"
+            else -> ago
+        }
     // Benflix: Refresh also tries People and Messages again if they couldn't be read
     val refreshAll: () -> Unit = {
         data.refresh()
@@ -728,281 +581,47 @@ fun ServerStatusPage(
         toolsViewModel.retryFailed()
         viewModel.checkSetup(fresh = true)
     }
+    val pressWrong = rememberCardPress(shownWrong?.card.orEmpty(), cardsModel, go)
+    val pressJobs = rememberCardPress(BY_ITSELF_CARD, cardsModel, go)
+    val sectionTitle: @Composable (String) -> Unit = { SectionTitle(it) }
 
-    // Redesign (Ben 2026-11-28): each tile's short status, from what the page already knows
-    val towerCards by cardsModel.cards.collectAsState()
-    val toolStatus: (ServerTool) -> ToolStatus = { tool ->
-        val t = tower
-        when (tool) {
-            ServerTool.DOWNLOADS -> {
-                if (t == null) {
-                    ToolStatus(tool.line, null)
-                } else {
-                    val going = t.downloads.size
-                    val stuck = t.downloads.count { it.stuck }
-                    when {
-                        stuck > 0 -> ToolStatus("$going going · $stuck stuck", Light.WARN)
-                        going == 0 -> ToolStatus("Nothing downloading", Light.GOOD)
-                        else -> ToolStatus("$going going", Light.GOOD)
-                    }
-                }
-            }
-
-            ServerTool.SETUP -> {
-                when {
-                    setupNeed != null -> ToolStatus("Needs the setup command", Light.WARN)
-                    t != null -> ToolStatus("Up to date", Light.GOOD)
-                    else -> ToolStatus(tool.line, null)
-                }
-            }
-
-            ServerTool.APPS -> {
-                val broken = brokenApps(t)
-                when {
-                    t?.apps == null -> {
-                        ToolStatus(tool.line, null)
-                    }
-
-                    broken.isNotEmpty() -> {
-                        ToolStatus(
-                            if (broken.size ==
-                                1
-                            ) {
-                                "${broken[0].nice} isn't running"
-                            } else {
-                                "${broken.size} not running"
-                            },
-                            Light.BAD,
-                        )
-                    }
-
-                    else -> {
-                        ToolStatus("All running", Light.GOOD)
-                    }
-                }
-            }
-
-            ServerTool.DRIVES -> {
-                when {
-                    t == null -> ToolStatus(tool.line, null)
-                    t.drivesBad.isNotEmpty() -> ToolStatus("${t.drivesBad.size} with warning signs", Light.WARN)
-                    else -> ToolStatus("No warning signs", Light.GOOD)
-                }
-            }
-
-            ServerTool.CHORES -> {
-                val n = watching?.size
-                when {
-                    plannedRestart != null -> ToolStatus("A restart is planned", Light.WARN)
-                    n == null -> ToolStatus(tool.line, null)
-                    n == 0 -> ToolStatus("Nobody is watching", null)
-                    else -> ToolStatus("$n watching now", null)
-                }
-            }
-
-            ServerTool.VERSIONS -> {
-                val old = toolsState.versions?.rows?.count { it.outOfDate } ?: 0
-                when (old) {
-                    0 -> ToolStatus(tool.line, null)
-                    1 -> ToolStatus("1 needs an update", Light.WARN)
-                    else -> ToolStatus("$old need an update", Light.WARN)
-                }
-            }
-
-            else -> {
-                tool.card?.let { towerCards[it].toolStatus(tool.line) } ?: ToolStatus(tool.line, null)
-            }
-        }
-    }
-    // D2: what a line holds, shown on its right (nothing when all it has is its own short line)
-    val lineStatus: (ServerLine) -> ToolStatus? = { line ->
-        val tool = line.tool
+    // The name on top of an older page, and the page Back goes to
+    val nameOf: (String?) -> String = { key ->
         when {
-            tool != null -> {
-                toolStatus(tool).takeIf { it.words != tool.line }
+            key == null -> {
+                spot.word
             }
 
-            line.part == ServerPart.NOW -> {
-                watching?.size?.takeIf { it > 0 }?.let { ToolStatus(if (it == 1) "1 watching" else "$it watching", null) }
-            }
-
-            line.part == ServerPart.PROBLEMS -> {
-                reports
+            key.startsWith(WRONG_KEY) -> {
+                ServerWrong.entries
+                    .firstOrNull { WRONG_KEY + it.name == key }
+                    ?.title
                     .orEmpty()
-                    .size
-                    .takeIf { it > 0 }
-                    ?.let { ToolStatus("$it reported", Light.WARN) }
+            }
+
+            key.startsWith("who") -> {
+                person?.name ?: ServerSpot.PEOPLE.word
             }
 
             else -> {
-                null
+                ServerMap.line(key)?.title.orEmpty()
             }
         }
     }
-    val pendingCount = requests.orEmpty().count { it.status == pendingStatus }
-    val glance =
-        if (hb != null) {
-            harborTiles(
-                hb = hb,
-                watching = watching?.size,
-                freeBytes = disks?.takeIf { it.isNotEmpty() }?.sumOf { it.freeBytes },
-                spaceLow = disks.orEmpty().any { it.nearlyFull },
-                onTower = openHealth,
-                onWatching = { openPart(ServerPart.NOW) },
-                onSpace = { openPart(ServerPart.LIBRARY) },
-            )
-        } else {
-            run {
-                val t = tower
-                val broken = brokenApps(t)
-                val used = disks.orEmpty().sumOf { it.usedBytes }
-                val free = disks.orEmpty().sumOf { it.freeBytes }
-                val going = t?.downloads?.size
-                val stuck = t?.downloads.orEmpty().count { it.stuck }
-                listOf(
-                    GlanceTile(
-                        label = "Tower",
-                        icon = BenflixIcon.SERVER,
-                        value =
-                            when {
-                                header?.online == false -> "Off?"
-                                t == null -> "…"
-                                broken.isNotEmpty() || t.healthLevel == "bad" -> "Problem"
-                                t.healthLevel == "warn" -> "Check"
-                                else -> "OK"
-                            },
-                        valueLight =
-                            when {
-                                header?.online == false -> Light.BAD
-                                t == null -> null
-                                broken.isNotEmpty() || t.healthLevel == "bad" -> Light.BAD
-                                t.healthLevel == "warn" -> Light.WARN
-                                else -> Light.GOOD
-                            },
-                        line =
-                            when {
-                                broken.isNotEmpty() -> "${broken.size} app(s) down"
-                                t?.cpu != null -> "Processor ${t.cpu}% busy"
-                                else -> "Health and parts"
-                            },
-                        onClick = openHealth,
-                    ),
-                    GlanceTile(
-                        label = "Space",
-                        icon = BenflixIcon.STATS,
-                        value = if (used + free > 0) "${(used * 100 / (used + free)).toInt()}%" else "…",
-                        valueLight = if (disks.orEmpty().any { it.nearlyFull }) Light.WARN else null,
-                        line = if (used + free > 0) "${sizeText(free)} free" else "Disk space",
-                        onClick = { openPart(ServerPart.LIBRARY) },
-                    ),
-                    GlanceTile(
-                        label = "Watching",
-                        icon = BenflixIcon.PLAY,
-                        value = watching?.size?.toString() ?: "…",
-                        line =
-                            watching
-                                ?.takeIf { it.isNotEmpty() }
-                                ?.map { it.who }
-                                ?.distinct()
-                                ?.joinToString(", ") ?: "Nobody right now",
-                        onClick = { openPart(ServerPart.NOW) },
-                    ),
-                    GlanceTile(
-                        label = "Downloads",
-                        icon = BenflixIcon.DOWNLOAD,
-                        value = going?.toString() ?: "…",
-                        line =
-                            if (stuck > 0) {
-                                "$stuck stuck"
-                            } else if (going == 0) {
-                                "Nothing going"
-                            } else {
-                                "None stuck"
-                            },
-                        lineLight = if (stuck > 0) Light.WARN else null,
-                        onClick = { openTool(ServerTool.DOWNLOADS) },
-                    ),
-                    GlanceTile(
-                        label = "Requests",
-                        icon = BenflixIcon.REQUESTS,
-                        value = if (seerrActive) pendingCount.toString() else "–",
-                        line =
-                            when {
-                                !seerrActive -> "Seerr isn't connected"
-                                pendingCount == 0 -> "None waiting"
-                                else -> "Waiting for you"
-                            },
-                        lineLight = if (seerrActive && pendingCount > 0) Light.WARN else null,
-                        onClick = {
-                            viewModel.navigationManager.navigateTo(com.github.damontecres.wholphin.ui.nav.Destination.Requests)
-                        },
-                    ),
-                )
+    val upName = nameOf(trail.dropLast(1).lastOrNull())
+    val oldHead: LazyListScope.(String, String) -> Unit = { title, line ->
+        item(key = "page-head") {
+            Column(Modifier.offset(x = if (isTv) 0.dp else -PHONE_HEAD_IN)) {
+                SpotHead(title, upName, closePage)
+                SpotSay(line)
             }
         }
-    val statusWords =
-        when {
-            loadingParts > 0 -> "Loading new numbers…"
-            waitingOn.isNotEmpty() -> "Still checking: " + waitingOn.joinToString(", ").lowercase() + "…"
-            else -> ago
-        }
-    // Each line's focus, so Back from a page lands on the line you opened
-    val lineFocus = remember { mutableMapOf<String, FocusRequester>() }
-    val focusOf: (String) -> FocusRequester = { lineFocus.getOrPut(it) { FocusRequester() } }
-    // Each heading's list keeps its place; an opened page starts at its top
-    val listStates = remember { mutableMapOf<String, LazyListState>() }
-    val pageListState = remember(openKey) { LazyListState() }
-    val closePage: () -> Unit = {
-        openKey = null
     }
-    LaunchedEffect(openKey) {
-        val back = lastKey
-        if (!isTv || (openKey == null && back == null)) return@LaunchedEffect
-        delay(TOOL_FOCUS_MS)
-        when {
-            openKey != null -> contentFocus.tryRequestFocus()
-            back != null && focusOf(back).tryRequestFocus() -> Unit
-            !listFocus.tryRequestFocus() -> contentFocus.tryRequestFocus()
-        }
-    }
-    // Phones: Settings' "Find a setting" sent you to a heading, so the one list starts there, with that heading open.
-    // Only Test drive and the Fix list come after the headings, so the heading's place is counted from the end.
-    LaunchedEffect(isAdmin) {
-        if (isTv || !isAdmin || !jumped || group == ServerGroup.DASHBOARD) return@LaunchedEffect
-        delay(FIRST_FOCUS_MS)
-        val list = listStates.getOrPut(ONE_LIST) { LazyListState() }
-        // (a heading is its name, and its lines when it is open)
-        val fromEnd =
-            CARDS_AFTER_LIST +
-                ServerGroup.entries
-                    .filter { it.ordinal >= group.ordinal }
-                    .sumOf { if (it.name in openGroups) 2L else 1L }
-                    .toInt()
-        val at = list.layoutInfo.totalItemsCount - fromEnd
-        if (at > 0) list.scrollToItem(at)
-    }
-    // TV: the remote goes to the first thing "Find a tool" found
-    LaunchedEffect(query) {
-        if (!isTv || query.isBlank()) return@LaunchedEffect
-        delay(TOOL_FOCUS_MS)
-        val first = ServerGroup.find(query).firstOrNull()
-        if (first == null || !focusOf(first.key).tryRequestFocus()) contentFocus.tryRequestFocus()
-    }
-
     val toolPage: LazyListScope.(ServerTool) -> Unit = { tool ->
-        item(key = "tool-header") { ToolPageHeader(tool, onBack = closePage) }
+        oldHead(if (tool == ServerTool.DEVICE_CHECK) "Check this " + deviceWord(context) else tool.title, tool.line)
         when (tool) {
             ServerTool.SCAN -> {
-                toolItems(
-                    libraries = libraries,
-                    chores = chores,
-                    onScan = viewModel::scan,
-                    onChore = viewModel::runChore,
-                    onRestart = { askRestart = true },
-                    plannedRestart = plannedRestart,
-                    onCancelRestart = viewModel::cancelRestart,
-                    showRest = false,
-                )
+                scanItems(libraries, viewModel::scan)
             }
 
             ServerTool.CHECKUP -> {
@@ -1050,10 +669,8 @@ fun ServerStatusPage(
             }
 
             ServerTool.SPEED -> {
+                towerCardItems("speed", "Every screen")
                 speedCheckItems(speedState, speedCheck)
-            }
-
-            ServerTool.STARTUP -> {
                 startupSpeedItem(sectionTitle)
             }
 
@@ -1087,7 +704,7 @@ fun ServerStatusPage(
                     } else {
                         ServerActionRow(
                             headline = "Tower is up to date",
-                            supporting = "When an update needs the setup command, a yellow card shows here and on the Dashboard.",
+                            supporting = "When an update needs the setup command, it shows here and on Today.",
                             leading = { Dot(Light.GOOD) },
                         )
                     }
@@ -1099,20 +716,20 @@ fun ServerStatusPage(
             }
 
             ServerTool.CHORES -> {
-                toolItems(
-                    libraries = libraries,
-                    chores = chores,
-                    onScan = viewModel::scan,
-                    onChore = viewModel::runChore,
-                    onRestart = { askRestart = true },
-                    plannedRestart = plannedRestart,
-                    onCancelRestart = viewModel::cancelRestart,
-                    showScan = false,
-                )
+                towerCardItems("jobs", "Glowfin's jobs")
+                choreItems(chores, viewModel::runChore)
             }
 
             ServerTool.DRIVES -> {
+                diskItems(disks)
                 driveHealthItems()
+                towerCardItems("drivemap", "What's on each drive")
+            }
+
+            ServerTool.HEALTH -> {
+                towerCardItems("health", "Right now")
+                towerCardItems("healthparts", "Parts")
+                towerCardItems("health24", "Last 24 hours")
             }
 
             ServerTool.BOOKS -> {
@@ -1125,9 +742,8 @@ fun ServerStatusPage(
         }
     }
 
-    // A part of what used to be a tab (This week, Right now, People…), on its own page like a tool
     val partPage: LazyListScope.(ServerPart) -> Unit = { part ->
-        item(key = "part-header") { ServerPageHeader(ServerGroup.of(part).title, part.title, null, closePage) }
+        oldHead(part.title, "")
         item(key = "part-top") { ServerTabLine(part.line, statusWords, refreshAll) }
         when (part) {
             ServerPart.WEEK -> {
@@ -1162,229 +778,175 @@ fun ServerStatusPage(
             ServerPart.ACTIVITY -> {
                 activityItems(activity, activityProblem)
             }
-
-            ServerPart.PEOPLE -> {
-                peopleItems(toolsState, history, { toolsDialog = it }, sectionTitle)
-            }
-
-            ServerPart.LIBRARY -> {
-                libraryNumberItems(library)
-                diskItems(disks)
-                towerOverviewItems(tower, towerProblem) { openTool(ServerTool.APPS) }
-            }
         }
     }
-    // A heading's lines sit close together like a Settings group, as one piece of the list (so Back from a page
-    // always finds the line it came from, however far down it is)
-    val lineRows: @Composable (List<ServerLine>, Boolean) -> Unit = { lines, sayWhere ->
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            lines.forEach { line ->
-                ServerLineRow(
-                    line = line,
-                    status = lineStatus(line),
-                    onClick = { openLineNow(line) },
-                    modifier = Modifier.focusRequester(focusOf(line.key)),
-                    where = line.group.title.takeIf { sayWhere },
-                )
-            }
-        }
-    }
-    // D4: the lines "Find a tool" found, each saying which heading it lives under
-    val foundItems: LazyListScope.() -> Unit = {
-        val found = ServerGroup.find(query)
-        item(key = "found-name") { ServerRowName(if (found.isEmpty()) "No tool by that name" else "Found for \"$query\"") }
-        if (found.isNotEmpty()) item(key = "found-lines") { lineRows(found, true) }
-    }
 
-    val needs = healthNeeds + signinNeeds + requestNeeds
-    val mostRows: @Composable (FocusRequester) -> Unit = { first ->
-        ServerMostRows(
-            watching = watching?.map { it.who }?.distinct(),
-            streams = watching?.size ?: 0,
-            onScan = { viewModel.scan(null) },
-            onOpen = { line ->
-                openLineNow(line)
-                lastKey = MOST + line.key
-            },
-            onRestart = { askRestart = true },
-            firstFocus = first,
-            focusOf = focusOf,
-        )
-    }
-
-    val content: LazyListScope.() -> Unit = content@{
-        if (!isAdmin) {
-            item(key = "server-header") {
-                PageHeader(
-                    header = header,
-                    sectionTitle = "Server",
-                    loading = loadingParts > 0,
-                    ago = ago,
-                    waitingOn = waitingOn,
-                    onRefresh = null,
-                )
-            }
-            item { Text("Only the server's admin can see this page.", fontSize = BenflixType.lead) }
-            return@content
-        }
-        shownTool?.let { tool ->
-            toolPage(tool)
-            return@content
-        }
-        shownPart?.let { part ->
-            partPage(part)
-            return@content
-        }
-        // D4 "Find a tool": what it found, and nothing else until you press Back
-        val find: LazyListScope.() -> Unit = {
-            item(key = "find") { FindBox(query = query, onClick = { showFind = true }, hint = "Find a tool") }
-        }
-        if (query.isNotBlank()) {
-            find()
-            foundItems()
-            return@content
-        }
-        // New UI 5: one big line, what needs you, the things you do most, then every page under its heading
-        item(key = "server-top") { ServerStatusLine(bannerLight, bannerReason, statusWords, refreshAll, needs.size) }
-        hb?.let { harborAlertItem(it.alerts) }
-        setupNeed?.let { need -> item(key = "setup-card") { ServerSetupCard(need) } }
-        needsYouItems(needs)
-        item(key = "most") { mostRows(listFocus) }
-        hb?.let { harborComingItems(it.coming) }
-        item(key = "rest-name") { ServerRowName("Everything else") }
-        find()
-        // Each heading folds, so the whole list is six lines until you open one (full check batch 10)
-        ServerGroup.entries.filter { it != ServerGroup.DASHBOARD }.forEach { g ->
-            val open = g.name in openGroups
-            item(key = "group-" + g.name) {
-                ServerFoldRow(
-                    title = g.title,
-                    pages = g.lines.size,
-                    waiting = g.lines.mapNotNull(lineStatus).filter { it.light == Light.WARN || it.light == Light.BAD },
-                    open = open,
-                    onClick = { openGroups = if (open) openGroups - g.name else openGroups + g.name },
-                )
-            }
-            if (open) item(key = "lines-" + g.name) { lineRows(g.lines, false) }
-        }
-        // Batch list 1: Test drive (E1, replaced "Try these") walks one new thing at a time; the Fix list (E2)
-        // gathers Not right and Report a problem for Claude
-        towerCardItems("try", "Test drive", max = 7, hideWhenEmpty = true)
-        towerCardItems("fixlist", "Fix list for Claude", max = 6, hideWhenEmpty = true)
-    }
-
-    val edge = if (isTv) 0.dp else 12.dp
-    val top = LocalTopBarOverlap.current
-    val listState =
+    val personPage: LazyListScope.(String) -> Unit = { key ->
+        val p = person
         when {
-            openKey != null -> pageListState
-            query.isNotBlank() -> listStates.getOrPut("found") { LazyListState() }
-            else -> listStates.getOrPut(ONE_LIST) { LazyListState() }
-        }
-    // Back closes an open page first (back to its line), then what you searched for
-    BackHandler(enabled = isAdmin && (openKey != null || query.isNotBlank())) {
-        if (openKey != null) {
-            closePage()
-        } else {
-            query = ""
-            if (isTv) backToList++
-        }
-    }
-    LaunchedEffect(backToList) {
-        if (backToList == 0) return@LaunchedEffect
-        delay(TOOL_FOCUS_MS)
-        if (!listFocus.tryRequestFocus()) contentFocus.tryRequestFocus()
-    }
-    if (isTv) {
-        // Light Trails (Ben approved 2026-12-23): the words along the top stay on every page here. The list is
-        // ServerBoard; an open tool or part gets the whole width under the words.
-        MeFrame(
-            here = MeSpot.SERVER,
-            modifier = modifier,
-            findWord = if (isAdmin) "Find a tool" else null,
-            onFind = { showFind = true },
-            ownStart = true,
-        ) {
-            if (isAdmin && openKey == null) {
-                ServerBoard(
-                    now =
-                        DashboardNow(
-                            tiles = glance,
-                            needs = needs,
-                            alerts = hb?.alerts.orEmpty(),
-                            coming = hb?.coming.orEmpty(),
-                            calmWords = if (header == null) "Checking everything…" else "Tower is fine. Nothing needs you",
-                            fresh = statusWords,
-                            setupCard = setupNeed?.let { need -> { ServerSetupCard(need) } },
-                            most = { mostRows(remember { FocusRequester() }) },
-                        ),
-                    query = query,
-                    listState = listState,
-                    status = lineStatus,
-                    onOpen = openLineNow,
-                    onHealth = openHealth,
-                    onDownloads = { openTool(ServerTool.DOWNLOADS) },
-                    onRefresh = refreshAll,
-                    onAll = {
-                        query = ""
-                        backToList++
-                    },
-                    firstFocus = listFocus,
-                    focusOf = focusOf,
-                    modifier = Modifier.background(com.github.damontecres.wholphin.ui.theme.Glowfin.Ink).padding(top = top),
+            p == null || key.startsWith(WHO_KEY) -> {
+                personItems(ways, p, isTv, closePage)
+            }
+
+            key.startsWith(WHO_DEVICES) -> {
+                personDeviceItems(ways, p, closePage)
+            }
+
+            key.startsWith(WHO_CAN) -> {
+                personCanItems(
+                    ways = ways,
+                    p = p,
+                    libraries = toolsState.libraries,
+                    onAllowed = { toolsViewModel.toggleAllowed(p.user, it) },
+                    onLibrary = { toolsViewModel.toggleLibrary(p.user, it) },
+                    onBack = closePage,
                 )
-            } else {
-                Box(Modifier.fillMaxSize().glowfinDimmedPage()) {
-                    LazyColumn(
-                        state = listState,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(start = BenflixSpace.tvEdge, end = 28.dp, top = 8.dp, bottom = 48.dp),
-                        // (it starts under the words, so nothing scrolls through them)
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(top = top)
-                                .focusRequester(contentFocus)
-                                .focusRestorer(),
-                        content = content,
-                    )
+            }
+
+            else -> {
+                personWatchedItems(p, closePage)
+            }
+        }
+    }
+
+    val content: LazyListScope.() -> Unit = {
+        when {
+            shownTool != null -> {
+                toolPage(shownTool)
+            }
+
+            shownPart != null -> {
+                partPage(shownPart)
+            }
+
+            shownWrong != null -> {
+                val card = towerCards[shownWrong.card]
+                foundItems(ways, shownWrong, card, pressWrong, { cardsModel.load(shownWrong.card) }, closePage)
+            }
+
+            openKey?.startsWith("who") == true -> {
+                personPage(openKey)
+            }
+
+            openKey == ServerPage.WRONG.asLine().key -> {
+                wrongItems(ways, isTv, closePage)
+            }
+
+            openKey == ServerPage.BY_ITSELF.asLine().key -> {
+                byItselfItems(ways, towerCards[BY_ITSELF_CARD], pressJobs, closePage)
+            }
+
+            openKey == ServerPage.LATELY.asLine().key -> {
+                latelyItems(ways, closePage)
+            }
+
+            openKey == ServerPage.SETUP_ALL.asLine().key -> {
+                setupAllItems(ways, setupNeed != null, closePage)
+            }
+
+            openKey == ServerPage.RESTART.asLine().key -> {
+                restartItems(
+                    ways = ways,
+                    planned = plannedRestart?.let { clockWords(it) },
+                    onRestart = { askRestart = true },
+                    onCallOff = viewModel::cancelRestart,
+                    onBack = closePage,
+                )
+            }
+
+            spot == ServerSpot.TODAY -> {
+                todayItems(ways, needs, tower, disks?.sumOf { it.freeBytes }, watching, checking)
+            }
+
+            spot == ServerSpot.PEOPLE -> {
+                peopleSpotItems(ways, people, toolsState.peopleFailed, isTv, litPerson)
+            }
+
+            spot == ServerSpot.LIBRARY -> {
+                librarySpotItems(
+                    ways = ways,
+                    library = library,
+                    disks = disks,
+                    tower = tower,
+                    missing = towerCards[MISSING_CARD]?.count ?: 0,
+                    broken = carePlaytest?.broken.orEmpty().size,
+                    onScan = { viewModel.scan(null) },
+                )
+            }
+
+            else -> {
+                towerSpotItems(
+                    ways = ways,
+                    tower = tower,
+                    problem = towerProblem,
+                    harbor = harbor,
+                    drives = drives,
+                    byItself = towerCards[BY_ITSELF_CARD],
+                    crashes = towerCards[CRASHES_CARD],
+                    setupWaiting = setupNeed != null,
+                )
+            }
+        }
+    }
+
+    val path = pathOf(spot, trail)
+    val listState = listStates.getOrPut(path) { LazyListState() }
+    val scope = rememberCoroutineScope()
+    // The older pages are made of cards, which need a little air between them and the edge of a phone
+    val older = shownTool != null || shownPart != null
+    val edge =
+        when {
+            isTv -> BenflixSpace.tvEdge - SPOT_PAD
+            older -> OLD_PHONE_EDGE
+            else -> BenflixSpace.phoneEdge - SPOT_PAD
+        }
+    ServerFrame(
+        spot = spot,
+        needs = needs.size,
+        warm = needs.isNotEmpty(),
+        page = pageFocus,
+        onSpot = toSpot,
+        onWords = { if (settled) scope.launch { listState.scrollToItem(0) } },
+        onBack = { viewModel.navigationManager.goBack() },
+        modifier = modifier,
+    ) {
+        if (!isAdmin) {
+            SpotHead(if (userDto == null) "One moment…" else "Only the server's admin can see this page")
+            return@ServerFrame
+        }
+        val list: @Composable () -> Unit = {
+            key(path) {
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(if (older) 10.dp else 0.dp),
+                    contentPadding =
+                        PaddingValues(
+                            start = edge,
+                            end = if (isTv) 28.dp else edge,
+                            top = 4.dp,
+                            bottom = if (isTv) 48.dp else 96.dp,
+                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(pageFocus)
+                            .focusRestorer()
+                            .focusGroup(),
+                    content = content,
+                )
+            }
+        }
+        CompositionLocalProvider(LocalServerGo provides go) {
+            Box(Modifier.fillMaxSize().onFocusChanged { inPage = it.hasFocus }) {
+                if (isTv) {
+                    list()
+                } else {
+                    PhonePullToRefresh(refreshing = loadingParts > 0, onRefresh = refreshAll, modifier = Modifier.fillMaxSize()) { list() }
                 }
             }
         }
-    } else {
-        PhonePullToRefresh(
-            refreshing = loadingParts > 0,
-            onRefresh = refreshAll,
-            modifier = modifier.fillMaxSize().serverLookABackground(),
-        ) {
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(start = edge, end = edge, top = top + 8.dp, bottom = 96.dp),
-                modifier = Modifier.fillMaxSize(),
-                content = content,
-            )
-        }
     }
 
-    if (showFind) {
-        StringInputDialog(
-            input =
-                StringInput(
-                    title = "Find a tool",
-                    value = query,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onSubmit = {},
-                ),
-            onSave = {
-                showFind = false
-                // (Find a tool is also there while a tool is open)
-                openKey = null
-                query = it.trim()
-            },
-            onDismissRequest = { showFind = false },
-        )
-    }
     AdminTitleDialogs(adminTitle)
     ServerToolsDialogs(
         state = toolsState,
@@ -1466,68 +1028,32 @@ fun ServerStatusPage(
     }
 }
 
-private const val MANY_PROBLEMS = 3
-private const val FIRST_FOCUS_MS = 200L
-private const val TOOL_FOCUS_MS = 120L
-private const val WIDE_SMALLEST_DP = 600
+/** Tower's cards the four words read a number from */
+private const val BY_ITSELF_CARD = "byitself"
+private const val MISSING_CARD = "missing"
+private const val CRASHES_CARD = "crashes"
+
+/** The remote keeps trying to land on a page for about 5 seconds (a weak TV can take a moment to draw it) */
+private const val FOCUS_TRIES = 40
+private const val FOCUS_STEP_MS = 120L
+
+/** How long a page that is still being asked for is waited on, and the line you came from, before the page's top */
+private const val WAIT_TRIES = 12
+private const val AIM_TRIES = 6
 private const val CHORE_CHECKS = 200
+private val OLD_PHONE_EDGE = 12.dp
 
-/** The one list keeps its place under this name */
-private const val ONE_LIST = "list"
+/** Puts an older page's name on the same left line as the four words */
+private val PHONE_HEAD_IN = 10.dp
 
-/** Phones: Test drive and the Fix list, the two pieces after the list of pages */
-private const val CARDS_AFTER_LIST = 2
-
-/** Benflix: the section's name big, the server's name small, how fresh the numbers are, and Refresh */
-@Composable
-private fun PageHeader(
-    header: ServerHeader?,
-    sectionTitle: String,
-    loading: Boolean,
-    ago: String?,
-    waitingOn: Set<String>,
-    onRefresh: (() -> Unit)?,
-) {
-    val isTv = rememberIsTv()
-    val name = header?.serverName.orEmpty().ifBlank { "Glowfin" }
-    val version = header?.version?.takeIf { it.isNotBlank() }?.let { " · Jellyfin $it" } ?: ""
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "Server · $name$version",
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.Medium,
-                color = BenflixColors.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = sectionTitle,
-                fontSize = BenflixType.hero,
-                lineHeight = if (isTv) 42.sp else 36.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val status =
-                when {
-                    loading -> "Loading new numbers…"
-                    waitingOn.isNotEmpty() -> "Still checking: " + waitingOn.joinToString(", ").lowercase() + "…"
-                    else -> ago
-                }
-            status?.let {
-                Text(
-                    text = it,
-                    fontSize = BenflixType.small,
-                    color = BenflixColors.Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (onRefresh != null) SmallButton("Refresh", onClick = onRefresh)
-    }
-}
+private fun clockWords(at: Long): String =
+    java.time.Instant
+        .ofEpochMilli(at)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(
+            java.time.format.DateTimeFormatter
+                .ofPattern("h:mm a"),
+        )
 
 private fun agoText(at: Long): String? {
     if (at <= 0) return null
@@ -1541,10 +1067,6 @@ private fun agoText(at: Long): String? {
         else -> "Updated ${minutes / (60 * 24)} days ago"
     }
 }
-
-/** Benflix look A: a soft blue band across the top of the Server page, fading into the dark */
-@Composable
-private fun Modifier.serverLookABackground(): Modifier = this.background(com.github.damontecres.wholphin.ui.theme.Glowfin.Ink)
 
 @Composable
 internal fun Dot(
@@ -1686,22 +1208,6 @@ private fun LazyListScope.historyItems(history: List<WatchedEntry>?) {
 
 private const val HISTORY_SHOWN = 40
 
-/** Benflix: Scan for new stuff, the server's chores and Restart */
-private fun LazyListScope.toolItems(
-    libraries: List<BaseItemDto>?,
-    chores: List<ServerChore>?,
-    onScan: (BaseItemDto?) -> Unit,
-    onChore: (ServerChore) -> Unit,
-    onRestart: () -> Unit,
-    plannedRestart: Long?,
-    onCancelRestart: () -> Unit,
-    showScan: Boolean = true,
-    showRest: Boolean = true,
-) {
-    if (showScan) scanItems(libraries, onScan)
-    if (showRest) choreAndRestartItems(chores, onChore, onRestart, plannedRestart, onCancelRestart)
-}
-
 private fun LazyListScope.scanItems(
     libraries: List<BaseItemDto>?,
     onScan: (BaseItemDto?) -> Unit,
@@ -1725,12 +1231,9 @@ private fun LazyListScope.scanItems(
     }
 }
 
-private fun LazyListScope.choreAndRestartItems(
+private fun LazyListScope.choreItems(
     chores: List<ServerChore>?,
     onChore: (ServerChore) -> Unit,
-    onRestart: () -> Unit,
-    plannedRestart: Long?,
-    onCancelRestart: () -> Unit,
 ) {
     item { SectionTitle("Server chores") }
     when {
@@ -1756,36 +1259,6 @@ private fun LazyListScope.choreAndRestartItems(
             }
         }
     }
-    item { SectionTitle("Restart") }
-    if (plannedRestart != null) {
-        item(key = "planned-restart") {
-            val at =
-                remember(plannedRestart) {
-                    java.time.Instant
-                        .ofEpochMilli(plannedRestart)
-                        .atZone(java.time.ZoneId.systemDefault())
-                        .format(
-                            java.time.format.DateTimeFormatter
-                                .ofPattern("h:mm a"),
-                        )
-                }
-            ServerActionRow(
-                headline = "Restart planned for $at",
-                supporting = "Everyone was warned. Call it off if you changed your mind.",
-                leading = { Dot(Light.WARN) },
-                onClick = onCancelRestart,
-                actions = listOf("Call it off" to onCancelRestart),
-            )
-        }
-    }
-    item {
-        ServerActionRow(
-            headline = "Restart Jellyfin",
-            supporting = "Fixes most hiccups. You can warn everyone first.",
-            onClick = onRestart,
-            actions = listOf("Restart" to onRestart),
-        )
-    }
 }
 
 @Composable
@@ -1804,35 +1277,6 @@ internal fun ProgressLine(share: Float) {
                     .height(4.dp)
                     .background(MaterialTheme.colorScheme.primary, BenflixShapes.Pill),
         )
-    }
-}
-
-private fun LazyListScope.libraryNumberItems(library: LibraryNumbers?) {
-    item { SectionTitle("Library") }
-    item {
-        val lib = library
-        val isTv = rememberIsTv()
-        val numbers =
-            listOf(
-                (lib?.let { "${it.addedThisWeek}" }) to "added this week",
-                (lib?.let { "%,d".format(it.movies) }) to "movies",
-                (lib?.let { "%,d".format(it.shows) }) to "shows",
-                (lib?.let { "%,d".format(it.episodes) }) to "episodes",
-            )
-        if (isTv) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                numbers.forEach { (value, label) -> BigNumber(value, label, Modifier.weight(1f)) }
-            }
-        } else {
-            // Phones: two by two, so the numbers never get squashed
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                numbers.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        pair.forEach { (value, label) -> BigNumber(value, label, Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1917,7 +1361,8 @@ internal fun SectionTitle(text: String) {
         fontWeight = FontWeight.Medium,
         letterSpacing = 1.2.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp),
+        // (in line with the words on the cards)
+        modifier = Modifier.padding(start = if (rememberIsTv()) SPOT_PAD else 4.dp, top = 18.dp, bottom = 4.dp),
     )
 }
 
@@ -1936,29 +1381,6 @@ private fun StatusChip(
                 .background(color.copy(alpha = 0.16f), BenflixShapes.Pill)
                 .padding(horizontal = 10.dp, vertical = 3.dp),
     )
-}
-
-@Composable
-private fun BigNumber(
-    value: String?,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .background(ServerCardColor, BenflixShapes.Card)
-                .padding(12.dp),
-    ) {
-        // Benflix: a dash while the number is still loading
-        Text(
-            text = value ?: "–",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = BenflixType.rowName,
-            color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
-        )
-        Text(text = label, fontSize = BenflixType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /** Benflix: a bar showing how full a disk is, gold with a warning when it's nearly full */

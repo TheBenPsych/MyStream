@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -39,12 +40,17 @@ import org.json.JSONObject
 import timber.log.Timber
 import javax.inject.Inject
 
+/** Opens the page a Tower card's button names (see ServerMap.go) */
+internal val LocalServerGo = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** One button on a Tower card: its words and what to tell Tower when it is pressed */
 data class TowerCardAction(
     val label: String,
     val act: String,
     /** Tower's question before a big one ("Update Tower's apps now?"): nothing happens until you say yes */
     val ask: String? = null,
+    /** The page this button opens instead (see ServerMap.go); "today" is the Server page's first page */
+    val go: String? = null,
 )
 
 data class TowerCardRow(
@@ -54,13 +60,16 @@ data class TowerCardRow(
     val actions: List<TowerCardAction>,
     /** A page inside Jellyfin's own dashboard (like "#/dashboard/logs") this row can open, on phones */
     val link: String? = null,
-    /** Server > Health's "Last 24 hours": readings oldest first, null where there's none, drawn as a small line */
+    /** How Tower is doing, "Last 24 hours": readings oldest first, null where there's none, drawn as a small line */
     val spark: List<Float?>? = null,
     /** Ben 2026-12-09: a row's own text to copy for Claude (a device check's report), phones only */
     val copy: String? = null,
     val copyLabel: String? = null,
     /** A small heading above this row, when it starts a group of its own (Game streaming's "Rules") */
     val head: String? = null,
+    /** One of the jobs Tower does by itself: whether it is switched on, and the page about it */
+    val on: Boolean? = null,
+    val go: String? = null,
 )
 
 /**
@@ -82,14 +91,22 @@ data class TowerCard(
     /** Batch list 1 (E2): one web address to open (phones only), like the Fix list's "Send to Claude" */
     val url: String? = null,
     val urlLabel: String? = null,
+    /** How many things the card is about (Missing episodes) */
+    val count: Int = 0,
 )
 
 private fun JSONArray?.cardActions(): List<TowerCardAction> =
     this
         ?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
         .orEmpty()
-        .map { TowerCardAction(it.optString("label"), it.optString("do"), it.optString("ask").takeIf { q -> q.isNotBlank() }) }
-        .filter { it.label.isNotBlank() && it.act.isNotBlank() }
+        .map {
+            TowerCardAction(
+                label = it.optString("label"),
+                act = it.optString("do"),
+                ask = it.optString("ask").takeIf { q -> q.isNotBlank() },
+                go = it.optString("go").takeIf { g -> g.isNotBlank() },
+            )
+        }.filter { it.label.isNotBlank() && (it.act.isNotBlank() || it.go != null) }
 
 private fun cardOf(j: JSONObject): TowerCard =
     TowerCard(
@@ -115,12 +132,15 @@ private fun cardOf(j: JSONObject): TowerCard =
                         it.optString("copy").takeIf { c -> c.isNotBlank() },
                         it.optString("copy_label").takeIf { c -> c.isNotBlank() },
                         it.optString("head").takeIf { h -> h.isNotBlank() },
+                        if (it.has("on")) it.optBoolean("on") else null,
+                        it.optString("go").takeIf { g -> g.isNotBlank() },
                     )
                 },
         copy = j.optString("copy").takeIf { it.isNotBlank() },
         copyLabel = j.optString("copy_label").takeIf { it.isNotBlank() },
         url = j.optString("url").takeIf { it.startsWith("https://") },
         urlLabel = j.optString("url_label").takeIf { it.isNotBlank() },
+        count = j.optInt("count"),
     )
 
 internal fun towerLight(word: String): Light =
@@ -215,7 +235,14 @@ private fun TowerCardRows(
     val isTv = rememberIsTv()
     val context = LocalContext.current
     var asking by remember { mutableStateOf<TowerCardAction?>(null) }
-    val press: (TowerCardAction) -> Unit = { a -> if (a.ask != null) asking = a else viewModel.press(name, a) }
+    val go = LocalServerGo.current
+    val press: (TowerCardAction) -> Unit = { a ->
+        when {
+            a.go != null -> go(a.go)
+            a.ask != null -> asking = a
+            else -> viewModel.press(name, a)
+        }
+    }
     asking?.let { a ->
         ConfirmDialog(
             title = a.label,
@@ -319,7 +346,7 @@ private fun TowerCardRows(
     }
 }
 
-/** A small line graph (Server > Health's "Last 24 hours"): oldest on the left, gaps where Tower had no reading */
+/** A small line graph (How Tower is doing, "Last 24 hours"): oldest on the left, gaps where Tower had no reading */
 @Composable
 private fun SparkLine(points: List<Float?>) {
     val have = points.filterNotNull()
