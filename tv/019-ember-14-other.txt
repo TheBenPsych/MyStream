@@ -1,0 +1,13 @@
+  [96,48][464,113] Whisperwood
+  [96,113][317,151] Day 26, winter
+  [1433,48][1487,108] 27
+  [1410,108][1487,146] Food
+  [1551,48][1611,108] 60
+  [1539,108][1611,146] Gold
+  [1663,48][1824,108] Ember
+  [1692,108][1824,146] Hatched
+  [236,668][508,713] Look, the egg!
+  [236,713][1824,812] CRACK! The egg hatches on the road! A tiny dragon blinks up at you. You name her Ember.
+  [96,859][451,902] Ember comes along
+* [1324,832][1824,928] 
+  [1356,858][1792,903] Go on

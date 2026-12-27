@@ -1,0 +1,22 @@
+  [96,88][640,173] Pick your party
+  [244,478][358,528] demo
+  [191,528][410,566] Human, healer
+  [690,478][790,528] Theo
+  [663,528][818,566] Elf, ranger
+  [1125,462][1235,512] Ketta
+  [1092,512][1268,550] Dwarf, bard
+  [1097,550][1263,583] Comes along
+  [1571,462][1671,512] Rosa
+  [1487,512][1754,550] Human, merchant
+  [1538,550][1704,583] Comes along
+  [96,668][1223,764] Press OK on someone to change their look or what they are good at.
+  [710,806][946,851] Trip
+  [966,811][1209,846] About 30 minutes
+  [1293,806][1669,851] Level
+  [1689,811][1792,846] Normal
+* [96,780][658,876] 
+  [128,806][626,851] Set off
+  [128,918][538,963] Pet
+  [558,923][626,958] Hoot
+  [710,918][1003,963] Cart
+  [1023,923][1209,958] Trusty wagon

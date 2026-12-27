@@ -1,0 +1,12 @@
+  [96,120][674,235] Ember Road
+  [96,251][1376,350] Carry a dragon's egg across the kingdom and keep it warm. Everyone takes turns deciding what to do.
+  [96,366][483,404] Your best trip: 505 points
+  [128,592][918,637] New trip
+  [128,704][809,749] Endings
+  [829,709][918,744] 1 of 13
+  [128,816][804,861] Creatures
+  [824,821][918,856] 5 of 20
+  [128,928][918,973] How to play
+* [96,452][950,552] 
+  [128,483][562,521] Carry on the last trip
+  [582,485][918,520] Day 2, Hearthvale Fields

@@ -1,0 +1,13 @@
+  [44,167][450,228] The Star Bridge
+  [44,228][342,274] Day 16, summer
+  [771,167][827,226] 93
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [977,167][1036,226] 10
+  [972,226][1036,266] Egg
+  [189,953][1036,1067] demo, what about the stone warden?
+  [189,1067][1036,1220] A stone giant covered in moss, with glowing blue eyes. It hasn't moved in centuries.
+  [83,1298][997,1353] Talk
+  [83,1450][997,1505] Cast a spell
+  [83,1602][997,1657] Look at something else

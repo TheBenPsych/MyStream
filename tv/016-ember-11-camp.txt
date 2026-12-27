@@ -1,0 +1,15 @@
+  [96,48][606,113] Camp for the night
+  [96,113][298,151] Day 8, spring
+  [1376,48][1461,108] 155
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1765,48][1824,108] 10
+  [1637,108][1824,146] Egg warmth
+  [96,668][294,713] By the fire
+  [96,713][1824,839] You make camp. Ketta tells the tale of a mighty ship called the Unsinkable that hit a mountain of ice. Two young lovers from different worlds clung to a floating door. "There was room for both of them on that door," Rosa grumbles. Everyone argues about it for an hour.
+  [96,886][362,929] Everyone rests
+  [410,886][880,929] The egg warms by the fire
+  [928,886][1173,929] Magic is calm
+* [1324,859][1824,955] 
+  [1356,885][1792,930] Pack up and go on

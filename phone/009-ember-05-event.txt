@@ -1,0 +1,16 @@
+  [44,167][496,228] The Flooded Ford
+  [44,228][290,274] Day 3, spring
+  [742,167][827,226] 210
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [1006,167][1036,226] 8
+  [972,226][1036,266] Egg
+  [189,953][605,1008] demo, you decide
+  [189,1008][1036,1161] Spring rains have flooded the ford. Brown water rushes over the stepping stones. The cart will have trouble here.
+  [83,1239][785,1294] Drive straight across
+  [810,1245][997,1288] Might work
+  [83,1391][997,1446] Wait a day for the water to drop
+  [83,1547][997,1593] Pay a farmer to pull you across (5 gold)
+  [83,1695][869,1750] Cast Float on the cart
+  [894,1701][997,1744] Magic

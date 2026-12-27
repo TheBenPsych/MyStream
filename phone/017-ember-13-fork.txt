@@ -1,0 +1,8 @@
+  [189,167][698,234] demo, which way?
+  [189,234][991,280] Every road leads to Ember Peak in the end.
+  [88,679][507,734] The Grimfang Hills
+  [88,734][628,780] Short and dangerous, 40 miles
+  [88,1208][380,1263] Mirewisp Fen
+  [88,1263][623,1309] Strange and magical, 50 miles
+  [88,1737][308,1792] Shellback
+  [88,1792][515,1838] Long and calm, 60 miles

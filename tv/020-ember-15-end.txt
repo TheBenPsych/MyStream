@@ -1,0 +1,18 @@
+  [96,48][700,113] A Dragon of Your Own
+  [96,113][473,151] The Ashen Steps, day 34
+  [1697,48][1824,108] 1,955
+  [1543,108][1824,146] Points, a new best
+  [200,640][294,680] demo
+  [200,680][408,713] The Shell Game
+  [626,640][709,680] Theo
+  [626,680][847,713] The River of Fire
+  [1051,640][1145,680] Ketta
+  [1051,680][1170,713] Our bard
+  [200,748][283,788] Rosa
+  [200,788][384,821] Our merchant
+  [96,850][1348,1028] Little Ember hatched on the road and has followed you every step. At the peak, Cinderwing nuzzles her baby... then nudges her back toward you. "She chose you," the great dragon says. You go home with a dragon of your own.
+* [1404,630][1824,726] 
+  [1436,656][1792,701] Go again
+  [1436,756][1792,801] Read the journal
+  [1436,856][1792,901] Leave a marker
+  [1436,956][1792,1001] Done

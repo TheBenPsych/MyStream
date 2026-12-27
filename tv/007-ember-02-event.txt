@@ -1,0 +1,13 @@
+  [96,48][603,113] A Hungry Stranger
+  [96,113][297,151] Day 2, spring
+  [1379,48][1461,108] 219
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1797,48][1824,108] 7
+  [1637,108][1824,146] Egg warmth
+  [236,668][572,713] demo, you decide
+  [236,713][1824,812] An old figure in a ragged cloak sits by the road, holding out a wooden bowl. "Spare a little bread for a poor traveller?"
+  [1002,858][1792,903] Walk on by
+* [96,832][950,928] 
+  [128,858][918,903] Share your food

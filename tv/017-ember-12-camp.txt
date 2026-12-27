@@ -1,0 +1,15 @@
+  [96,48][606,113] Camp for the night
+  [96,113][343,151] Day 10, summer
+  [1379,48][1461,108] 137
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1765,48][1824,108] 10
+  [1637,108][1824,146] Egg warmth
+  [96,668][294,713] By the fire
+  [96,713][1824,863] You make camp. Rosa tells the tale of a boy who made friends with a lost little star-creature with a glowing finger. They hid it in a closet among the toys, and it rode off to the moon on his flying cart. "Home," Rosa whispers, pointing to the sky.
+  [96,910][362,953] Everyone rests
+  [410,910][880,953] The egg warms by the fire
+  [928,910][1173,953] Magic is calm
+* [1324,883][1824,979] 
+  [1356,909][1792,954] Pack up and go on

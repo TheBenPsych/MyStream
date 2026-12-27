@@ -1,0 +1,27 @@
+  [96,56][404,121] The journal
+  [96,153][476,193] Day 11: The White Stag
+  [96,205][736,245] Day 12: Made camp in Glowcap Hollow.
+  [96,257][660,297] Day 13: Arrived at The Sprite Ring.
+  [96,309][794,349] Day 13: Took the road into Frostgiant Vale.
+  [96,361][728,401] Day 14: Made camp in Frostgiant Vale.
+  [96,413][562,453] Day 15: A Shadow in the Sky
+  [96,465][726,505] Day 16: Made camp in Frostgiant Vale.
+  [96,517][487,557] Day 17: The Frozen Pass
+  [96,569][727,609] Day 18: Made camp in Frostgiant Vale.
+  [96,621][723,661] Day 20: Arrived at The Sleeping Giant.
+  [96,673][772,713] Day 20: Took the road into Whisperwood.
+  [96,725][700,765] Day 21: Made camp in Whisperwood.
+  [988,153][1409,193] Day 22: A Dwarf in a Hole
+  [988,205][1593,245] Day 23: Made camp in Whisperwood.
+  [988,257][1378,297] Day 25: The Troll Bridge
+  [988,309][1632,349] Day 26: The egg hatched. Hello, Ember!
+  [988,361][1606,401] Day 27: Arrived at Granny Moss's Hut.
+  [988,413][1706,453] Day 27: Took the road into The Ashen Steps.
+  [988,465][1382,505] Day 29: The Grey Riders
+  [988,517][1638,557] Day 30: Made camp in The Ashen Steps.
+  [988,569][1391,609] Day 32: The River of Fire
+  [988,621][1373,661] Day 33: The Shell Game
+  [988,673][1500,713] Day 34: Arrived at Ember Peak.
+  [988,725][1819,765] Day 34: The journey ended: A Dragon of Your Own.
+* [96,925][516,1021] 
+  [260,951][352,996] Back

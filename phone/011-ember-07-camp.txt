@@ -1,0 +1,16 @@
+  [44,167][532,228] Camp for the night
+  [44,228][291,274] Day 6, spring
+  [744,167][827,226] 183
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [977,167][1036,226] 10
+  [972,226][1036,266] Egg
+  [44,953][289,1008] By the fire
+  [44,1008][1036,1317] demo's fever is getting worse.
+You make camp. Ketta tells the tale of a wise old mouse who travelled into a giant's house to rescue his friend from a cat, riding a toy boat down the drain. Nobody is sure if this is a real story or Ketta made it up just now.
+  [44,1356][678,1408] Demo took herbs for the fever
+  [44,1408][365,1460] Everyone rests
+  [424,1408][998,1460] The egg warms by the fire
+  [44,1460][345,1512] Magic is calm
+  [83,1585][997,1640] Pack up and go on

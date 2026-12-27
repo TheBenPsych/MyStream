@@ -1,0 +1,9 @@
+  [236,56][748,126] Theo, which way?
+  [236,126][945,166] Every road leads to Ember Peak in the end.
+  [720,669][1061,714] The Grimfang Hills
+  [720,714][1170,752] Short and dangerous, 40 miles
+  [1308,661][1655,714] Silverlake Shore
+  [1308,714][1664,752] Long and calm, 60 miles
+* [96,224][648,776] 
+  [132,661][475,714] Glowcap Hollow
+  [132,714][579,752] Strange and magical, 50 miles

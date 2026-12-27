@@ -1,0 +1,16 @@
+  [44,167][450,228] The Star Bridge
+  [44,228][342,274] Day 16, summer
+  [771,167][827,226] 93
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [977,167][1036,226] 10
+  [972,226][1036,266] Egg
+  [189,953][575,1008] demo, where to?
+  [189,1008][1036,1317] Between two floating islands stretches a bridge made of starlight. A griffin nests on a rock spire. A skywhale drifts past below, singing. A stone warden with glowing eyes guards the start of the bridge.
+  [83,1395][997,1450] The stone warden
+  [83,1547][997,1602] The griffin
+  [83,1699][997,1754] The skywhale
+  [83,1851][997,1906] The star bridge
+  [83,2003][997,2058] Move on
+  [83,2155][997,2210] Party and bag

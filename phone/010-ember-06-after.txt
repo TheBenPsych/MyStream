@@ -1,0 +1,12 @@
+  [44,167][496,228] The Flooded Ford
+  [44,228][293,274] Day 4, spring
+  [742,167][827,226] 201
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [1006,167][1036,226] 8
+  [972,226][1036,266] Egg
+  [189,953][1036,1067] demo picked: Wait a day for the water to drop
+  [189,1067][1036,1168] You camp on the bank. By morning the water is low enough to cross easily.
+  [44,1207][331,1259] A day passes
+  [83,1332][997,1387] Go on

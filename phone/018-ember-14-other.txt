@@ -1,0 +1,12 @@
+  [44,167][381,228] Mirewisp Fen
+  [44,228][313,274] Day 26, winter
+  [667,167][724,226] 38
+  [641,226][724,266] Food
+  [758,167][844,226] 130
+  [767,226][844,266] Gold
+  [878,167][1036,226] Ember
+  [897,226][1036,266] Hatched
+  [189,953][524,1008] Look, the egg!
+  [189,1008][1036,1161] CRACK! The egg hatches on the road! A tiny dragon blinks up at you. You name her Ember.
+  [44,1200][475,1252] Ember comes along
+  [83,1325][997,1380] Go on

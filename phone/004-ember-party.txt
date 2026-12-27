@@ -1,0 +1,19 @@
+  [44,167][553,247] Pick your party
+  [235,331][362,386] demo
+  [235,386][483,429] Human, healer
+  [235,556][373,611] Lindel
+  [235,611][644,654] Elf, ranger. Comes along
+  [235,781][357,836] Ketta
+  [235,836][673,879] Dwarf, bard. Comes along
+  [235,1006][325,1061] Ada
+  [235,1061][772,1104] Human, merchant. Comes along
+  [44,1186][1036,1281] Tap someone to change their look or what they are good at.
+  [83,1352][997,1407] Set off
+  [83,1509][678,1564] Trip
+  [703,1515][997,1558] About 30 minutes
+  [83,1666][845,1721] Level
+  [870,1672][997,1715] Normal
+  [83,1823][889,1878] Pet
+  [914,1829][997,1872] Hoot
+  [83,1980][744,2035] Cart
+  [769,1986][997,2029] Trusty wagon

@@ -1,0 +1,33 @@
+{
+ "mode": "phone",
+ "steps": [
+  "screen login-1: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | Next",
+  "screen typed-server: What's your server address? | Like 192.168.1.105:8096 or myserver.duckdns.org | https://demo.jellyfin.org/stable | Next",
+  "sign-in screen: Home | What fits tonight | Choose your rows | Keep watching | Pioneer One | S1 \u00b7 E3 \u00b7 30 min left | The Great Train Robbery | 11 min left | My List | Dracula | Pioneer One | The Boy in the Plastic Bubble | Jungle Book | Top 10 this week | King Lear | Night of the Living Dead | Search | Home | Movies",
+  "signed in",
+  "welcome setup: didn't open (this account already did it)",
+  "screen EMBER-title: Ember Road | Carry a dragon's egg across the kingdom and keep it warm. Everyone takes turns deciding what to do. | Your best trip: 505 points | Carry on the last trip | Day 1, Hearthvale Fields | New trip | Endings | 1 of 13 | Creatures | 5 of 20 | How to play",
+  "screen EMBER-party: Pick your party | demo | Human, healer | Lindel | Elf, ranger. Comes along | Ketta | Dwarf, bard. Comes along | Ada | Human, merchant. Comes along | Tap someone to change their look or what they are good at. | Set off | Trip | About 30 minutes | Level | Normal | Pet | Hoot | Cart | Trusty wagon",
+  "screen EMBER-01-road: Hearthvale Fields | Day 1, spring. 40 miles to go here. | 228 | Food | 70 | Gold | 8 | Egg | demo, what now? | Golden farmland and sleepy villages. Home. | Keep going | Until something happens | Make camp | Rest, and warm the egg | Slow down | Everyone stays healthier | Party and bag",
+  "screen EMBER-02-event: A Hungry Stranger | Day 2, spring | 219 | Food | 70 | Gold | 8 | Egg | demo, you decide | An old figure in a ragged cloak sits by the road, holding out a wooden bowl. \"Spare a little bread for a poor traveller?\" | Share your food | Walk on by",
+  "screen EMBER-03-after: A Hungry Stranger | Day 2, spring | 219 | Food | 70 | Gold | 8 | Egg | demo picked: Walk on by | You pass by. The stranger watches you go. | Go on",
+  "screen EMBER-04-road: Hearthvale Fields | Day 2, spring. 29 miles to go here. | 219 | Food | 70 | Gold | 8 | Egg | demo, what now? | Golden farmland and sleepy villages. Home. | Keep going | Until something happens | Make camp | Rest, and warm the egg | Slow down | Everyone stays healthier | Party and bag",
+  "screen EMBER-05-event: The Flooded Ford | Day 3, spring | 210 | Food | 70 | Gold | 8 | Egg | demo, you decide | Spring rains have flooded the ford. Brown water rushes over the stepping stones. The cart will have trouble here. | Drive straight across | Might work | Wait a day for the water to drop | Pay a farmer to pull yo",
+  "screen EMBER-06-after: The Flooded Ford | Day 4, spring | 201 | Food | 70 | Gold | 8 | Egg | demo picked: Wait a day for the water to drop | You camp on the bank. By morning the water is low enough to cross easily. | A day passes | Go on",
+  "screen EMBER-07-camp: Camp for the night | Day 6, spring | 183 | Food | 70 | Gold | 10 | Egg | By the fire | demo's fever is getting worse.\nYou make camp. Ketta tells the tale of a wise old mouse who travelled into a giant's house to rescue his friend from a cat, riding a toy boat down the drain. Nobody is sure if this i",
+  "screen EMBER-08-stop: The Old Mill | Day 7, spring | 174 | Food | 70 | Gold | 10 | Egg | demo, where to? | The old mill at the edge of Hearthvale creaks in the wind. Miller Bram waves from the doorway with flour on his nose. Sacks of grain lean against the wall, the water wheel is stuck, and a huge millstone sits in the ",
+  "screen EMBER-09-fork: demo, which way? | Every road leads to Ember Peak in the end. | The Skyshard Isles | Strange and magical, 50 miles | The Ironroot Mountains | Short and dangerous, 45 miles | Shellback | Long and calm, 60 miles",
+  "screen EMBER-10-camp: Camp for the night | Day 8, spring | 165 | Food | 70 | Gold | 10 | Egg | By the fire | You make camp. Ketta tells the tale of an ogre who just wanted his swamp back. He rescued a princess from a dragon, with a donkey who never stopped talking, and it turned out the princess was an ogre too, at night",
+  "screen EMBER-11-stop: The Star Bridge | Day 16, summer | 93 | Food | 70 | Gold | 10 | Egg | demo, where to? | Between two floating islands stretches a bridge made of starlight. A griffin nests on a rock spire. A skywhale drifts past below, singing. A stone warden with glowing eyes guards the start of the bridge. | The st",
+  "screen EMBER-12-thing: The Star Bridge | Day 16, summer | 93 | Food | 70 | Gold | 10 | Egg | demo, what about the stone warden? | A stone giant covered in moss, with glowing blue eyes. It hasn't moved in centuries. | Talk | Cast a spell | Look at something else",
+  "screen EMBER-13-fork: demo, which way? | Every road leads to Ember Peak in the end. | The Grimfang Hills | Short and dangerous, 40 miles | Mirewisp Fen | Strange and magical, 50 miles | Shellback | Long and calm, 60 miles",
+  "screen EMBER-14-other: Mirewisp Fen | Day 26, winter | 38 | Food | 130 | Gold | Ember | Hatched | Look, the egg! | CRACK! The egg hatches on the road! A tiny dragon blinks up at you. You name her Ember. | Ember comes along | Go on",
+  "screen EMBER-15-end: First Flight | The Ashen Steps, day 45 | 1,941 | Points, a new best | At the top of the peak, Ember sees her mother for the first time. She looks back at you, spreads her tiny wings and jumps. She flies! Every spring after that, a dragon circles over Hearthvale to say hello, a little bigger each yea",
+  "pages seen: after, camp, end, event, fork, other, road, stop, thing",
+  "screen EMBER-party-and-bag: The journal | Day 1: Set out from Hearthvale with the dragon egg. | Day 2: A Hungry Stranger | Day 4: The Flooded Ford | Day 5: Night Watch | Day 6: Made camp in Hearthvale Fields. | Day 7: Arrived at The Old Mill. | Day 7: Took the road into The Skyshard Isles. | Day 8: Made camp in The Skyshard Is"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": [],
+ "welcome": "not shown"
+}

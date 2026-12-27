@@ -1,0 +1,18 @@
+  [96,48][570,113] Hearthvale Fields
+  [96,113][617,151] Day 1, spring. 40 miles to go here.
+  [1378,48][1461,108] 228
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1795,48][1824,108] 8
+  [1637,108][1824,146] Egg warmth
+  [236,668][567,713] demo, what now?
+  [236,713][1089,761] Golden farmland and sleepy villages. Home.
+  [1002,822][1444,867] Make camp
+  [1464,827][1792,862] Rest, and warm the egg
+* [96,796][950,892] 
+  [128,822][552,867] Keep going
+  [572,827][918,862] Until something happens
+  [128,922][560,967] Slow down
+  [580,927][918,962] Everyone stays healthier
+  [1002,922][1792,967] Party and bag

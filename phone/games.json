@@ -1,0 +1,143 @@
+{
+ "mode": "phone",
+ "games": [
+  {
+   "game": "EMBER",
+   "kind": "adventure",
+   "shots": [
+    {
+     "n": 3,
+     "name": "title",
+     "file": [
+      "003-ember-title.png"
+     ]
+    },
+    {
+     "n": 4,
+     "name": "party",
+     "file": [
+      "004-ember-party.png"
+     ]
+    },
+    {
+     "n": 5,
+     "name": "01-road",
+     "file": [
+      "005-ember-01-road.png"
+     ]
+    },
+    {
+     "n": 6,
+     "name": "02-event",
+     "file": [
+      "006-ember-02-event.png"
+     ]
+    },
+    {
+     "n": 7,
+     "name": "03-after",
+     "file": [
+      "007-ember-03-after.png"
+     ]
+    },
+    {
+     "n": 8,
+     "name": "04-road",
+     "file": [
+      "008-ember-04-road.png"
+     ]
+    },
+    {
+     "n": 9,
+     "name": "05-event",
+     "file": [
+      "009-ember-05-event.png"
+     ]
+    },
+    {
+     "n": 10,
+     "name": "06-after",
+     "file": [
+      "010-ember-06-after.png"
+     ]
+    },
+    {
+     "n": 11,
+     "name": "07-camp",
+     "file": [
+      "011-ember-07-camp.png"
+     ]
+    },
+    {
+     "n": 12,
+     "name": "08-stop",
+     "file": [
+      "012-ember-08-stop.png"
+     ]
+    },
+    {
+     "n": 13,
+     "name": "09-fork",
+     "file": [
+      "013-ember-09-fork.png"
+     ]
+    },
+    {
+     "n": 14,
+     "name": "10-camp",
+     "file": [
+      "014-ember-10-camp.png"
+     ]
+    },
+    {
+     "n": 15,
+     "name": "11-stop",
+     "file": [
+      "015-ember-11-stop.png"
+     ]
+    },
+    {
+     "n": 16,
+     "name": "12-thing",
+     "file": [
+      "016-ember-12-thing.png"
+     ]
+    },
+    {
+     "n": 17,
+     "name": "13-fork",
+     "file": [
+      "017-ember-13-fork.png"
+     ]
+    },
+    {
+     "n": 18,
+     "name": "14-other",
+     "file": [
+      "018-ember-14-other.png"
+     ]
+    },
+    {
+     "n": 19,
+     "name": "15-end",
+     "file": [
+      "019-ember-15-end.png"
+     ]
+    },
+    {
+     "n": 20,
+     "name": "party-and-bag",
+     "file": [
+      "020-ember-party-and-bag.png"
+     ]
+    }
+   ],
+   "notes": [
+    "pages seen: after, camp, end, event, fork, other, road, stop, thing"
+   ]
+  }
+ ],
+ "problems": [],
+ "crashes": [],
+ "remote": []
+}

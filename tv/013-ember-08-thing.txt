@@ -1,0 +1,15 @@
+  [96,48][417,113] The Old Mill
+  [96,113][298,151] Day 5, spring
+  [1378,48][1461,108] 182
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1797,48][1824,108] 7
+  [1637,108][1824,146] Egg warmth
+  [236,668][830,713] demo, what about Miller Bram?
+  [236,713][1824,812] A round, cheerful man covered in flour. He keeps glancing at the stuck water wheel.
+  [1002,858][1792,903] Use something
+* [96,832][950,928] 
+  [128,858][918,903] Talk
+  [128,958][918,1003] Cast a spell
+  [1002,958][1792,1003] Look at something else

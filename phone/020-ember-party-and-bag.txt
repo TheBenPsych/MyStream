@@ -1,0 +1,24 @@
+  [44,167][361,234] The journal
+  [44,273][1036,374] Day 1: Set out from Hearthvale with the dragon egg.
+  [44,413][559,462] Day 2: A Hungry Stranger
+  [44,501][535,550] Day 4: The Flooded Ford
+  [44,589][435,638] Day 5: Night Watch
+  [44,677][845,726] Day 6: Made camp in Hearthvale Fields.
+  [44,765][643,814] Day 7: Arrived at The Old Mill.
+  [44,853][948,902] Day 7: Took the road into The Skyshard Isles.
+  [44,941][869,990] Day 8: Made camp in The Skyshard Isles.
+  [44,1029][592,1078] Day 9: A Shadow in the Sky
+  [44,1117][891,1166] Day 10: Made camp in The Skyshard Isles.
+  [44,1205][571,1254] Day 11: Moonleaf Meadow
+  [44,1293][888,1342] Day 12: Made camp in The Skyshard Isles.
+  [44,1381][664,1430] Day 13: The Gap Between Isles
+  [44,1469][891,1518] Day 14: Made camp in The Skyshard Isles.
+  [44,1557][745,1606] Day 16: Arrived at The Star Bridge.
+  [44,1645][856,1694] Day 16: Took the road into Mirewisp Fen.
+  [44,1733][647,1782] Day 17: The Dragon in the Net
+  [44,1821][776,1870] Day 18: Made camp in Mirewisp Fen.
+  [44,1909][549,1958] Day 20: Follow the Lights
+  [44,1997][774,2046] Day 21: Made camp in Mirewisp Fen.
+  [44,2085][598,2134] Day 23: The Goose of Doom
+  [44,2173][777,2222] Day 24: Made camp in Mirewisp Fen.
+  [44,2261][831,2310] Day 26: The egg hatched. Hello, Ember!

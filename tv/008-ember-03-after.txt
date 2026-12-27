@@ -1,0 +1,14 @@
+  [96,48][603,113] A Hungry Stranger
+  [96,113][297,151] Day 2, spring
+  [1374,48][1461,108] 209
+  [1384,108][1461,146] Food
+  [1526,48][1585,108] 70
+  [1513,108][1585,146] Gold
+  [1797,48][1824,108] 7
+  [1637,108][1824,146] Egg warmth
+  [236,668][808,713] demo picked: Share your food
+  [236,713][1824,812] You fill the bowl. The stranger smiles a strange, sharp smile. "Kindness travels faster than you think."
+  [96,859][242,902] -10 food
+  [290,859][462,902] Spirits up
+* [1324,832][1824,928] 
+  [1356,858][1792,903] Go on

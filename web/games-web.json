@@ -1,0 +1,188 @@
+{
+ "started": "2026-12-27T04:35:53.906Z",
+ "games": [
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "001-tv-GAMES-PAGE-games.jpg",
+     "cut": [
+      "Two posters. Is the second one rated higher or lower on IMDb"
+     ],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "002-tv-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [
+      "Two posters. Is the second one rated higher or lower on IMDb"
+     ],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "003-tv-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [
+      "Two posters. Is the second one rated higher or lower on IMDb"
+     ],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "004-tv-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [
+      "Two posters. Is the second one rated higher or lower on IMDb"
+     ],
+     "covered": [],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "computer",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "005-computer-GAMES-PAGE-games.jpg",
+     "cut": [],
+     "covered": [],
+     "small": []
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "006-computer-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [],
+     "covered": [
+      "Timeline under div.kick",
+      "60-second blitz under div.kick",
+      "Guess the movie under div.kick",
+      "Higher or Lower under div.info"
+     ],
+     "small": []
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "007-computer-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [],
+     "covered": [
+      "Timeline under div.kick",
+      "60-second blitz under div.kick",
+      "Guess the movie under div.kick",
+      "Higher or Lower under div.info"
+     ],
+     "small": []
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "008-computer-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [],
+     "covered": [
+      "Timeline under div.kick",
+      "60-second blitz under div.kick",
+      "Guess the movie under div.kick",
+      "Higher or Lower under div.info"
+     ],
+     "small": []
+    }
+   ],
+   "notes": []
+  },
+  {
+   "size": "phone",
+   "game": "GAMES_PAGE",
+   "kind": "Games page",
+   "shots": [
+    {
+     "name": "games",
+     "file": "009-phone-GAMES-PAGE-games.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-1",
+     "file": "010-phone-GAMES-PAGE-games-scroll-1.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-2",
+     "file": "011-phone-GAMES-PAGE-games-scroll-2.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    },
+    {
+     "name": "games-scroll-3",
+     "file": "012-phone-GAMES-PAGE-games-scroll-3.jpg",
+     "cut": [],
+     "covered": [],
+     "small": [
+      "Report this page (42x26)"
+     ]
+    }
+   ],
+   "notes": []
+  }
+ ],
+ "problems": [
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "type": "words cut off",
+   "text": "games: Two posters. Is the second one rated higher or lower on IMDb"
+  },
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "type": "words cut off",
+   "text": "games-scroll-1: Two posters. Is the second one rated higher or lower on IMDb"
+  },
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "type": "words cut off",
+   "text": "games-scroll-2: Two posters. Is the second one rated higher or lower on IMDb"
+  },
+  {
+   "size": "tv",
+   "game": "GAMES_PAGE",
+   "type": "words cut off",
+   "text": "games-scroll-3: Two posters. Is the second one rated higher or lower on IMDb"
+  },
+  {
+   "size": "computer",
+   "game": "GAMES_PAGE",
+   "type": "button covered",
+   "text": "games-scroll-1: Timeline under div.kick | 60-second blitz under div.kick | Guess the movie under div.kick | Higher or Lower under div.info"
+  },
+  {
+   "size": "computer",
+   "game": "GAMES_PAGE",
+   "type": "button covered",
+   "text": "games-scroll-2: Timeline under div.kick | 60-second blitz under div.kick | Guess the movie under div.kick | Higher or Lower under div.info"
+  },
+  {
+   "size": "computer",
+   "game": "GAMES_PAGE",
+   "type": "button covered",
+   "text": "games-scroll-3: Timeline under div.kick | 60-second blitz under div.kick | Guess the movie under div.kick | Higher or Lower under div.info"
+  }
+ ]
+}

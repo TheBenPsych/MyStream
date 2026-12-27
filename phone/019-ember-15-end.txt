@@ -1,0 +1,17 @@
+  [44,167][324,228] First Flight
+  [44,228][496,274] The Ashen Steps, day 45
+  [909,167][1036,226] 1,941
+  [739,226][1036,266] Points, a new best
+  [44,953][1036,1210] At the top of the peak, Ember sees her mother for the first time. She looks back at you, spreads her tiny wings and jumps. She flies! Every spring after that, a dragon circles over Hearthvale to say hello, a little bigger each year.
+  [172,1256][288,1305] demo
+  [172,1305][444,1345] The Spore Storm
+  [172,1384][300,1433] Lindel
+  [172,1433][352,1473] Our ranger
+  [172,1512][285,1561] Ketta
+  [172,1561][320,1601] Our bard
+  [172,1640][253,1689] Ada
+  [172,1689][397,1729] Our merchant
+  [83,1800][997,1855] Go again
+  [83,1952][997,2007] Read the journal
+  [83,2104][997,2159] Leave a marker
+  [83,2256][997,2311] Done

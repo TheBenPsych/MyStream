@@ -1,0 +1,14 @@
+  [44,167][532,228] Camp for the night
+  [44,228][292,274] Day 8, spring
+  [744,167][827,226] 165
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [977,167][1036,226] 10
+  [972,226][1036,266] Egg
+  [44,953][289,1008] By the fire
+  [44,1008][1036,1317] You make camp. Ketta tells the tale of an ogre who just wanted his swamp back. He rescued a princess from a dragon, with a donkey who never stopped talking, and it turned out the princess was an ogre too, at night. Ada says this is clearly the best story ever told.
+  [44,1356][365,1408] Everyone rests
+  [424,1356][998,1408] The egg warms by the fire
+  [44,1408][345,1460] Magic is calm
+  [83,1533][997,1588] Pack up and go on

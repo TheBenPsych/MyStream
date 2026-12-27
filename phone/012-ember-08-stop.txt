@@ -1,0 +1,17 @@
+  [44,167][351,228] The Old Mill
+  [44,228][287,274] Day 7, spring
+  [743,167][827,226] 174
+  [744,226][827,266] Food
+  [879,167][938,226] 70
+  [861,226][938,266] Gold
+  [977,167][1036,226] 10
+  [972,226][1036,266] Egg
+  [189,953][575,1008] demo, where to?
+  [189,1008][1036,1317] The old mill at the edge of Hearthvale creaks in the wind. Miller Bram waves from the doorway with flour on his nose. Sacks of grain lean against the wall, the water wheel is stuck, and a huge millstone sits in the yard.
+  [83,1395][997,1450] Miller Bram
+  [83,1547][997,1602] The water wheel
+  [83,1699][997,1754] The millstone
+  [83,1851][997,1906] The mouse hole
+  [83,2003][997,2058] The grain sacks
+  [83,2155][997,2210] Move on
+  [83,2307][997,2337] Party and bag
