@@ -40,8 +40,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.Surface
 import java.time.LocalDate
@@ -207,22 +209,14 @@ fun ActiveFilterChip(
     label: String,
     onRemove: () -> Unit,
 ) {
+    val rest = pickedAtRest(BenflixShapes.Panel)
     Button(
         onClick = onRemove,
         shape = ButtonDefaults.shape(BenflixShapes.Panel),
-        border =
-            com.github.damontecres.wholphin.ui.theme
-                .glowfinButtonBorder(BenflixShapes.Panel),
+        border = rest.buttonBorder(BenflixShapes.Panel),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        colors =
-            ButtonDefaults.colors(
-                // Redesign: greys and white, no red
-                containerColor = Color.White,
-                contentColor = Color.Black,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-            ),
-        modifier = Modifier.benflixOuterFocusRing(BenflixShapes.Panel).height(36.dp),
+        colors = rest.buttonColors(),
+        modifier = Modifier.height(36.dp),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
         Text(text = "$label  ✕", fontSize = BenflixType.small, fontWeight = FontWeight.Medium)

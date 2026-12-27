@@ -55,7 +55,10 @@ import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
 import com.github.damontecres.wholphin.ui.theme.glowfinButtonBorder
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
@@ -187,6 +190,7 @@ internal fun YourTurn(
  * library's button can get the focus before it listens for it, and then it works but never lights up.
  *
  * @param fill its colour whatever the remote does, once an answer is in
+ * @param picked it is the one picked: aqua while the remote is somewhere else (see ButtonRest)
  * @param content gets the colour for its words
  */
 @Composable
@@ -197,16 +201,18 @@ internal fun GameButton(
     fill: Color? = null,
     onFill: Color = BenflixColors.Text,
     shape: Shape = BenflixShapes.Card,
+    picked: Boolean = false,
     onLit: (Boolean) -> Unit = {},
     content: @Composable BoxScope.(Color) -> Unit,
 ) {
     var lit by remember { mutableStateOf(false) }
-    val back = fill ?: if (lit) BenflixColors.FocusFill else BenflixColors.Raised
+    val rest = if (picked) pickedAtRest(shape) else plainAtRest()
+    val back = fill ?: if (lit) BenflixColors.FocusFill else rest.fill
     val words =
         when {
             fill != null -> onFill
             lit -> BenflixColors.OnFocusFill
-            else -> BenflixColors.Text
+            else -> rest.words
         }
     Button(
         onClick = onClick,
@@ -223,7 +229,7 @@ internal fun GameButton(
                 disabledContainerColor = Color.Transparent,
                 disabledContentColor = BenflixColors.Muted,
             ),
-        border = glowfinButtonBorder(shape),
+        border = if (picked) rest.buttonBorder(shape) else glowfinButtonBorder(shape),
         contentPadding = PaddingValues(0.dp),
         modifier =
             modifier.onFocusChanged {
