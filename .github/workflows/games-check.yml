@@ -14,7 +14,7 @@ on:
         default: ""
   push:
     branches:
-      - 'claude/quiz-games-new-look'
+      - 'claude/ember-road-new-look'
     paths:
       - 'tools/audit/games*'
       - '.github/workflows/games-check.yml'
