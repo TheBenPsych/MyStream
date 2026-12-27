@@ -4320,7 +4320,7 @@ html:not(.touch) .wh-open:hover, .wh-open:focus-visible, html:not(.touch) .wh-x:
 html:not(.touch) .srv-fold summary:hover, .srv-fold summary:focus-visible { background: var(--pg3); outline: none; }
 @media (max-width: 900px) {
   /* The front page: how things are, what needs you, the list of pages, and only then Test drive and the Fix list */
-  
+
   .srv-fold .fw:empty { display: none; }
   .srv-fold summary { flex-wrap: wrap; row-gap: 0; padding: 10px 2px; }
   .srv-fold .ft { flex: 1; }
