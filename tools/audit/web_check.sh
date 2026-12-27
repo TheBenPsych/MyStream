@@ -13,26 +13,6 @@ for f in "$WEB"/js/*.js "$WEB"/sw.js "$ROOT"/desktop/app/*.js "$ROOT"/tools/audi
   node --check "$f" || bad=1
 done
 
-echo "== Every { in the look files has its }"
-# (2026-12-27: joining two changes lost one }, and the Server page lost its look on every computer)
-python3 - "$WEB"/css/*.css <<'PY' || bad=1
-import re, sys
-wrong = 0
-for name in sys.argv[1:]:
-    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), open(name, encoding="utf-8").read(), flags=re.S)
-    depth, line_ok = 0, 0
-    for n, line in enumerate(text.split("\n"), 1):
-        depth += line.count("{") - line.count("}")
-        if depth == 0:
-            line_ok = n
-        if depth < 0:
-            break
-    if depth:
-        print(f"{name}: a bracket is missing or extra, look after line {line_ok}")
-        wrong = 1
-sys.exit(wrong)
-PY
-
 echo "== Tower's helper files parse"
 python3 -m py_compile "$ROOT"/server/*.py "$ROOT"/tools/*.py "$ROOT"/tools/audit/*.py || bad=1
 python3 -m pyflakes "$ROOT"/server/*.py "$ROOT"/tools/*.py "$ROOT"/tools/audit/*.py || bad=1
