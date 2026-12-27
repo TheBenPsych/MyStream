@@ -241,7 +241,7 @@ def _loved(token, user):
     if not ids:
         return []
     kinds = {"Movie": "movie", "Series": "tv"}
-    return [{"id": _tmdb(it), "kind": kinds[it["Type"]], "name": it.get("Name"), "at": "", "why": f"Because you love {it.get('Name')}", "strong": True}
+    return [{"id": _tmdb(it), "kind": kinds[it["Type"]], "name": it.get("Name"), "at": "", "why": f"Because you loved {it.get('Name')}", "strong": True}
             for it in _items(token, user, Ids=",".join(ids), Fields="ProviderIds") if it.get("Type") in kinds and _tmdb(it)]
 
 

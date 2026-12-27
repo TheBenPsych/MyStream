@@ -50,6 +50,8 @@ internal fun QuietPage(
     lines: Boolean = false,
     logoModifier: Modifier = Modifier,
     markModifier: Modifier = Modifier,
+    /** Words at the top right instead of the clock, such as "1 of 3" */
+    corner: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isTv = rememberIsTv()
@@ -69,7 +71,15 @@ internal fun QuietPage(
                         .then(logoModifier),
             )
             // (the lines run where the clock would stand; phones show the time themselves)
-            if (isTv && !lines) QuietClock(Modifier.align(Alignment.TopEnd).padding(end = QUIET_SIDE, top = 26.dp))
+            val topRight =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = if (isTv) QUIET_SIDE else QUIET_PHONE_SIDE, top = if (isTv) 26.dp else 17.dp)
+            if (corner != null) {
+                QuietLine(corner, topRight)
+            } else if (isTv && !lines) {
+                QuietClock(topRight)
+            }
             content()
         }
     }

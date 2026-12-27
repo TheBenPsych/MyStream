@@ -115,7 +115,7 @@ async function signIn(page) {
     await page.waitForTimeout(1000);
     const h = await page.evaluate(() => location.hash);
     if (/#\/home/.test(h) && (await page.locator(".door").count())) return true;
-    const btn = page.locator("button:visible", { hasText: /^(Skip for now|Next|Let's go|Done|Go to Home|Looks good|No thanks|Not now)$/ }).first();
+    const btn = page.locator("button:visible", { hasText: /^(Skip|Open Home|Skip for now|Next|Let's go|Done|Go to Home|Looks good|No thanks|Not now)$/ }).first();
     if (await btn.count()) { await btn.click().catch(() => {}); continue; }
     const person = page.locator(".person").first();
     if (await person.count()) await person.click().catch(() => {});
