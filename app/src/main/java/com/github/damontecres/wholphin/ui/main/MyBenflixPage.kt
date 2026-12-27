@@ -33,7 +33,10 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.HomeItemFields
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.nav.MeFrame
+import com.github.damontecres.wholphin.ui.nav.MeSpot
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
+import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -308,12 +311,7 @@ fun MyBenflixPage(
                     )
                 }
                 Column {
-                    Text(
-                        text = "My watching",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = BenflixType.hero,
-                        letterSpacing = 1.sp,
-                    )
+                    // (the lit word at the top already says My watching)
                     Text(
                         text =
                             if (kids) {
@@ -321,9 +319,9 @@ fun MyBenflixPage(
                             } else {
                                 user?.name.orEmpty()
                             },
-                        fontSize = BenflixType.body,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = BenflixType.hero,
+                        letterSpacing = 1.sp,
                     )
                 }
             }
@@ -366,11 +364,31 @@ fun MyBenflixPage(
             }
         }
     }
-    val list = rows
+    if (kids) {
+        // (Kids have no Settings, Help or Server to go to, so no words along the top)
+        TvRows(rows, top, modifier) { viewModel.navigationManager.navigateTo(it.destination()) }
+        return
+    }
+    // Light Trails (Ben approved 2026-12-23): the pages behind your picture have their words along the top
+    MeFrame(here = MeSpot.WATCHING, modifier = modifier) { down ->
+        TvRows(rows, top, Modifier.padding(top = down, start = BenflixSpace.tvEdge - 8.dp)) {
+            viewModel.navigationManager.navigateTo(it.destination())
+        }
+    }
+}
+
+/** TV: the rows with [top] over them, or a few words when there are none yet */
+@Composable
+private fun TvRows(
+    list: List<HubRow>?,
+    top: @Composable () -> Unit,
+    modifier: Modifier,
+    onClick: (BaseItem) -> Unit,
+) {
     if (list != null && list.isNotEmpty()) {
         HubRows(
             rows = list,
-            onClickItem = { viewModel.navigationManager.navigateTo(it.destination()) },
+            onClickItem = onClick,
             header = top,
             modifier = modifier.fillMaxSize(),
         )

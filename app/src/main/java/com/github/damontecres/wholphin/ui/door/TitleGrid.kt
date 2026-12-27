@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,14 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -57,14 +49,11 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.VoicesFilter
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
-import com.github.damontecres.wholphin.ui.components.GlowfinIcon
-import com.github.damontecres.wholphin.ui.components.GlowfinIconImage
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.TapAgainTop
 import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
@@ -144,7 +133,7 @@ private sealed interface GridEntry {
 
 /**
  * Benflix redesign: the combined title grid used by All movies, All shows, See all and My List.
- * Calm M3 (Ben 2026-12-02): one quiet line of words on top (Search, sort, Anime, Watching) with the count on the
+ * Calm M3 (Ben 2026-12-02): one quiet line of words on top (sort, Anime, Watching) with the count on the
  * right; the grid has plain headings that follow the sort, and places to jump to down the right edge. The picks are
  * remembered per person.
  */
@@ -203,14 +192,13 @@ fun TitleGrid(
     var genre by rememberSaveable(rememberKey) { mutableStateOf("") }
     val genres = remember(items) { if (boxSetLine) emptyList() else gridGenres(items) }
     var pickGenre by remember { mutableStateOf(false) }
-    var search by rememberSaveable { mutableStateOf("") }
     var pickSort by remember { mutableStateOf(false) }
     var pickAnime by remember { mutableStateOf(false) }
     var pickWatching by remember { mutableStateOf(false) }
     val save = { key: String, value: String -> prefs.edit { putString("$rememberKey-$key", value) } }
 
     val shown =
-        remember(items, animeIds, sort, anime, watching, search, voicesPick, subDub, genre) {
+        remember(items, animeIds, sort, anime, watching, voicesPick, subDub, genre) {
             items
                 .asSequence()
                 .filter {
@@ -239,8 +227,7 @@ fun TitleGrid(
 
                         WatchingFilter.FINISHED -> it.data.userData?.played == true
                     }
-                }.filter { search.isBlank() || it.name?.contains(search.trim(), ignoreCase = true) == true }
-                .toList()
+                }.toList()
                 .sortedFor(sort)
         }
     val entries = remember(shown, sort) { withHeadings(shown, sort) }
@@ -323,14 +310,13 @@ fun TitleGrid(
         val (one, many) = noun ?: if (movies) ("movie" to "movies") else ("show" to "shows")
         val word = if (count == 1) one else many
         val watched = remember(shown) { shown.count { it.data.userData?.played == true } }
-        // Calm M3: the chips become one quiet line of words (Search, sort, Anime, Watching), only the one the remote is
+        // Calm M3: the chips become one quiet line of words (sort, Anime, Watching), only the one the remote is
         // on turns into a white pill; the count sits small and grey on the right
         // Easier to use e4: every filter opens its choices, keeps its name, and a filtered page says how many it hides
         val filtered =
             genre.isNotEmpty() || anime != AnimeFilter.ALL || watching != WatchingFilter.ALL || (voices && voicesPick != VoicesFilter.ALL)
-        val hidden = if (filtered && search.isBlank()) items.size - count else 0
+        val hidden = if (filtered) items.size - count else 0
         val tools: @Composable () -> Unit = {
-            SearchWord(value = search, onValueChange = { search = it })
             ToolWord(label = "Sort: ${sort.label} \u25BE", onClick = { pickSort = true })
             if (genres.size > 1 || genre.isNotEmpty()) {
                 ToolWord(
@@ -477,7 +463,7 @@ fun TitleGrid(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         // Speed check (Ben 2026-11-28): one list of entries instead of one entry per poster, so a library
-                        // of thousands isn't registered title by title every time the sort or the search box changes
+                        // of thousands isn't registered title by title every time the sort changes
                         items(
                             count = entries.size,
                             key = { index ->
@@ -827,114 +813,6 @@ private fun ToolWord(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
-    }
-}
-
-/**
- * Calm M3: Search is a word with the search icon, not a box; it opens the same keyboard.
- * Ben 2026-12-10: scrolling onto Search with the remote must never pop the keyboard up. Until OK is pressed (or it is
- * tapped on a phone) Search is a plain button; only then does the typing box take its place and ask for the keyboard.
- * When the remote moves away from the box it turns back into the button.
- */
-@Composable
-private fun SearchWord(
-    value: String,
-    onValueChange: (String) -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    val boxFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val shape = BenflixShapes.Pill
-    val ink =
-        if (focused) {
-            BenflixColors.OnFocusFill
-        } else if (value.isNotEmpty()) {
-            BenflixColors.Text
-        } else {
-            BenflixColors.Soft
-        }
-    val width = if (focused || value.isNotEmpty()) 190.dp else 110.dp
-    val words: @Composable (inner: @Composable () -> Unit) -> Unit = { inner ->
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            GlowfinIconImage(GlowfinIcon.SEARCH, color = ink, size = 15.dp)
-            Box {
-                if (value.isEmpty()) {
-                    Text(
-                        "Search",
-                        color = ink,
-                        fontSize = BenflixType.small,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                inner()
-            }
-        }
-    }
-    if (!editing) {
-        Surface(
-            onClick = { editing = true },
-            shape = ClickableSurfaceDefaults.shape(shape),
-            colors =
-                ClickableSurfaceDefaults.colors(
-                    containerColor = Color.Transparent,
-                    focusedContainerColor = BenflixColors.FocusFill,
-                    pressedContainerColor = BenflixColors.FocusFill,
-                ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-            modifier =
-                Modifier
-                    .width(width)
-                    .onFocusChanged { focused = it.isFocused },
-        ) {
-            words {
-                if (value.isNotEmpty()) {
-                    Text(
-                        value,
-                        color = ink,
-                        fontFamily = BenflixFont,
-                        fontSize = BenflixType.small,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    } else {
-        var hadFocus by remember { mutableStateOf(false) }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontFamily = BenflixFont, color = ink, fontSize = BenflixType.small, fontWeight = FontWeight.Medium),
-            cursorBrush = SolidColor(ink),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-            modifier =
-                Modifier
-                    .width(width)
-                    .focusRequester(boxFocus)
-                    .onFocusChanged {
-                        focused = it.isFocused
-                        if (it.isFocused) {
-                            hadFocus = true
-                        } else if (hadFocus) {
-                            // the remote (or a tap elsewhere) left the box: back to the quiet button
-                            editing = false
-                        }
-                    }.background(if (focused) BenflixColors.FocusFill else Color.Transparent, shape),
-            decorationBox = { inner -> words(inner) },
-        )
-        LaunchedEffect(Unit) {
-            boxFocus.tryRequestFocus()
-            keyboard?.show()
-        }
     }
 }
 

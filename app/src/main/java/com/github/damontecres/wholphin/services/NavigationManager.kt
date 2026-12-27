@@ -46,6 +46,14 @@ class NavigationManager
             log()
         }
 
+        /** Light Trails: a word at the top swaps the page for the one it names, so Back never walks through them */
+        fun replaceTop(destination: Destination) {
+            synchronized(this) {
+                if (backStack.size > 1) backStack[backStack.lastIndex] = destination else backStack.add(destination)
+            }
+            log()
+        }
+
         /**
          * Go to the specified [Destination], but reset the back stack to Home first
          */

@@ -274,12 +274,7 @@ private fun ComingCard(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text =
-                    when {
-                        c.stuck -> "Stuck at ${(c.progress * 100).toInt()}%"
-                        c.eta != null -> etaWords(c.eta) + " left"
-                        else -> "${(c.progress * 100).toInt()}%"
-                    },
+                text = c.words(),
                 fontSize = BenflixType.small,
                 color = if (c.stuck) BenflixColors.Check else BenflixColors.Muted,
                 maxLines = 1,
@@ -287,6 +282,14 @@ private fun ComingCard(
         }
     }
 }
+
+/** "Stuck at 40%", "4 min left" or "40%" */
+internal fun HarborComing.words(): String =
+    when {
+        stuck -> "Stuck at ${(progress * 100).toInt()}%"
+        eta != null -> etaWords(eta) + " left"
+        else -> "${(progress * 100).toInt()}%"
+    }
 
 /** "4 min", "1 h 10 min", "2 days" */
 internal fun etaWords(sec: Int): String {

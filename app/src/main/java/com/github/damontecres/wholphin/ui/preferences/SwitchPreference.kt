@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.SwitchColors
 import androidx.tv.material3.SwitchDefaults
+import com.github.damontecres.wholphin.ui.components.BoardAct
 
 @Composable
 fun SwitchPreference(
@@ -48,6 +49,16 @@ fun SwitchPreference(
         interactionSource = interactionSource,
         modifier = modifier,
         checked = value,
+        acts =
+            listOf(true to "On", false to "Off").map { (on, word) ->
+                BoardAct(word, picked = on == value) {
+                    if (on !=
+                        value
+                    ) {
+                        onClick()
+                    }
+                }
+            },
     )
 }
 

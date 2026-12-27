@@ -1,457 +1,491 @@
-/* Glowfin new look (Ben picked 2026-11-22): Search opens nearly empty (the box, your recent searches and a
-   Browse genres and moods pill; nothing else loads). Type anywhere on the page, or press /, and the words go into
-   the box. Kind pills sit beside the box (Everything, Movies 6, ...), the top describes the result you point at
-   (art, name, facts, 2-line story, score pill, like Home) and the cards are just cover art. With nothing on
-   Glowfin, the Ask for it rows come first with a yellow "Not on Glowfin yet" tag.
-   Older notes: Benflix web: Search. Typing starts in the box straight away. Before typing: your last 6 searches (each with a ✕,
-   plus Clear all), Popular and Browse. While typing: whole-name suggestions as chips under the box, then rows like
-   Home (Ben 2026-11-18): Movies, Shows, Anime, Music, Live TV, Games, Books, Ask for it (movies and shows, then music)
-   and People, each a row of poster cards with See all at the end. Rows with nothing are named in one small line.
-   Kids get Movies, Shows, Anime, Live TV and Games only. */
+/* Glowfin web: Search, designed from scratch (Ben 2026-12-26: "throw out everything we know now"). There is only this
+   one Search. The word you type is the title of the page. Under it stands the result you're on, with its picture at the
+   right, and the page takes its colour. Then one row per kind of thing, where what is on Glowfin and what can be asked
+   for stand side by side: the closest name first, then the order they came out.
+   A letter changes the word and nothing else. Everything waits until you stop for a moment, and then the page changes
+   once; answers that take longer join at the end of a row or underneath, so nothing moves under your mouse.
+   The app has the same page: ui/search/SearchPage.kt, and the same rules for the rows: SearchRows.kt. */
 "use strict";
 
-const recentKey = () => "benflix.search." + B.me.id;
-// Calm Search (Ben 2026-12-02, batch 6): the same calm rules as the TV. Colours only on the calm look; the order and
-// the loading shapes on every theme (Kids keeps its own look).
-const CALM_GENRES = ["Action", "Comedy", "Animation", "Horror", "Science Fiction", "Drama", "Family", "Documentary", "Thriller", "Romance", "Fantasy", "Crime"];
-const KIDS_HIDE = ["Horror", "Thriller", "Crime"];
-// Design check (Ben 2026-11-24): Back from a result lands on the same results and the same card straight away,
-// instead of "Looking…" while everything is asked for again. The last results are kept for 10 minutes.
-let lastShown = null;
-B.route(/^\/search/, async (m, nav) => {
-  const kids = B.me.kids;
-  // Find it or ask for it (Ben 2026-12-12): Requests search is this same page (#/search?rq=1). Things to ask for
-  // come first there (movies, shows, anime, music, books and manga in one search), what's on Glowfin after.
-  const rq = B.q("rq") === "1" && !kids;
-  const addr = (v) => "#/search?q=" + enc(v) + (rq ? "&rq=1" : "");
-  B.page().innerHTML = B.top(rq ? "Requests search" : "Search", null) + `<div class="srch sx-quiet"><div class="searchtop sx-top">${rq ? `<a class="pill ghost" href="#/requests">‹ Requests</a>` : ""}<label class="sx-box">${I("search")}<input class="field" id="sq" placeholder="${rq ? "Search to ask for anything" : "Movies, shows, music, books"}" autocomplete="off" value="${esc(B.q("q") || "")}"></label>
-    <nav class="ptabs sx-kinds" id="skinds" aria-label="Kinds"></nav><span class="sx-tip dim">Just start typing anywhere, or press <kbd>/</kbd></span></div>
-    <div class="schips" id="schips"></div><div class="bestline" id="best"></div>${B.doorTop()}<div class="rows" id="sres"></div></div>`;
-  B.wireTop();
-  const box = $("#sq");
-  box.focus();
-  try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) { /* some browsers */ }
-  const dtop = $("#doorTop");
-  dtop.hidden = !box.value.trim();
-  // The top describes the result you point at: library titles like Home, things to ask for like Requests
-  // Find it or ask for it: one quiet line of facts about the result you point at, in place of the big picture top
-  const infoKinds = { Movie: "Movie", BoxSet: "Collection", Series: "Show", Episode: "Episode", Audio: "Song", MusicAlbum: "Album", MusicArtist: "Artist", Playlist: "Playlist" };
-  const infoLine = (it) => {
-    let name = "", facts = [];
-    if (it._plain) { name = it._plain.name; facts = [it._plain.sub, it._plain.ask ? (it._plain.asked ? "Asked for" : "Not on Glowfin yet") : ""]; }
-    else if (it.mediaType) { name = it.title || it.name || ""; facts = [it.mediaType === "tv" ? "Show" : "Movie", (it.releaseDate || it.firstAirDate || "").slice(0, 4), B.rqStatus(it).w]; }
-    else { name = it.Name || ""; facts = [infoKinds[it.Type], it.ProductionYear, it.OfficialRating, it.RunTimeTicks && it.Type === "Movie" ? B.len(Math.round(it.RunTimeTicks / 600000000)) : "", it.AlbumArtist || ""]; }
-    return `<div class="sx-info"><b>${esc(name)}</b>${facts.filter(Boolean).map((f) => `<span>${esc(f)}</span>`).join("")}</div>`;
+(() => {
+  const PAUSE = 400; // how long you stop typing before anything is looked up
+  const TOGETHER = 900; // answers in by then show at once, slower ones join later
+  const LIBRARY_WAIT = 4000;
+  const KEEP = 600000; // Back from a title within this time finds the same results
+  const FITS = 9;
+  const latelyKey = () => "benflix.found." + B.me.id;
+
+  // ---------- how well a name fits the words (the app: Closeness) ----------
+  const plain = (x) => String(x || "").replace(/&/g, " and ").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[(\[].*?[)\]]/g, " ").replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const noThe = (x) => x.replace(/^the /, "");
+  const EXACT = 0, STARTS_PART = 2, INSIDE = 3, NONE = 5;
+  const close = (name, words) => {
+    const n = plain(name), w = plain(words);
+    if (!n || !w) return NONE;
+    const a = noThe(n), b = noThe(w);
+    if (a === b || n === w) return EXACT;
+    if (a.startsWith(b + " ") || n.startsWith(w + " ")) return 1;
+    if (a.startsWith(b) || n.startsWith(w)) return STARTS_PART;
+    if (n.includes(" " + w)) return INSIDE;
+    return n.includes(w) ? 4 : NONE;
   };
-  B.wireDescribe(null, { describe: infoLine, art: () => "" });
-  // Type anywhere on the page (or press /) and the words go into the box
-  const typeAnywhere = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target, inField = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
-    if (inField || $(".side, .modal")) return;
-    if (e.key === "/") { e.preventDefault(); box.focus(); box.select(); return; }
-    if (e.key.length === 1 && /\S/.test(e.key)) box.focus();
+
+  // ---------- one cover ----------
+  // k its own key, n its name, s the line of facts, img its cover, sh its shape (sq, round or nothing), href where it goes
+  const WORD = { Movie: "Movie", BoxSet: "Movie set", Series: "Show", Episode: "Episode", Audio: "Song", MusicAlbum: "Album", MusicArtist: "Artist", Playlist: "Playlist" };
+  const MUSIC = ["Audio", "MusicAlbum", "MusicArtist", "Playlist"];
+  const facts = (list) => list.filter(Boolean).join(" · ");
+  const ownPic = (u) => (!u ? "" : /^https?:/.test(u) ? u : u.replace(/^\//, "") + (u.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token));
+  const itemLine = (x) => {
+    B.items[x.Id] = x;
+    const music = MUSIC.includes(x.Type), tag = x.ImageTags && x.ImageTags.Primary;
+    const img = music ? (tag ? B.img(x.Id, "Primary", { h: 360, tag }) : x.AlbumId ? B.img(x.AlbumId, "Primary", { h: 360 }) : "") : B.poster(x, B.posterH());
+    const href = x.Type === "Audio" ? (x.AlbumId ? `#/album/${x.AlbumId}` : "#/songs") : x.Type === "MusicAlbum" ? `#/album/${x.Id}` : x.Type === "MusicArtist" ? `#/artist/${x.Id}` : x.Type === "Playlist" ? `#/playlist/${x.Id}` : B.hrefOf(x);
+    const s = x.Type === "Episode" ? facts([x.SeriesName, x.ParentIndexNumber != null ? `S${x.ParentIndexNumber} E${x.IndexNumber}` : ""])
+      : music ? facts([WORD[x.Type], x.Type === "MusicArtist" ? "" : x.AlbumArtist || (x.Artists || [])[0]])
+      : facts([WORD[x.Type], x.ProductionYear, x.Type === "Movie" && x.RunTimeTicks ? B.len(B.minutes(x.RunTimeTicks)) : "", x.OfficialRating]);
+    return { k: "i-" + x.Id, n: x.Name || "", s, img, sh: x.Type === "MusicArtist" ? "round" : music ? "sq" : "", href, it: x, keep: { i: x.Id } };
   };
-  document.addEventListener("keydown", typeAnywhere);
-  B.onLeave(() => document.removeEventListener("keydown", typeAnywhere));
-  let kind = null;
-  const before = async () => {
-    const recent = loadJson(recentKey(), []);
-    $("#best").innerHTML = "";
-    $("#schips").innerHTML = "";
-    $("#skinds").innerHTML = "";
-    dtop.hidden = true;
-    // Opens nearly empty: recent searches as pills (each with ✕) and the Browse genres and moods pill
-    $("#sres").innerHTML = `<div class="wrap row sx-recent">${recent.length ? `<span class="dim sx-lab">Recent</span>` : ""}${recent.map((r) => `<span class="rchip"><button class="pill" data-recent="${esc(r)}">${esc(r)}</button><button class="pill rx" data-unrecent="${esc(r)}" title="Remove" aria-label="Remove ${esc(r)}">✕</button></span>`).join("")}${recent.length ? `<i class="sx-div" aria-hidden="true"></i>` : ""}<button class="pill ghost" data-browse>Browse genres and moods</button></div>
-      <div class="wrap dim sx-empty">Results show here as you type</div>`;
-    // Easier to use 10 (Ben 2026-12-26): what's popular, so there is something to pick without typing
-    if (kids) return;
+  const SLIM = ["id", "mediaType", "title", "name", "posterPath", "backdropPath", "releaseDate", "firstAirDate", "overview", "mediaInfo", "originCountry"];
+  const titleLine = (r) => {
+    B.askCard(r); // (puts it where the Ask panel looks)
+    const slim = {};
+    SLIM.forEach((x) => { if (r[x] != null) slim[x] = r[x]; });
+    const year = (r.releaseDate || r.firstAirDate || "").slice(0, 4);
+    return { k: `a-${r.mediaType}-${r.id}`, n: r.title || r.name || "", s: facts([r.mediaType === "tv" ? "Show" : "Movie", year]), img: r.posterPath ? `https://image.tmdb.org/t/p/w342${r.posterPath}` : "", sh: "", ask: `${r.mediaType}:${r.id}`, r, explicit: !!r.adult, keep: r.adult ? null : { r: slim } };
+  };
+  // What a cover to ask for says: Ask in yellow, and in black what became of it when someone did
+  const askWord = (l) => {
+    if (l.r) {
+      const st = B.rqStatus(l.r);
+      if (st.k === "here") return "";
+      const w = st.k === "wait" ? "Asked" : (/>([^<]*)<\/span>/.exec(B.rqLabel(st.k, st.w)) || [])[1] || "";
+      return w || "Ask";
+    }
+    return l.asked ? "Asked" : l.toAsk ? "Ask" : "";
+  };
+  const cover = (l) => {
+    const w = l.explicit ? "" : askWord(l);
+    const tag = l.href ? "a" : "button";
+    const attrs = l.href ? `href="${esc(l.href)}"` : l.ask && !l.explicit ? `data-ask="${esc(l.ask)}"` : "";
+    const id = l.it ? l.it.Id : l.ask ? "s" + l.ask.replace(":", "") : "";
+    return `<${tag} class="poster fnd-c ${l.sh}${l.ask && !l.explicit ? " askcard" : ""}" data-f="${esc(l.k)}" ${attrs}${id ? ` data-id="${esc(id)}"` : ""} title="${esc(l.n)}" aria-label="${esc(facts([l.n, l.s, w]))}"><div class="im">${l.explicit ? `<div class="noart fnd-hid"><span class="nt">Explicit</span></div>` : l.img ? `<img class="art" src="${esc(l.img)}" alt="" loading="lazy" decoding="async">` : `<div class="noart"><span class="nt">${esc(l.n)}</span></div>`}${w ? `<span class="fnd-say${w === "Ask" ? " ask" : ""}">${w}${l.which ? `<small>${esc(l.which)}</small>` : ""}</span>` : l.sh === "round" || !l.which ? "" : `<span class="fnd-say">${esc(l.which)}</span>`}</div></${tag}>`;
+  };
+
+  // ---------- what was found, put in rows ----------
+  const ordered = (list) => list.sort((a, b) => a.p - b.p || a.y - b.y).map((x) => x.l);
+  // Names just as close read in the order they came out; the very name and loose finds keep the order they came in
+  const then = (c, year, i) => (c === EXACT || c === NONE ? i : +year || 9999);
+  const only = (lines) => { const seen = new Set(); return lines.filter((l) => !seen.has(l.k) && seen.add(l.k)); };
+  const rowsOf = (f) => {
+    const t = f.words;
+    const own = [...f.titles, ...f.idea.filter((x) => !f.titles.some((y) => y.Id === x.Id))];
+    const count = {};
+    f.ask.forEach((r) => { const k = plain(r.title || r.name); count[k] = (count[k] || 0) + 1; });
+    const titles = ordered([
+      ...own.map((x, i) => { const c = close(x.Name, t); return { l: itemLine(x), p: c * 10 + (x.Type === "Episode" ? 100 : x.Type === "BoxSet" ? 5 : 0), y: then(c, x.ProductionYear, i) }; }),
+      ...f.ask.map((r, i) => {
+        const name = r.title || r.name, c = close(name, t), year = (r.releaseDate || r.firstAirDate || "").slice(0, 4), l = titleLine(r);
+        // Covers that share a name say which is which: the year and the country
+        if (count[plain(name)] > 1) l.which = facts([year, (r.originCountry || [])[0]]);
+        // The very name: yours first, then the best known. A film series is mixed in by year, but names hardly anyone
+        // knows would bury it, so they stay behind.
+        return { l, p: c === EXACT ? 1 : i < 14 && c !== NONE ? c * 10 : 60 + c * 10, y: then(c, year, i) };
+      }),
+    ]);
+    const have = new Set(f.music.map((x) => plain(x.Name) + "|" + plain(x.AlbumArtist || (x.Artists || [])[0])));
+    const music = ordered([
+      ...f.music.map((x, i) => ({ l: itemLine(x), p: close(x.Name, t) * 10 + ["MusicArtist", "MusicAlbum", "Playlist", "Audio"].indexOf(x.Type), y: i })),
+      ...f.askMusic.filter((x) => !have.has(plain(x.title) + "|" + plain(x.artist)))
+        .map((x, i) => ({ l: { k: `m-${x.kind}-${x.id}`, n: x.title, s: facts([x.kind === "album" ? "Album" : "Song", x.artist]), img: x.cover, sh: "sq", m: x, toAsk: true, asked: !!x.asked }, p: close(x.title, t) * 10 + 4, y: i })),
+    ]);
+    const here = new Set(f.books.map((b) => String(b.id)));
+    const read = (x, i) => ({ l: Object.assign({ sh: "", toAsk: !x.have, asked: !!x.asked, keep: { b: { href: x.href, pic: x.cover, n: x.name, s: x.s } } }, { k: x.k, n: x.name, s: x.s, img: ownPic(x.cover), href: x.href }), p: close(x.name, t) * 10 + 1, y: i });
+    const books = ordered([
+      ...f.books.map((b, i) => {
+        const s = facts([b.kind === "audiobook" ? "Audiobook" : b.kind === "manga" ? "Manga" : "Book", b.author]), href = `#/book/${enc(b.id)}`;
+        return { l: { k: "b-" + b.id, n: b.name, s, img: ownPic(b.cover), sh: "", href, keep: { b: { href, pic: b.cover, n: b.name, s } } }, p: close(b.name, t) * 10, y: i };
+      }),
+      ...f.askBooks.filter((b) => !b.have || !here.has(String(b.have))).map((b, i) => read({ k: "r-" + b.key, name: b.name, cover: b.cover, have: b.have, asked: b.asked, s: facts(["Book", b.author, b.year]), href: b.have ? `#/book/${enc(b.have)}` : `#/bookask?key=${enc(b.key)}&name=${enc(b.name || "")}&author=${enc(b.author || "")}` }, i)),
+      ...f.askManga.map((c, i) => read({ k: "r-manga-" + c.id, name: c.name, cover: c.cover, have: c.here, asked: c.asked, s: facts(["Manga", c.year]), href: `#/mangaask/${enc(c.id)}` }, i)),
+    ]);
+    const face = (x, href, s, sh) => ({ k: "i-" + x.Id, n: x.Name, s, img: x.ImageTags && x.ImageTags.Primary ? B.img(x.Id, "Primary", { h: 300, tag: x.ImageTags.Primary }) : "", sh, href });
+    // The row with the closest name goes on top. Movies and shows win when it's as good as even, and half a word is
+    // nearly always the exact name of some song, so only a whole name that means something counts for the others.
+    const place = (kind, lines) => {
+      const best = Math.min(...lines.map((l) => close(l.n, t)));
+      if (kind === "titles") return best <= STARTS_PART ? best : INSIDE;
+      const sure = best === EXACT && (kind === "music" ? lines.some((l) => !(l.it && l.it.Type === "Audio") && !(l.m && l.m.kind === "song") && close(l.n, t) === EXACT) : kind === "books" || kind === "people" ? plain(t).includes(" ") : true);
+      return sure ? EXACT : Math.max(best, STARTS_PART) + 1;
+    };
+    const rows = [
+      { kind: "titles", title: "Movies and shows", lines: titles },
+      { kind: "music", title: "Music", lines: music },
+      { kind: "books", title: "Books and manga", lines: books },
+      { kind: "people", title: "People", lines: f.people.map((x) => face(x, `#/person/${x.Id}`, "Person", "round")) },
+      { kind: "live", title: "Live TV", lines: f.live.map((c) => face(c, `#/watch/${c.Id}`, facts(["Live channel", c.ChannelNumber]), "sq")) },
+      { kind: "games", title: "Games", lines: f.games.map((g) => ({ k: "g-" + g.id, n: g.name, s: facts(["Game", g.console]), img: ownPic(g.cover), sh: "gm", href: `#/game/${g.id}` })) },
+    ].filter((r) => r.lines.length).map((r, i) => ({ r, i, p: place(r.kind, r.lines) })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => Object.assign(x.r, { lines: only(x.r.lines) }));
+    if (f.more.length && rows.length) {
+      const shown = new Set(rows.flatMap((r) => r.lines.map((l) => l.k))), lines = only(f.more).filter((l) => !shown.has(l.k));
+      if (lines.length) rows.push({ kind: "more", title: "More like " + f.moreLike, lines });
+    }
+    return rows;
+  };
+  // A slower answer came in: every cover and row keeps its place, and what is new goes to the end
+  const keepPlaces = (old, now) => {
+    if (!old.length) return now;
+    const kept = old.map((o) => {
+      const r = now.find((x) => x.kind === o.kind);
+      if (!r) return null;
+      const by = new Map(r.lines.map((l) => [l.k, l])), before = o.lines.map((l) => by.get(l.k)).filter(Boolean), known = new Set(before.map((l) => l.k));
+      return Object.assign({}, r, { lines: before.concat(r.lines.filter((l) => !known.has(l.k))) });
+    }).filter(Boolean);
+    return kept.concat(now.filter((r) => !kept.some((x) => x.kind === r.kind)));
+  };
+  // True when some name found really has the words in it, so they were spelled right
+  const spelledRight = (f) => {
+    if (f.label) return true;
+    const has = (n) => close(n, f.words) !== NONE;
+    return [...f.titles, ...f.music, ...f.people, ...f.live, ...f.games.map((g) => ({ Name: g.name }))].some((x) => has(x.Name)) || f.ask.some((r) => has(r.title || r.name))
+      || f.askMusic.some((x) => has(x.title) || has(x.artist)) || [...f.books, ...f.askBooks, ...f.askManga].some((b) => has(b.name) || has(b.author) || has(b.series));
+  };
+
+  // ---------- looking it up ----------
+  let games = null;
+  const NC = "&EnableTotalRecordCount=false";
+  const found = (words) => ({ words, titles: [], music: [], people: [], live: [], books: [], games: [], ask: [], askMusic: [], askBooks: [], askManga: [], idea: [], label: "", more: [], moreLike: "", askFailed: false, failed: false });
+  const wantIt = (x) => (x.mediaType === "movie" || x.mediaType === "tv") && !B.onBenflix(x);
+  // Every place starts at once and fills in its own part of [f]
+  const lookUp = (t, f) => {
+    const u = B.uid(), q = enc(t), low = t.toLowerCase(), pt = plain(t);
+    const items = (types, limit, fields) => B.get(`/Items?userId=${u}&searchTerm=${q}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=${fields}${NC}`).then((r) => B.keep(r.Items || []));
+    const library = Promise.all([
+      Promise.all([items("Movie", 30, B.FIELDS), items("Series", 30, B.FIELDS), items("BoxSet", 6, B.ROW_FIELDS)]).then((l) => { f.titles = l.flat().concat(f.titles); }).catch(() => { f.failed = true; }),
+      t.length < 3 ? null : items("Episode", 12, B.ROW_FIELDS).then((l) => { f.titles = f.titles.concat(l); }).catch(() => {}),
+      B.get(`/Persons?userId=${u}&searchTerm=${q}&Limit=16&EnableImages=true`).then((r) => { f.people = r.Items || []; }).catch(() => {}),
+    ]);
+    const words = B.extras ? B.extras.parseWords(t) : null;
+    const slow = [
+      items("Audio,MusicAlbum,MusicArtist,Playlist", 40, "ChildCount,ProductionYear").then((l) => { f.music = l.filter((x) => x.Type !== "Playlist" || x.MediaType !== "Video"); }),
+      (B.channelList || B.channels)().then((l) => {
+        f.live = l.filter((c) => {
+          const now = (c._progs || []).find((p) => new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now()) || c.CurrentProgram;
+          return (c.Name || "").toLowerCase().includes(low) || ((now && now.Name) || "").toLowerCase().includes(low);
+        });
+      }),
+      B.cached("books-lib", 15000, () => B.call("GET", "api/books/library")).then((l) => { f.books = (l.titles || []).filter((b) => !b.notHere && [b.name, b.author, b.series].some((x) => plain(x).includes(pt))).slice(0, 40); }),
+      (games ? Promise.resolve(games) : B.call("GET", "api/games").then((g) => (games = g.consoles.flatMap((c) => c.games.filter((x) => (B.webPlayable ? B.webPlayable(c.slug) : x.playable)).map((x) => Object.assign({ console: c.name }, x)))))).then((l) => { f.games = l.filter((g) => g.name.toLowerCase().includes(low)); }),
+      // "funny 90s movie under 2 hours": the words become filters (extras.js), beside the names
+      words ? B.extras.searchWords(words).then((l) => { f.idea = l; f.label = l.length ? words.label : ""; }) : null,
+      // Movies and shows to ask for. A failed look says so: it used to look the same as nothing to ask for.
+      // Porn and hentai stay out, unless you typed the very name (Ben 2026-12-26)
+      Promise.all([B.seerrSearch(t), t.length < 4 ? null : B.seerr(`/search?query=${q}&page=1&includeAdult=true`).catch(() => null), B.libTmdb().catch(() => null)]).then(([r, all]) => {
+        const exact = (x) => close(x.title || x.name, t) === EXACT, usual = (r.results || []).filter(wantIt);
+        const l = usual.some(exact) ? usual : ((all && all.results) || []).filter((x) => x.adult && exact(x) && wantIt(x)).concat(usual);
+        const seen = new Set();
+        f.ask = l.filter((x) => (!x.adult || exact(x)) && !seen.has(x.mediaType + x.id) && seen.add(x.mediaType + x.id));
+      }).catch(() => { f.askFailed = true; }),
+      t.length < 2 ? null : B.call("GET", `api/music/search?q=${q}`).then((c) => {
+        f.askMusic = [...(c.songs || []).slice(0, 12).map((x) => Object.assign({ kind: "song" }, x)), ...(c.albums || []).slice(0, 6).map((x) => Object.assign({ kind: "album", album_id: x.id, album: x.title }, x))].filter((x) => !x.have && x.asked !== "In your music");
+      }),
+      t.length < 2 ? null : B.call("GET", `api/books/search?q=${q}`).then((r) => { f.askBooks = ((r && r.books) || []).slice(0, 30); }),
+      t.length < 2 ? null : B.call("GET", `api/books/manga/search?q=${q}`).then((r) => { f.askManga = ((r && r.items) || []).slice(0, 30); }),
+    ].map((p) => Promise.resolve(p).catch(() => {}));
+    return { library, slow, titles: slow[5] };
+  };
+  const moreLike = async (f, rows) => {
+    const best = rows[0] && rows[0].kind === "titles" && rows[0].lines[0];
+    if (!best) return;
+    f.moreLike = best.n;
+    if (best.it) f.more = ((await B.get(`/Items/${best.it.Id}/Similar?userId=${B.uid()}&Limit=20&Fields=${B.ROW_FIELDS}`).catch(() => ({}))).Items || []).map(itemLine);
+    else if (best.r) f.more = ((await B.seerr(`/${best.r.mediaType}/${best.r.id}/recommendations?page=1`).catch(() => ({}))).results || []).map((x) => Object.assign({ mediaType: best.r.mediaType }, x)).filter((x) => wantIt(x) && !x.adult).map(titleLine);
+  };
+
+  // ---------- Found lately: the covers you opened from Search ----------
+  const remember = (l) => {
+    if (!l || !l.keep) return;
+    const me = JSON.stringify(l.keep.i || (l.keep.r && l.ask) || l.keep.b.href);
+    store(latelyKey(), JSON.stringify([Object.assign({ me }, l.keep), ...loadJson(latelyKey(), []).filter((x) => x.me !== me)].slice(0, 12)));
+  };
+  const lately = async () => {
+    const kept = loadJson(latelyKey(), []), ids = kept.map((x) => x.i).filter(Boolean);
+    if (!kept.length) return [];
+    const [own] = await Promise.all([ids.length ? B.get(`/Items?userId=${B.uid()}&Ids=${ids.join(",")}&Fields=${B.FIELDS}`).catch(() => ({})) : {}, B.libTmdb().catch(() => null)]);
+    const by = new Map((own.Items || []).map((x) => [x.Id, x]));
+    return kept.map((x) => (x.i ? by.has(x.i) && itemLine(by.get(x.i)) : x.r ? titleLine(x.r) : x.b ? { k: "l-" + x.b.href, n: x.b.n, s: x.b.s, img: ownPic(x.b.pic), sh: "", href: x.b.href, keep: { b: x.b } } : null)).filter(Boolean);
+  };
+  const popular = async () => {
     const [m, t] = await Promise.all([B.trending("Movie").catch(() => []), B.trending("Series").catch(() => [])]);
-    const at = $("#sres .sx-empty"), seen = new Set();
-    if (!B.alive(nav) || !at || box.value.trim()) return;
-    const top = m.flatMap((x, i) => [x, t[i]]).concat(t.slice(m.length)).filter((x) => x && !seen.has(x.Id) && seen.add(x.Id)).slice(0, 18);
-    if (top.length) at.outerHTML = `<section class="rowx sx-pop"><h3>Popular on Glowfin</h3><div class="grid">${top.map((x) => B.posterCard(x)).join("")}</div></section>`;
+    return only(m.flatMap((x, i) => [x, t[i]]).concat(t.slice(m.length)).filter(Boolean).map(itemLine));
   };
-  // Browse genres and moods: moods, genres, channel types, consoles and Watch in order on their own view
-  const browse = () => {
-    if (B.calmLayout()) {
-      // Calm Q8: Channel types and Consoles as dark pills on one line, then the genres as real pictures (no tint)
-      const gs = CALM_GENRES.filter((g) => !(kids && KIDS_HIDE.includes(g)));
-      $("#sres").innerHTML = `<section class="rowx"><h3>Browse genres and moods</h3>
-        <div class="sx-blinks">${kids ? "" : `<a class="pill" href="#/browse/movies/genres">Movie genres</a><a class="pill" href="#/browse/shows/genres">Show genres</a><a class="pill" href="#/live">Channel types</a><a class="pill" href="#/games">Consoles</a>`}</div>
-        <div class="grid sx-genres">${gs.map((g) => `<a class="tile2" data-g="${esc(g)}" href="#/grid/movies?genre=${enc(g)}&title=${enc(g === "Science Fiction" ? "Sci-fi" : g)}"><span class="tname">${esc(g === "Science Fiction" ? "Sci-fi" : g)}</span></a>`).join("")}</div></section>
-        <div class="wrap"><button class="pill ghost" data-unbrowse>‹ Back to Search</button></div>`;
-      if (B.paintGenreArt) B.paintGenreArt(nav, "IncludeItemTypes=Movie,Series");
-      const f = $("#sres .sx-blinks a, #sres .tile2"); if (f) f.focus();
+  const newest = () => B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=18&Fields=${B.ROW_FIELDS}${NC}`).then((r) => (r.Items || []).filter((x) => Date.now() - new Date(x.DateCreated) < 7 * 864e5).map(itemLine)).catch(() => []);
+
+  // ---------- the page ----------
+  let kept = null; // the last results, for Back and See all
+  B.route(/^\/search/, async (m, nav) => {
+    const all = B.q("all"), start = (B.q("q") || "").trim();
+    const mine = kept && kept.me === B.me.id && Date.now() - kept.at < KEEP ? kept : null;
+    const addr = (v, more) => "#/search" + (v ? "?q=" + enc(v) + (more ? "&all=" + more : "") : "");
+    const lines = new Map();
+    const know = (l) => { lines.set(l.k, l); return l; };
+
+    // See all: every cover of one row on its own page. Back goes to the results as they were.
+    if (all) {
+      const row = mine && mine.q === start && mine.rows.find((r) => r.kind === all);
+      if (!row) { history.replaceState(null, "", addr(start)); return B.go(addr(start), { replace: true }); }
+      B.page().innerHTML = B.top("Search", null) + `<div class="fnd fnd-all"><h2>${esc(row.title)}<small>${esc(row.kind === "more" ? "" : mine.fixed || start)}</small></h2><div class="fnd-grid">${row.lines.map(know).map(cover).join("")}</div></div>`;
+      B.wireTop();
+      wirePresses($(".fnd"));
+      const back = mine.on && $(`[data-f="${CSS.escape(mine.on)}"]`);
+      B.startOn(back || $(".fnd-c"));
       return;
     }
-    $("#sres").innerHTML = `<section class="rowx"><h3>Browse genres and moods</h3><div class="tiles2">
-        <a class="tile2" href="#/browse/movies/genres">Movie genres</a><a class="tile2" href="#/browse/shows/genres">Show genres</a>
-        <a class="tile2" href="#/live">Channel types</a><a class="tile2" href="#/games">Consoles</a></div></section>
-      <div class="wrap"><button class="pill ghost" data-unbrowse>‹ Back to Search</button></div>`;
-    const f = $("#sres .tile2"); if (f) f.focus();
-  };
-  let games = null, seq = 0, lastAsk = [], lastDoors = [], plainSeq = 0;
-  // The first look at what there is to ask for after a while took about 3 seconds on Tower (later ones 0.1): a tiny
-  // hello while you are still typing wakes it up
-  if (!kids && B.seerr) B.seerr("/status").catch(() => {});
-  // Calm Q9: rows that come back later join at the end for this search, so the row you're on never jumps
-  let arrival = { q: null, order: [] };
-  const skeleton = () => `<div class="sx-wait" aria-hidden="true">${[0, 1].map(() => `<div class="sx-wrow"><i class="sx-wname"></i><div class="sx-wstrip">${"<i></i>".repeat(8)}</div></div>`).join("")}</div>`;
-  const plain = (x) => (x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[(\[].*?[)\]]/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
-  const run = async (text) => {
-    const my = ++seq;
-    const t = text.trim();
-    if (!t) return before();
-    dtop.hidden = false;
-    if (B.calmLayout()) {
-      // Calm Q9: grey shapes of the rows at once, no "Looking…" (only when nothing is showing yet)
-      $("#best").innerHTML = "";
-      if (!$("#sres .srow")) $("#sres").innerHTML = skeleton();
-    } else $("#best").innerHTML = `<span class="dim">Looking…</span>`;
-    const u = B.uid(), F = B.FIELDS;
-    // Search speed (Ben 2026-11-21): everything is asked for at once. What Tower itself knows (movies, shows, music,
-    // channels, books, people) is shown the moment it answers; Ask for it, plain-words results and the games list come
-    // from slower places and join the rows when they arrive. Before, nothing showed until the slowest one finished.
-    const NC = "&EnableTotalRecordCount=false";
-    const words = B.extras ? B.extras.parseWords(t) : null;
-    let askFailed = false;
-    // Requests search speed (Ben 2026-12-14): each slower place joins the rows the moment it answers. They used to
-    // be drawn together, so one slow lookup (manga took 20 s) held back the movies and shows that took 0.1 s.
-    const got = [null, null, null, null, null, null], here = got.map(() => false);
-    const slowP = [
-      // (a failed look says so under the rows, with Try again: it used to look the same as nothing to ask for)
-      kids ? [] : Promise.all([B.seerrSearch(t), B.libTmdb().catch(() => null)]).then(([r]) => (r.results || []).filter((x) => (x.mediaType === "movie" || x.mediaType === "tv") && !B.onBenflix(x))).catch(() => { askFailed = true; return []; }),
-      kids || t.length < 2 ? null : B.call("GET", `api/music/search?q=${enc(t)}`).catch(() => null),
-      // "funny 90s movie under 2 hours": the words become filters (extras.js), searched beside the names
-      words ? B.extras.searchWords(words).catch(() => []) : [],
-      games !== null ? games : B.call("GET", "api/games").then((g) => g.consoles.flatMap((c) => c.games.filter((x) => (B.webPlayable ? B.webPlayable(c.slug) : x.playable)).map((x) => Object.assign({ console: c.name, slug: c.slug }, x)))).catch(() => []).then((l) => (games = l)),
-      // Requests search only: books and manga to ask for, from the same places their own tabs use
-      rq && B.booksTab && t.length >= 2 ? B.call("GET", `api/books/search?q=${enc(t)}`).then((r) => (r && r.books) || []).catch(() => []) : [],
-      rq && B.booksTab && t.length >= 2 ? B.call("GET", `api/books/manga/search?q=${enc(t)}`).then((r) => (r && r.items) || []).catch(() => []) : [],
-    ].map((p, i) => Promise.resolve(p).catch(() => null).then((v) => { got[i] = v; here[i] = true; }));
-    // Speed batch 8 (H5): movies, shows and people paint first. Channels (the whole guide), music and books join
-    // the rows when they answer, instead of holding every result back until the slowest of them is in.
-    const fastP = Promise.all([
-      B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Movie&Recursive=true&Limit=30&Fields=${F}${NC}`).then((r) => B.keep(r.Items)).catch(() => []),
-      B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Series&Recursive=true&Limit=30&Fields=${F}${NC}`).then((r) => B.keep(r.Items)).catch(() => []),
-      kids ? [] : B.get(`/Persons?userId=${u}&searchTerm=${enc(t)}&Limit=16&EnableImages=true`).then((r) => r.Items || []).catch(() => []),
-    ]);
-    const sideP = Promise.all([
-      // Kids search only finds kids titles: live programmes have no kids rating
-      kids ? [] : (B.channelList || B.channels)().then((l) => l.filter((c) => {
-        const now = c._progs.find((p) => new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now()) || c.CurrentProgram;
-        const s = t.toLowerCase();
-        return (c.Name || "").toLowerCase().includes(s) || ((now && now.Name) || "").toLowerCase().includes(s);
-      })).catch(() => []),
-      kids ? [] : B.get(`/Items?userId=${u}&searchTerm=${enc(t)}&IncludeItemTypes=Audio,MusicAlbum,MusicArtist,Playlist&Recursive=true&Limit=40&Fields=ChildCount,ProductionYear${NC}`).then((r) => (r.Items || []).filter((x) => x.Type !== "Playlist" || x.MediaType !== "Video")).catch(() => []),
-      kids ? [] : B.cached("books-lib", 15000, () => B.call("GET", "api/books/library")).then((l) => (l.titles || []).filter((b) => !b.notHere)).catch(() => []),
-    ]);
-    const fast = await fastP;
-    if (my !== seq || !B.alive(nav)) return;
-    const sideNow = await Promise.race([sideP, new Promise((r) => setTimeout(r, 0, null))]);
-    let quick = [...fast, ...(sideNow || [[], [], []])];
-    let painted = null, lastMore = null;
-    // [more] is what the slower places found, or null while they are still looking
-    const paint = () => {
-    // [more] is set once the movies and shows to ask for are in; music, books and manga fill their rows as they come
-    const allIn = here.every(Boolean);
-    const more = here[0] && here[2] ? [got[0] || [], here[1] ? got[1] : null, got[2] || [], null, (here[4] && got[4]) || [], (here[5] && got[5]) || []] : null;
-    lastMore = more;
-    const [movies, shows, people, chans, mine, shelf] = quick;
-    const [ask, cat, described, , askBooks, askManga] = more || [[], null, [], null, [], []];
-    // Not on Glowfin yet (Ben 2026-12-14): what you typed IS the name of something to ask for. English first, then
-    // the best known, so the American "The Voice" leads its namesakes from other countries.
-    const askName = (r) => r.title || r.name || "", noThe = (x) => plain(x).replace(/^(the|a|an) /, "");
-    const exact = ask.filter((r) => noThe(askName(r)) === noThe(t))
-      .sort((a, b) => (a.originalLanguage === "en" ? 0 : 1) - (b.originalLanguage === "en" ? 0 : 1) || (b.popularity || 0) - (a.popularity || 0));
-    const exactSet = new Set(exact);
-    // Covers that share a name say which is which (year and country)
-    const sameName = {};
-    ask.forEach((r) => { const k = plain(askName(r)); sameName[k] = (sameName[k] || 0) + 1; });
-    const which = (r) => (sameName[plain(askName(r))] > 1 ? [(r.releaseDate || r.firstAirDate || "").slice(0, 4), (r.originCountry || [])[0]].filter(Boolean).join(" · ") : "");
-    // Songs and albums to ask for: not already in your music
-    const have = new Set(mine.map((x) => plain(x.Name) + "|" + plain(x.AlbumArtist || (x.Artists || [])[0] || "")));
-    const mAsk = cat ? [...(cat.songs || []).slice(0, 12).map((x) => Object.assign({ kind: "song" }, x)), ...(cat.albums || []).slice(0, 6).map((x) => Object.assign({ kind: "album", album_id: x.id, album: x.title }, x))]
-      .filter((x) => !x.have && x.asked !== "In your music" && !have.has(plain(x.title) + "|" + plain(x.artist))) : [];
-    const gl = (games || []).filter((g) => g.name.toLowerCase().includes(t.toLowerCase()));
-    // Closest name first
-    const score = (n) => { n = (n || "").toLowerCase(); const s = t.toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : n.includes(" " + s) ? 2 : 3; };
-    // Steady Search (Ben 2026-12-09): names just as close go in the order they came out, so a film series reads
-    // first to last
-    const inOrder = (a, b) => score(a.Name) - score(b.Name) || (a.ProductionYear || 9999) - (b.ProductionYear || 9999);
-    [movies, shows].forEach((l) => l.sort(inOrder));
-    const best = [...movies, ...shows].sort((a, b) => score(a.Name) - score(b.Name))[0];
-    // Nothing has what was typed in its name: the matches are close spellings, so offer the closest one
-    const low = t.toLowerCase();
-    const typo = t.length >= 3 && !described.length && !exact.length && ![...movies, ...shows].some((x) => (x.Name || "").toLowerCase().includes(low)) ? best : null;
-    // Plain-words searches say so; a typo offers the closest name
-    if (more) $("#best").innerHTML = described.length ? `<span class="idea">Searching by idea</span> <b>${esc(words.label)}</b> <span class="dim">· ${described.length} found</span>`
-      // Calm Q6: grey words with the suggestion as a pill you can press (it searches that name)
-      : typo && B.isCalm() ? `<span class="dim">Did you mean</span> <button class="pill sg" data-sugg="${esc(typo.Name)}">${esc(typo.Name)}</button>`
-      : typo ? `Did you mean <a href="${B.hrefOf(typo)}"><b>${esc(typo.Name)}</b></a>? <span class="dim">· ${esc([typo.Type === "Series" ? "Show" : "Movie", typo.ProductionYear].filter(Boolean).join(" · "))}</span>` : "";
-    // Books and audiobooks on Tower: the name, author or series has the words
-    const pt = plain(t);
-    const books = shelf.filter((b) => [b.name, b.author, b.series].some((x) => plain(x).includes(pt)))
-      .sort((a, b) => (plain(a.name).startsWith(pt) ? 0 : 1) - (plain(b.name).startsWith(pt) ? 0 : 1) || a.name.length - b.name.length).slice(0, 40);
-    // Whole-name suggestions as chips under the box: the exact name first (Ben 2026-11-19: "Mulan" only offered
-    // "Mulan II"), then names that start with the words
-    const seen = new Set();
-    const sugg = [...movies, ...shows, ...mine, ...books.map((b) => ({ Name: b.name })), ...gl.map((g) => ({ Name: g.name })), ...chans]
-      .map((x) => (x.Name || "").trim()).filter((n) => { const k = plain(n); if (!k.includes(pt) || seen.has(k)) return false; seen.add(k); return true; })
-      .map((n, i) => ({ n, i, s: plain(n) === pt ? 0 : plain(n).startsWith(pt) ? 1 : 2 })).sort((a, b) => a.s - b.s || a.i - b.i).slice(0, 6).map((x) => x.n);
-    const bold = (n) => { const at = n.toLowerCase().indexOf(t.toLowerCase()); return at < 0 ? esc(n) : `${esc(n.slice(0, at))}<b>${esc(n.slice(at, at + t.length))}</b>${esc(n.slice(at + t.length))}`; };
-    $("#schips").innerHTML = sugg.map((n) => `<button class="pill sg" data-sugg="${esc(n)}"><span>${bold(n)}</span></button>`).join("");
-    // Ben 2026-11-18: rows like Home. Each thing is a poster card in its row (squares for music and channels, circles
-    // for people) and the same thing as one line in the See all list
-    const ASK_LABEL = `<span class="rqlabel l-ask">Ask</span>`, ASKED_LABEL = `<span class="rqlabel l-wait">Asked</span>`;
-    const line = (href, attrs, img, name, sub, square, asked, round, label) => {
-      // Not a library title: the top still names it when you point at it
-      if (!/data-id=/.test(attrs || "")) {
-        const key = "sx" + (++plainSeq);
-        B.items[key] = { _plain: { name, sub, ask: /data-mask=/.test(attrs || ""), asked } };
-        attrs = `${attrs || ""} data-id="${key}"`;
+
+    B.page().innerHTML = B.top("Search", null) + `<div class="fnd" id="fnd">
+      <div class="fnd-art" id="fndArt" aria-hidden="true"></div>
+      <label class="fnd-word"><input id="sq" type="search" enterkeyhint="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(start)}"><button type="button" class="fnd-x" id="fndX" aria-label="Clear" title="Clear"${start ? "" : " hidden"}>${I("x")}</button></label>
+      <p class="fnd-as" id="fndAs" role="status"></p>
+      <div class="fnd-lead" id="fndLead"></div>
+      <div class="rows" id="sres"></div></div>`;
+    B.wireTop();
+    B.lightLeave();
+    const root = $("#fnd"), box = $("#sq"), res = $("#sres"), lead = $("#fndLead"), art = $("#fndArt"), as = $("#fndAs"), clear = $("#fndX");
+    const touch = () => B.phoneLayout() || document.documentElement.classList.contains("touch");
+    let seq = 0, timer = 0, shown = { q: null, rows: [] }, aimed = null, aimTimer = 0, land = false;
+
+    // ---- the result you're on ----
+    const buttons = (l) => {
+      const b = (words, attrs, main) => `<${/href=/.test(attrs) ? "a" : "button"} class="fnd-b${main ? " main" : ""}" ${attrs}>${words}</${/href=/.test(attrs) ? "a" : "button"}>`;
+      if (l.explicit) return "";
+      if (l.r) {
+        const page = "#/ask/" + l.ask.replace(":", "/");
+        return (askWord(l) === "Ask" ? b("Ask for it", 'data-do="ask"', true) : b("More about it", `href="${esc(page)}"`, true)) + b("Trailer", 'data-do="trailer"');
       }
-      const tag = href ? `a href="${href}"` : "button";
-      const end = href ? "a" : "button";
-      const isAsk = /data-(m)?ask=/.test(attrs || "");
-      const shape = round ? "rd" : square ? "sq" : "";
-      return {
-        c: `<${tag} class="poster scard ${shape}" ${attrs || ""} title="${esc(name)}"><div class="im">${img ? `<img class="art" src="${img}" alt="" loading="lazy" decoding="async">` : `<div class="noart"><span class="nt">${esc(name)}</span></div>`}${label != null ? label : isAsk ? (asked ? ASKED_LABEL : ASK_LABEL) : ""}</div><div class="cap"><span class="nm">${esc(name)}</span><small>${esc(sub || "")}</small></div></${end}>`,
-        l: `<${tag} class="sline big" ${attrs || ""} title="${esc(name)}"><span class="pic ${square ? "sq" : ""}" ${img ? `style="background-image:url('${img}')"` : ""}></span><span class="txt"><b>${esc(name)}</b><small>${esc(sub || "")}</small>${asked ? `<em>Asked</em>` : ""}</span></${end}>`,
-      };
+      if (l.m) return b(l.asked ? "Asked for" : "Ask for it", 'data-do="music"', true);
+      if (l.toAsk) return b(l.asked ? "More about it" : "Ask for it", `href="${esc(l.href)}"`, true);
+      if (l.it && /^(Movie|Episode)$/.test(l.it.Type)) return b("Play", `href="#/play/${esc(l.it.Id)}"`, true) + b("More about it", `href="${esc(l.href)}"`);
+      return b(l.k.startsWith("i-") && /^#\/watch\//.test(l.href) ? "Watch" : "Open", `href="${esc(l.href)}"`, true);
     };
-    const kindOf = { Movie: "Movie", BoxSet: "Collection", Series: "Show", Episode: "Episode", Audio: "Song", MusicAlbum: "Album", MusicArtist: "Artist", Playlist: "Playlist" };
-    const itemLine = (x) => {
-      B.items[x.Id] = x;
-      const music = ["Audio", "MusicAlbum", "MusicArtist", "Playlist"].includes(x.Type);
-      const tag = x.ImageTags && x.ImageTags.Primary;
-      const img = tag ? B.img(x.Id, "Primary", { h: 360, tag }) : x.AlbumId && music ? B.img(x.AlbumId, "Primary", { h: 360 }) : "";
-      const href = x.Type === "Audio" ? (x.AlbumId ? `#/album/${x.AlbumId}` : "#/songs") : x.Type === "MusicAlbum" ? `#/album/${x.Id}` : x.Type === "MusicArtist" ? `#/artist/${x.Id}` : x.Type === "Playlist" ? `#/playlist/${x.Id}` : B.hrefOf(x);
-      const sub = [kindOf[x.Type], music ? x.AlbumArtist || (x.Artists || [])[0] : x.ProductionYear].filter(Boolean).join(" · ");
-      return line(href, `data-id="${esc(x.Id)}"`, img, x.Name, sub, music);
+    const aim = (l) => {
+      if (l === aimed) return;
+      aimed = l;
+      if (!l || touch()) { lead.innerHTML = ""; return; }
+      const story = l.explicit ? "Only for adults. The cover stays hidden until you open it." : (l.it && l.it.Overview) || (l.r && l.r.overview) || "";
+      lead.innerHTML = `<h2 class="${l.n.length > 34 ? "long" : ""}">${esc(l.n)}</h2><p class="fnd-facts">${esc(l.s)}</p>${story ? `<p class="fnd-story">${esc(story)}</p>` : ""}<div class="fnd-bs">${buttons(l)}</div>`;
+      const wide = l.explicit ? "" : l.r ? (l.r.backdropPath ? `https://image.tmdb.org/t/p/w1280${l.r.backdropPath}` : "") : l.it && !MUSIC.includes(l.it.Type) ? B.backdrop(l.it, 1280) : "";
+      const show = (src) => { if (aimed !== l) return; art.style.backgroundImage = src ? `url("${src}")` : ""; art.classList.toggle("on", !!src); };
+      if (wide) {
+        const img = new Image();
+        img.onload = () => { show(wide); if (aimed === l) B.coverLight(wide.replace("/w1280/", "/w300/")); };
+        img.onerror = () => show("");
+        img.src = wide;
+      } else { show(""); B.coverLight(l.explicit || l.sh === "round" ? "" : l.img); }
+      // Something to ask for: how long it is and its age rating come from Requests a moment later
+      if (l.r && !l.explicit) {
+        B.cached("fnd-" + l.ask, KEEP, () => B.seerr("/" + l.ask.replace(":", "/"))).then((d) => {
+          l.d = d;
+          const seasons = (d.seasons || []).filter((x) => x.seasonNumber > 0).length;
+          if (aimed === l) $(".fnd-facts", lead).textContent = facts([l.s, d.runtime ? B.len(d.runtime) : seasons ? B.many(seasons, "season") : "", B.ageOf(d, l.r.mediaType === "movie")]);
+        }).catch(() => {});
+      }
     };
-    const chLine = (c) => line(`#/watch/${c.Id}`, "", c.ImageTags && c.ImageTags.Primary ? B.img(c.Id, "Primary", { h: 300, tag: c.ImageTags.Primary }) : "", c.Name, [c.ChannelNumber, "Live channel"].filter(Boolean).join(" · "), true);
-    const gameLine = (g) => line(`#/game/${g.id}`, "", g.cover ? `${g.cover}?api_key=${enc(B.me.token)}` : "", g.name, g.console);
-    // A cover to ask for carries a word, like Requests: Ask (yellow), Asked, Coming or its Out date
-    const titleLabel = (r) => { const st = B.rqStatus(r); return B.rqLabel(st.k, st.w) || ASK_LABEL; };
-    const titleLine = (r) => { B.askCard(r); return line(null, `data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}"`, r.posterPath ? `https://image.tmdb.org/t/p/w342${r.posterPath}` : "", r.title || r.name || "", [r.mediaType === "tv" ? "Show" : "Movie", (r.releaseDate || r.firstAirDate || "").slice(0, 4), (r.originCountry || [])[0]].filter(Boolean).join(" · "), false, r.mediaInfo && r.mediaInfo.status > 1, false, titleLabel(r) + (which(r) ? `<span class="sx-which">${esc(which(r))}</span>` : "")); };
-    const musicAskLine = (x) => line(null, `data-mask="${x.kind}:${x.id}"`, x.cover, x.title, `${x.kind === "album" ? "Album" : "Song"} · ${x.artist}`, true, !!x.asked);
-    const bookPic = (u) => (u ? u.replace(/^\//, "") + (u.includes("?") ? "&" : "?") + "api_key=" + enc(B.me.token) : "");
-    const bookLine = (b) => line(`#/book/${enc(b.id)}`, "", bookPic(b.cover), b.name, [b.kind === "audiobook" ? "Audiobook" : b.kind === "manga" ? "Manga" : "Book", b.author].filter(Boolean).join(" · "));
-    const outPic = (u) => (!u ? "" : /^https?:/.test(u) ? u : bookPic(u));
-    const bookAskLine = (b) => line(b.have ? `#/book/${enc(b.have)}` : `#/bookask?key=${enc(b.key)}&name=${enc(b.name || "")}&author=${enc(b.author || "")}`, "", outPic(b.cover), b.name, ["Book", b.author, b.year].filter(Boolean).join(" · "), false, false, false, b.have ? "" : b.asked ? ASKED_LABEL : ASK_LABEL);
-    const mangaAskLine = (c) => line(`#/mangaask/${enc(c.id)}`, "", c.cover || "", c.name, ["Manga", c.year].filter(Boolean).join(" · "), false, false, false, c.here ? "" : c.asked ? ASKED_LABEL : ASK_LABEL);
-    const personLine = (x) => line(`#/person/${x.Id}`, "", x.ImageTags && x.ImageTags.Primary ? B.img(x.Id, "Primary", { h: 300, tag: x.ImageTags.Primary }) : "", x.Name, "Person", false, false, true);
-    // Ask for it (Ben 2026-11-18): movies, shows and anime always first, songs and albums after. Closest names first inside each group
-    const closestFirst = (list) => list.map((e, i) => ({ e, i, s: score(e.name) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.e.html);
-    // The top row only goes ahead of what you own when nothing you own has that very name
-    const ownedExact = [...movies, ...shows].some((x) => noThe(x.Name) === noThe(t));
-    const topAsk = exact.length && (rq || !ownedExact) ? exact.slice(0, 8) : [];
-    const topSet = new Set(topAsk);
-    const askTitles = closestFirst([...exact, ...ask.filter((x) => !exactSet.has(x))].filter((x) => !topSet.has(x)).map((x) => ({ name: x.title || x.name, html: titleLine(x) })));
-    const askMusic = closestFirst(mAsk.map((x) => ({ name: x.title, html: musicAskLine(x) })));
-    // What the words describe joins the names (first when few names match, like the TV app)
-    const withWords = (list, type) => {
-      const have = new Set(list.map((x) => x.Id));
-      const extra = described.filter((x) => x.Type === type && !have.has(x.Id));
-      return list.length < 3 ? [...extra, ...list] : [...list, ...extra];
+    const pointAt = (e) => {
+      const c = e.target.closest("[data-f]"), l = c && lines.get(c.dataset.f);
+      if (!l) return;
+      clearTimeout(aimTimer);
+      aimTimer = setTimeout(() => aim(l), 300);
     };
-    // Glowfin: anime shows and movies get their own row, like the Anime page
-    const anime = (x) => /anime/i.test(x.Path || "") || (x.Genres || []).some((g) => /^anime$/i.test(g));
-    const mv = withWords(movies, "Movie"), sh = withWords(shows, "Series");
-    // Ben 2026-11-18: one row per kind, always in this order. Movies and shows to ask for sit above music to ask for
-    // Steady Search: the closest movies and shows together, first (only when there are several)
-    // Find it or ask for it: Best matches mixes what's on Glowfin with what you can ask for, closest name first, then
-    // the order they came out, so a film series reads first to last even when you only own some of it
-    const yearOf = (r) => +(r.releaseDate || r.firstAirDate || "").slice(0, 4) || 9999;
-    const bestOwned = [...movies, ...shows].filter((x) => score(x.Name) < 3);
-    const bestList = bestOwned.map((x) => ({ s: score(x.Name), y: x.ProductionYear || 9999, o: 0, x }))
-      .concat(bestOwned.length ? ask.filter((r) => score(r.title || r.name) < 3).map((r) => ({ s: score(r.title || r.name), y: yearOf(r), o: 1, r })) : [])
-      .sort((a, b) => a.s - b.s || a.y - b.y || a.o - b.o).slice(0, 20);
-    // Full check 4B: when they are all one kind (three movies, and nothing else close), that kind's own row says the same
-    // thing right under it, so Best matches stays away
-    const bestKind = (b) => (b.o ? "ask" : anime(b.x) ? "anime" : b.x.Type);
-    const bestRepeats = !!bestList.length && bestList.every((b) => bestKind(b) === bestKind(bestList[0]));
-    // Requests search names what you already have "On Glowfin: Movies", after everything there is to ask for
-    // Requests search tabs are kinds of thing (Movies and shows, Music, Books, Manga): each holds what there is to ask
-    // for and what's already here
-    const VID = "Movies and shows";
-    const own = (d, type) => (rq ? Object.assign({}, d, { name: "On Glowfin: " + d.name, short: d.name, type }) : d);
-    const topRow = [{ name: "Not on Glowfin yet", color: "#F2B33D", quiet: true, top: true, type: rq ? VID : undefined }, topAsk.map(titleLine)];
-    const askRows = kids ? [] : [
-      // Calm Q5: the row is named just "Ask for it" (the top says if it's a movie or a show)
-      [{ name: B.isCalm() ? "Ask for it" : "Ask for it: movies and shows", short: "Ask for it", color: "#F1F2F5", wait: !more, type: rq ? VID : undefined }, askTitles],
-      [{ name: "Ask for it: music", color: "#7AA7FF", quiet: true, type: rq ? "Music" : undefined }, askMusic],
-      [{ name: "Ask for it: books", color: "#7AA7FF", quiet: true, type: rq ? "Books" : undefined }, (askBooks || []).slice(0, 30).map(bookAskLine)],
-      [{ name: "Ask for it: manga", color: "#7AA7FF", quiet: true, type: rq ? "Manga" : undefined }, (askManga || []).slice(0, 30).map(mangaAskLine)],
-    ];
-    const rows = rq ? [
-      topRow,
-      ...askRows,
-      [own(DOORS.movies, VID), mv.filter((x) => !anime(x)).map(itemLine)],
-      [own(DOORS.shows, VID), sh.filter((x) => !anime(x)).map(itemLine)],
-      [own({ name: "Anime", color: DOORS.shows.color, quiet: true }, VID), [...sh, ...mv].filter(anime).map(itemLine)],
-      [own({ name: "Music", color: "#7AA7FF", quiet: true }, "Music"), mine.map(itemLine)],
-      [own({ name: "Books", color: "#7AA7FF", quiet: true }, "Books"), books.map(bookLine)],
-    ] : [
-      ...(kids ? [] : [topRow]),
-      [{ name: "Best matches", color: "#9AA0AE", quiet: true, best: true }, bestList.length >= 2 && !bestRepeats ? bestList.map((b) => (b.x ? itemLine(b.x) : titleLine(b.r))) : []],
-      [DOORS.movies, mv.filter((x) => !anime(x)).map(itemLine)],
-      [DOORS.shows, sh.filter((x) => !anime(x)).map(itemLine)],
-      [{ name: "Anime", color: DOORS.shows.color, quiet: true }, [...sh, ...mv].filter(anime).map(itemLine)],
-      ...(kids ? [] : [[{ name: "Music", color: "#7AA7FF" }, mine.map(itemLine)]]),
-      [DOORS.live, chans.map(chLine)],
-      [games === null ? Object.assign({ wait: true }, DOORS.games) : DOORS.games, gl.map(gameLine)],
-      ...(kids ? [] : [
-        [{ name: "Books", color: "#7AA7FF" }, books.map(bookLine)],
-        ...askRows.slice(0, 2),
-        [{ name: "People", color: "#9AA0AE" }, people.map(personLine)],
-      ]),
-    ];
-    let full = rows.filter((d) => d[1].length);
-    if (B.calmLayout()) {
-      // (Requests search too: music, books and manga to ask for join underneath when they answer)
-      const key = t + (rq ? "|rq" : "");
-      if (arrival.q !== key) arrival = { q: key, order: [] };
-      full.forEach((d) => { if (!arrival.order.includes(d[0].name)) arrival.order.push(d[0].name); });
-      full.sort((a, b) => (b[0].top ? 1 : 0) - (a[0].top ? 1 : 0) || arrival.order.indexOf(a[0].name) - arrival.order.indexOf(b[0].name));
-    }
-    const none = rows.filter((d) => !d[1].length && !d[0].quiet && !d[0].wait);
-    // Nothing on Glowfin (people aside): the Ask for it rows come first, and say so
-    const isAsk = (d) => /^Ask for it/.test(d[0].name) || !!d[0].top;
-    const askOnly = more && full.some(isAsk) && full.every((d) => isAsk(d) || d[0].name === "People");
-    if (askOnly) full = [...full.filter(isAsk), ...full.filter((d) => !isAsk(d))];
-    // The kind pills beside the box (both Ask for it rows share one)
-    const pillOf = (d) => d[0].type || (isAsk(d) ? "Ask for it" : d[0].name);
-    const kinds = [];
-    full.filter((d) => !d[0].best).forEach((d) => { const k = kinds.find((x) => x.k === pillOf(d)); if (k) k.n += d[1].length; else kinds.push({ k: pillOf(d), n: d[1].length }); });
-    if (kind && !kinds.some((x) => x.k === kind)) kind = null;
-    $("#skinds").innerHTML = kinds.length > 1 ? [`<a href="#" data-kind="" class="${kind ? "" : "on"}">Everything</a>`, ...kinds.map((x) => `<a href="#" data-kind="${esc(x.k)}" class="${kind === x.k ? "on" : ""}">${esc(x.k)} ${x.n}</a>`)].join("") : "";
-    // Steady Search (Ben 2026-12-09): a row shows everything it found (it used to stop at 10 with the rest behind
-    // See all, which hid titles)
-    const MAX = Infinity;
-    const row = ([door, list]) => `<section class="rowx srow${isAsk([door]) ? " sx-askrow" : ""}" data-n="${esc(door.name)}" data-k="${esc(pillOf([door]))}" style="--c:${isAsk([door]) ? "#F2B33D" : door.color}"${kind && kind !== pillOf([door]) ? " hidden" : ""}><h3><i class="bar"></i>${esc(door.name)} <small class="dim">${list.length}</small>${list.length > MAX ? `<button class="more" data-seeall="${esc(door.name)}">See all ›</button>` : ""}</h3>
-      <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
-      <div class="strip">${list.slice(0, MAX).map((x) => x.c).join("")}${list.length > MAX ? `<button class="poster see" data-seeall="${esc(door.name)}">See all<small class="sx-n">${list.length}</small></button>` : ""}</div>
-      <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button></section>`;
-    // Still waiting and nothing to show yet: what's on screen stays until there is
-    // (Requests search waits for the things to ask for, so its first rows don't get pushed down by them)
-    if (!more && (rq || !full.length)) return;
-    // Nothing yet, and some places are still looking: no "Nothing found" until they have all answered
-    if (!full.length && !allIn) return;
-    lastDoors = rows;
-    const calm = B.isCalm();
-    const noneNames = none.map((d) => esc(d[0].short || d[0].name));
-    const sentence = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
-    const html = `${askOnly ? `<div class="wrap dim sx-none">${calm ? `Nothing on Glowfin called “${esc(t)}” yet` : `Nothing on Glowfin called “${esc(t)}”, so Ask for it comes first`}</div>` : ""}
-    ${full.map(row).join("")}
-    ${!askOnly && full.length && none.length ? `<div class="wrap dim sx-nothing">Nothing in ${calm ? sentence(noneNames) + "." : noneNames.join(" · ")}</div>` : ""}
-    ${!full.length && !(more && askFailed) ? `<div class="wrap empty">Nothing found for “${esc(t)}”. Check the spelling, or try fewer words.</div>` : ""}
-    ${more && askFailed ? `<div class="wrap sx-failed"><span class="dim">Couldn't reach Requests just now, so things to ask for aren't showing.</span> <button class="pill" data-retry>Try again</button></div>` : ""}`;
-    lastAsk = mAsk;
-    if (html === painted) return;
-    // The second look keeps each row where you scrolled it, and the card you were on
-    const res = $("#sres"), at = {}, on = painted !== null && res.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
-    if (painted !== null) res.querySelectorAll(".srow").forEach((r) => { const st = r.querySelector(".strip"); if (st) at[r.dataset.n] = st.scrollLeft; });
-    res.innerHTML = html;
-    if (painted !== null) {
-      res.querySelectorAll(".srow").forEach((r) => { const st = r.querySelector(".strip"); if (st && at[r.dataset.n]) st.scrollLeft = at[r.dataset.n]; });
-      const back = on && [...res.querySelectorAll("a")].find((a) => a.getAttribute("href") === on);
-      if (back) back.focus({ preventScroll: true });
-    }
-    painted = html;
-    // The top describes the first result until you point at another
-    dtop.hidden = !full.length;
-    const first = res.querySelector(".srow:not([hidden]) .strip [data-id]");
-    if (first) first.dispatchEvent(new Event("mouseover", { bubbles: true }));
+    res.addEventListener("mouseover", pointAt);
+    res.addEventListener("mouseout", () => clearTimeout(aimTimer));
+    res.addEventListener("focusin", (e) => {
+      pointAt(e);
+      const r = e.target.closest(".rowx");
+      if (r && e.target.matches(":focus-visible")) res.scrollTo({ top: r.offsetTop - res.offsetTop, behavior: "smooth" });
+    });
+
+    // ---- drawing ----
+    const rowHtml = (r) => `<section class="rowx fnd-row" data-kind="${r.kind}"><h3>${esc(r.title)}${r.lines.length > (touch() ? 3 : FITS) && !r.start ? `<a class="fnd-more" href="${esc(addr(shown.q, r.kind))}">See all ${r.lines.length}</a>` : ""}</h3>
+      <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button><div class="strip">${r.lines.map(cover).join("")}</div><button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button></section>`;
+    const draw = (rows, fresh) => {
+      rows.forEach((r) => r.lines.forEach(know));
+      const on = res.contains(document.activeElement) && document.activeElement.dataset.f;
+      const old = fresh ? [] : $$(".fnd-row", res);
+      if (!old.length) { res.innerHTML = rows.map(rowHtml).join(""); if (fresh) res.scrollTop = 0; } else {
+        rows.forEach((r) => {
+          const el = old.find((x) => x.dataset.kind === r.kind);
+          if (!el) { res.insertAdjacentHTML("beforeend", rowHtml(r)); return; }
+          const has = $$("[data-f]", el).map((x) => x.dataset.f);
+          if (has.length === r.lines.length && has.every((k, i) => k === r.lines[i].k)) return;
+          const at = $(".strip", el).scrollLeft, t = document.createElement("template");
+          t.innerHTML = rowHtml(r);
+          const n = t.content.firstElementChild;
+          el.replaceWith(n);
+          $(".strip", n).scrollLeft = at;
+        });
+        old.forEach((el) => { if (!rows.some((r) => r.kind === el.dataset.kind)) el.remove(); });
+      }
+      const back = on && $(`[data-f="${CSS.escape(on)}"]`, res);
+      if (back && back !== document.activeElement) back.focus({ preventScroll: true });
+      if (fresh || !aimed || !lines.has(aimed.k)) { clearTimeout(aimTimer); aim(rows[0] ? rows[0].lines[0] : null); }
     };
-    if (!sideNow) {
-      sideP.then((side) => {
-        if (my !== seq || !B.alive(nav)) return;
-        quick = [...fast, ...side];
-        paint();
+    const say = (f, typed) => {
+      const about = f.label || (f.words !== typed ? f.words : "");
+      as.innerHTML = about ? `Showing <b>${esc(about)}</b>` : "";
+    };
+    const nothing = (f, typed) => {
+      aim(null); art.classList.remove("on"); B.titleLight(null);
+      res.innerHTML = f.failed ? `<div class="fnd-none"><b>Couldn’t reach Tower</b><p>It may be restarting, which takes a few minutes.</p><button class="fnd-b" data-do="again">Try again</button></div>`
+        : `<div class="fnd-none"><b>Nothing called “${esc(typed)}”</b><p>Try fewer letters, or another way to spell it.</p></div>`;
+    };
+    const paint = (f, typed, done) => {
+      const same = shown.q === typed;
+      const rows = same ? keepPlaces(shown.rows, rowsOf(f)) : rowsOf(f);
+      if (!rows.length && !done) return;
+      shown = { q: typed, rows, words: f.words };
+      kept = { me: B.me.id, q: typed, rows, fixed: f.words !== typed ? f.words : "", label: f.label, at: Date.now(), on: null };
+      say(f, typed);
+      if (!rows.length) return nothing(f, typed);
+      draw(rows, !same);
+      const old = $(".fnd-off", res);
+      if (old) old.remove();
+      if (f.askFailed) res.insertAdjacentHTML("beforeend", `<div class="fnd-off">Couldn’t reach Requests just now, so things to ask for aren’t showing. <button class="fnd-b" data-do="again">Try again</button></div>`);
+      if (land) { land = false; const c = $(".fnd-c", res); if (c) c.focus(); }
+    };
+
+    // ---- a search ----
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const run = async (typed, words) => {
+      const my = ++seq, live = () => my === seq && B.alive(nav), f = found(words || typed), from = Date.now();
+      // Nothing to look at yet: grey shapes, but only when it takes a while
+      if (!$(".fnd-row", res)) wait(500).then(() => { if (live() && !$(".fnd-row", res)) res.innerHTML = `<div class="fnd-wait" aria-hidden="true"><i></i><div>${"<b></b>".repeat(9)}</div></div>`; });
+      wait(1000).then(() => { if (live() && shown.q !== typed) as.textContent = "Looking"; });
+      const { library, slow, titles } = lookUp(f.words, f), others = Promise.all(slow);
+      await Promise.race([library, wait(LIBRARY_WAIT)]);
+      await Promise.race([others, wait(Math.max(0, TOGETHER - (Date.now() - from)))]);
+      if (!live()) return;
+      if (!words && !spelledRight(f)) {
+        // Nothing has these letters in its name: Tower may know which well-known name was meant (books and manga can
+        // take long, so they are only waited for a little)
+        await Promise.all([library, titles]);
+        await Promise.race([others, wait(Math.max(0, 2 * TOGETHER - (Date.now() - from)))]);
+        if (!live()) return;
+        if (!spelledRight(f) && typed.length >= 4) {
+          const right = await B.call("GET", `api/search/spelling?q=${enc(typed)}`).catch(() => null);
+          if (!live()) return;
+          if (right && right.name) return run(typed, right.name);
+        }
+      }
+      paint(f, typed, false);
+      let soon = 0;
+      [library, ...slow].forEach((p) => p.then(() => { if (!soon) soon = setTimeout(() => { soon = 0; if (live()) paint(f, typed, false); }, 250); }));
+      await Promise.all([library, others]);
+      if (!live()) return;
+      if (words) await moreLike(f, rowsOf(f));
+      clearTimeout(soon); soon = 1;
+      if (live()) paint(f, typed, true);
+    };
+    const home = async () => {
+      const my = ++seq;
+      as.innerHTML = "";
+      const [late, pop, fresh] = await Promise.all([Promise.race([lately().catch(() => []), wait(2500).then(() => [])]), popular().catch(() => []), touch() ? newest() : []]);
+      if (my !== seq || !B.alive(nav)) return;
+      shown = { q: "", rows: [{ kind: "lately", title: "Found lately", lines: late, start: true }, { kind: "popular", title: "Popular on Glowfin", lines: pop, start: true }, { kind: "fresh", title: "New this week", lines: fresh, start: true }].filter((r) => r.lines.length) };
+      draw(shown.rows, true);
+    };
+    const go = () => {
+      clearTimeout(timer); timer = 0;
+      const t = box.value.trim();
+      if (t === (shown.q || "") && $(".fnd-row", res)) { seq++; return; }
+      history.replaceState(null, "", addr(t));
+      if (t) run(t); else home();
+    };
+    box.addEventListener("input", () => {
+      // A letter only changes the word. What was being looked up for the older letters is dropped.
+      seq++;
+      clear.hidden = !box.value;
+      clearTimeout(timer);
+      timer = setTimeout(go, box.value.trim() ? PAUSE : 0);
+    });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (timer) { land = !touch(); go(); } else { const c = $(".fnd-c", res); if (c && !touch()) c.focus(); }
+        if (touch()) box.blur();
+      }
+    });
+    clear.onclick = () => { box.value = ""; clear.hidden = true; box.focus(); go(); };
+    // Type anywhere on the page (or press /) and the words go into the box
+    const typeAnywhere = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || $(".side, .modal")) return;
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "/") { e.preventDefault(); box.focus(); box.select(); } else if (e.key.length === 1 && /\S/.test(e.key)) box.focus();
+    };
+    document.addEventListener("keydown", typeAnywhere);
+    B.onLeave(() => { document.removeEventListener("keydown", typeAnywhere); clearTimeout(timer); clearTimeout(aimTimer); seq++; });
+    wirePresses(root);
+
+    // ---- presses ----
+    function wirePresses(el) {
+      el.addEventListener("click", (e) => {
+        const act = e.target.closest("[data-do]");
+        if (act) {
+          const l = aimed;
+          if (act.dataset.do === "again") { B.cache = {}; shown = { q: null, rows: [] }; go(); }
+          else if (act.dataset.do === "ask") { remember(l); B.askPanel(...l.ask.split(":")); }
+          else if (act.dataset.do === "music") askMusic(l);
+          else if (act.dataset.do === "trailer") B.busy(act, async () => {
+            const d = l.d || await B.seerr("/" + l.ask.replace(":", "/")).catch(() => ({})), v = (d.relatedVideos || []).filter((x) => x.site === "YouTube"), t = v.find((x) => x.type === "Trailer") || v.find((x) => x.type === "Teaser");
+            if (t) B.trailer({ RemoteTrailers: [{ Url: `https://www.youtube.com/watch?v=${t.key}` }] }); else B.toast("No trailer for this one yet.");
+          });
+          return;
+        }
+        const c = e.target.closest("[data-f]"), l = c && lines.get(c.dataset.f);
+        if (!l) return;
+        if (kept) { kept.on = l.k; kept.at = Date.now(); }
+        if (l.explicit) return warn(l);
+        remember(l);
+        if (l.m) askMusic(l);
       });
     }
-    // The slower places already answered (usual on a second search): one look, not two
-    await new Promise((r) => setTimeout(r, 0));
-    if (my !== seq || !B.alive(nav)) return;
-    paint();
-    slowP.forEach((p) => p.then(() => { if (my === seq && B.alive(nav)) paint(); }));
-  };
-  const remember = () => {
-    const t = box.value.trim(); if (!t) return;
-    store(recentKey(), JSON.stringify([t, ...loadJson(recentKey(), []).filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 6)));
-  };
-  let timer;
-  box.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { history.replaceState(null, "", addr(box.value)); run(box.value); }, 250); };
-  box.onkeydown = (e) => { if (e.key === "Enter") { remember(); const f = $("#sres .strip a, #sres .strip button"); if (f) f.focus(); } };
-  $("#schips").addEventListener("click", (e) => {
-    const c = e.target.closest("[data-sugg]");
-    if (!c) return;
-    box.value = c.dataset.sugg; remember(); history.replaceState(null, "", addr(box.value)); run(box.value);
-  });
-  $("#best").addEventListener("click", (e) => {
-    const c = e.target.closest("[data-sugg]");
-    if (!c) return;
-    box.value = c.dataset.sugg; remember(); history.replaceState(null, "", addr(box.value)); run(box.value);
-  });
-  $("#skinds").addEventListener("click", (e) => {
-    const a = e.target.closest("[data-kind]");
-    if (!a) return;
-    e.preventDefault();
-    kind = a.dataset.kind || null;
-    $$("#skinds a").forEach((x) => x.classList.toggle("on", x === a));
-    $$("#sres .srow").forEach((r) => { r.hidden = !!kind && r.dataset.k !== kind; });
-  });
-  $("#sres").addEventListener("click", (e) => {
-    if (e.target.closest("[data-browse]")) { browse(); return; }
-    if (e.target.closest("[data-unbrowse]")) { before(); return; }
-    if (e.target.closest("[data-retry]")) { B.cache = {}; run(box.value); return; }
-    const r = e.target.closest("[data-recent]");
-    if (r) { box.value = r.dataset.recent; history.replaceState(null, "", addr(box.value)); run(box.value); return; }
-    const un = e.target.closest("[data-unrecent]");
-    if (un) { store(recentKey(), JSON.stringify(loadJson(recentKey(), []).filter((x) => x !== un.dataset.unrecent))); before(); return; }
-    if (e.target.closest("[data-clearrecent]")) { store(recentKey(), JSON.stringify([])); before(); return; }
-    const sa = e.target.closest("[data-seeall]");
-    if (sa) {
-      // See all: that door's whole list in a side panel
-      const d = lastDoors.find((x) => x[0].name === sa.dataset.seeall);
-      if (!d) return;
-      const s = B.side(`<h3>${esc(d[0].name)} <small class="dim">${d[1].length}</small></h3><div class="dl seelist">${d[1].map((x) => x.l).join("")}</div>`);
-      s.addEventListener("click", (ev) => { if (ev.target.closest("a")) { remember(); B.closeAll(); } });
-      return;
+    // Porn or hentai whose very name was typed: a warning first
+    function warn(l) {
+      const s = B.side(`<h3>This is explicit</h3><p class="dim">“${esc(l.n)}” is porn or hentai. Its cover is hidden until you say so.</p><button class="opt" data-close>Go back</button><button class="opt" data-any>Show it anyway</button>`);
+      $("[data-any]", s).onclick = () => { B.closeAll(); B.askPanel(...l.ask.split(":"), { info: true }); };
+      $("[data-close].opt", s).focus();
     }
-    const mk = e.target.closest("[data-mask]");
-    if (mk) {
-      const [kind, id] = mk.dataset.mask.split(":");
-      const x = lastAsk.find((y) => y.kind === kind && String(y.id) === id);
-      if (!x) return;
-      remember();
-      const ask = async (k, aid, name) => { await B.call("POST", "api/music/request", { kind: k, id: +aid }); run(box.value); return B.me.admin ? `Asked for ${name}. Tower is getting it.` : `Asked Ben for ${name}. He says yes before it downloads.`; };
+    function askMusic(l) {
+      const x = l.m;
+      const ask = async (kind, id, name) => {
+        await B.call("POST", "api/music/request", { kind, id: +id });
+        x.asked = "Asked"; l.asked = true;
+        const c = $(`[data-f="${CSS.escape(l.k)}"] .fnd-say`);
+        if (c) { c.textContent = "Asked"; c.classList.remove("ask"); }
+        return B.me.admin ? `Asked for ${name}. Tower is getting it.` : `Asked Ben for ${name}. He says yes before it downloads.`;
+      };
       const s = B.side(`<h3>${esc(x.title)}</h3><p class="dim">${esc(x.artist)}${x.asked ? ` · Already asked for: ${esc(x.asked)}` : ""}</p>
-        ${kind === "song" ? `<div class="acts" style="justify-content:flex-start;margin:4px 0 12px">${B.previewBtn(x.id)}<span class="dim">Hear 30 seconds</span></div>` : ""}
-        ${kind === "song" ? `<button class="opt" data-pick="song">Ask for this song</button>${x.album_id && plain(x.album) !== plain(x.title) ? `<button class="opt" data-pick="album">Ask for the whole album (${esc(x.album)})</button>` : ""}` : `<button class="opt" data-pick="album">Ask for this album</button>`}`);
+        ${x.kind === "song" ? `<div class="acts" style="justify-content:flex-start;margin:4px 0 12px">${B.previewBtn(x.id)}<span class="dim">Hear 30 seconds</span></div>` : ""}
+        ${x.kind === "song" ? `<button class="opt" data-pick="song">Ask for this song</button>${x.album_id && plain(x.album) !== plain(x.title) ? `<button class="opt" data-pick="album">Ask for the whole album (${esc(x.album)})</button>` : ""}` : `<button class="opt" data-pick="album">Ask for this album</button>`}`);
       s.addEventListener("click", (ev) => {
         const pick = ev.target.closest("[data-pick]");
-        if (pick) B.busy(pick, async () => { const msg = await (pick.dataset.pick === "song" ? ask("song", x.id, x.title) : ask("album", x.album_id || x.id, x.album || x.title)); B.closeAll(); return msg; });
+        if (pick) B.busy(pick, async () => { const said = await (pick.dataset.pick === "song" ? ask("song", x.id, x.title) : ask("album", x.album_id || x.id, x.album || x.title)); B.closeAll(); return said; });
       });
+    }
+
+    // The first look at what can be asked for after a while takes about 3 seconds on Tower: a small hello wakes it up
+    B.seerr("/status").catch(() => {});
+    if (mine && start && mine.q === start) {
+      // Back from a title: the same results and the same cover, at once
+      shown = { q: start, rows: mine.rows, words: mine.fixed || start };
+      say({ label: mine.label, words: mine.fixed || start }, start);
+      draw(mine.rows, true);
+      const c = mine.on && $(`[data-f="${CSS.escape(mine.on)}"]`, res);
+      if (c) { aim(lines.get(mine.on)); c.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" }); B.startOn(c); }
       return;
     }
-    if (e.target.closest("a,[data-ask]")) remember();
-    const link = e.target.closest("#sres a[href]");
-    if (link) lastShown = { q: box.value, rows: $("#sres").innerHTML, best: $("#best").innerHTML, kinds: $("#skinds").innerHTML, href: link.getAttribute("href"), at: Date.now() };
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+    if (start) run(start); else home();
   });
-  const kept = lastShown;
-  lastShown = null;
-  if (kept && kept.q === box.value && box.value.trim() && Date.now() - kept.at < 600000) {
-    dtop.hidden = false;
-    $("#sres").innerHTML = kept.rows;
-    $("#best").innerHTML = kept.best;
-    $("#skinds").innerHTML = kept.kinds;
-    const back = Array.from(document.querySelectorAll("#sres a[href]")).find((a) => a.getAttribute("href") === kept.href);
-    if (back) back.focus();
-    return;
-  }
-  run(box.value);
-});
+})();

@@ -29,6 +29,8 @@ import com.github.damontecres.wholphin.ui.components.LicenseInfo
 import com.github.damontecres.wholphin.ui.components.rememberUpdateAlert
 import com.github.damontecres.wholphin.ui.main.HowToPage
 import com.github.damontecres.wholphin.ui.nav.APP_PROBLEMS
+import com.github.damontecres.wholphin.ui.nav.MeFrame
+import com.github.damontecres.wholphin.ui.nav.MeSpot
 import com.github.damontecres.wholphin.ui.preferences.GlowfinListRow
 import com.github.damontecres.wholphin.ui.preferences.GlowfinPageHeading
 import com.github.damontecres.wholphin.ui.preferences.GlowfinRightPanel
@@ -50,8 +52,7 @@ private enum class HelpSection(
 }
 
 /**
- * Benflix redesign: Help and updates works like Settings: the list on the left, the page on the
- * right (phones: the list first, tap one to open it).
+ * Phones: Help and updates is a short list, tap one to open it. TVs: Update, one of the pages behind your picture.
  */
 @Composable
 fun HelpAndUpdatesPage(
@@ -59,8 +60,14 @@ fun HelpAndUpdatesPage(
     modifier: Modifier = Modifier,
     reportViewModel: ReportProblemViewModel = hiltViewModel(),
 ) {
-    val isTv = rememberIsTv()
-    var open by rememberSaveable { mutableStateOf(if (isTv) HelpSection.UPDATES else null) }
+    if (rememberIsTv()) {
+        // Light Trails (Ben approved 2026-12-23): on a TV Update is a page of its own, Help is HelpBoardPage
+        MeFrame(here = MeSpot.UPDATE, modifier = modifier.background(Glowfin.Ink), ownStart = true) { top ->
+            InstallUpdatePage(preferences, Modifier.fillMaxSize().padding(top = top))
+        }
+        return
+    }
+    var open by rememberSaveable { mutableStateOf<HelpSection?>(null) }
     var report by remember { mutableStateOf(false) }
     val updateAlert = rememberUpdateAlert()
     val first = remember { FocusRequester() }
@@ -69,14 +76,13 @@ fun HelpAndUpdatesPage(
     // Glowfin (S1): the same plain list as Settings, Updates first
     val list: @Composable (Modifier) -> Unit = { m ->
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = m) {
-            GlowfinPageHeading("Help", if (isTv) Modifier.sideListHeading() else Modifier)
             HelpSection.entries.forEachIndexed { index, section ->
                 GlowfinListRow(
                     label = section.title,
-                    selected = isTv && open == section,
+                    selected = false,
                     note = if (section == HelpSection.UPDATES && updateAlert) "Update ready" else null,
-                    supporting = if (isTv) null else section.note,
-                    chevron = !isTv,
+                    supporting = section.note,
+                    chevron = true,
                     onClick = { if (section == HelpSection.REPORT) report = true else open = section },
                     modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 )
@@ -102,20 +108,12 @@ fun HelpAndUpdatesPage(
             }
         }
     }
-    if (isTv) {
-        // New look: same as Settings, pills on the left and the page in a tall right-hand panel
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = modifier.fillMaxSize().glowfinDimmedPage()) {
-            GlowfinSideListPanel { list(Modifier.fillMaxSize()) }
-            GlowfinRightPanel(Modifier.weight(1f)) { open?.let { page(it, Modifier.fillMaxSize()) } }
-        }
+    val section = open
+    if (section == null) {
+        list(modifier.fillMaxSize().background(Glowfin.Ink).padding(16.dp))
     } else {
-        val section = open
-        if (section == null) {
-            list(modifier.fillMaxSize().background(Glowfin.Ink).padding(16.dp))
-        } else {
-            BackHandler { open = null }
-            page(section, modifier.fillMaxSize().background(Glowfin.Ink))
-        }
+        BackHandler { open = null }
+        page(section, modifier.fillMaxSize().background(Glowfin.Ink))
     }
     if (report) {
         BenflixChoiceDialog(
