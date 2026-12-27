@@ -327,8 +327,7 @@ class MusicRequestsViewModel
 /**
  * Benflix Requests > Music (Ben, and grown-up family profiles since Redesign 2: their asks wait for Ben's Approve
  * before anything downloads): search any song, album or artist and ask for it. Lidarr does the
- * downloading on Tower behind the scenes; for a single song only that song is kept. Also: bring in a playlist,
- * the Music Drop folder, and the tidy-up for old music.
+ * downloading on Tower behind the scenes; for a single song only that song is kept. Also: bring in a playlist.
  */
 @Composable
 fun MusicShelf(
@@ -532,24 +531,6 @@ private fun MusicShelfContent(
                                 onAdd = { playlistOpen = true },
                                 onRemove = { p ->
                                     confirm("Take ${p.name} off the list? The playlist in Jellyfin stays.") { viewModel.removePlaylist(p) }
-                                },
-                            )
-                        }
-                        item(key = "drop") { DropSection(s) }
-                        item(key = "tidy") {
-                            TidySection(
-                                status = s,
-                                onPreview = { viewModel.tidy("preview", it) },
-                                onApply = { folder ->
-                                    confirm(
-                                        "Tidy everything in $folder into Music/Artist/Album? Songs twice go to Music Leftovers, " +
-                                            "and Undo puts it all back.",
-                                    ) { viewModel.tidy("apply", folder) }
-                                },
-                                onUndo = { file ->
-                                    confirm("Put the files from the last tidy-up back where they were?") {
-                                        viewModel.tidy("undo", undoFile = file)
-                                    }
                                 },
                             )
                         }
@@ -1096,6 +1077,66 @@ private fun PlaylistSection(
                 }
                 MusicButton(if (p.done) "Done" else "Remove") { onRemove(p) }
             }
+        }
+    }
+}
+
+/** Server > Library > Music files: the tidy-up for old music, and the Music Drop folder (they were in Requests before) */
+@Composable
+internal fun MusicFiles(viewModel: MusicRequestsViewModel = hiltViewModel()) {
+    val status by viewModel.status.collectAsState()
+    val problem by viewModel.problem.collectAsState()
+    val note by viewModel.note.collectAsState()
+    var sure by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
+        val job =
+            scope.launch {
+                while (true) {
+                    viewModel.refresh()
+                    val busy =
+                        viewModel.status.value
+                            ?.tidy
+                            ?.running == true
+                    delay(if (busy) 3_000L else 10_000L)
+                }
+            }
+        onPauseOrDispose { job.cancel() }
+    }
+    LaunchedEffect(note) {
+        if (note != null) {
+            delay(6_000)
+            viewModel.note.value = null
+        }
+    }
+    sure?.let { (question, action) ->
+        SureDialog(
+            question = question,
+            onDismiss = { sure = null },
+            onYes = {
+                sure = null
+                action()
+            },
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        note?.let { MutedLine(it) }
+        val now = status
+        if (now == null) {
+            MutedLine(problem ?: "Asking Tower…")
+        } else {
+            TidySection(
+                status = now,
+                onPreview = { viewModel.tidy("preview", it) },
+                onApply = { folder ->
+                    sure = "Tidy everything in $folder into Music/Artist/Album? Songs twice go to Music Leftovers, " +
+                        "and Undo puts it all back." to { viewModel.tidy("apply", folder) }
+                },
+                onUndo = { file ->
+                    sure = "Put the files from the last tidy-up back where they were?" to { viewModel.tidy("undo", undoFile = file) }
+                },
+            )
+            DropSection(now)
         }
     }
 }

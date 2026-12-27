@@ -1047,7 +1047,7 @@ const mgAsk = (o) => new Promise((done) => {
   document.body.appendChild(m);
   $("button", m).focus();
 });
-// ---------- Music (only Ben): ask for songs and albums, playlists, the Music Drop folder, tidy-up ----------
+// ---------- Music (only Ben): ask for songs and albums, playlists ----------
 // Talks to the helper's /api/music (benflix_music.py), which hands the downloading to Lidarr on Tower.
 const music = (method, path, body) => B.call(method, "api/music" + path, body);
 const songLine = (s, n) => `<div class="item">${n ? `<b class="dim" style="min-width:28px">${n}</b>` : ""}<div style="width:48px;height:48px;border-radius:6px;flex:none;background:var(--pg3) center/cover url('${esc(s.cover || "")}')"></div>
@@ -1108,7 +1108,7 @@ B.musicTab = async (nav) => {
   const admin = B.me.admin;
   const rows = $("#rows");
   rows.innerHTML = `<div id="msplit">${B.spinner("rows")}</div>`;
-  let tidyFolder = null, disc = null, st = null, picked = B.q("mlist") || null, described = null;
+  let disc = null, st = null, picked = B.q("mlist") || null, described = null;
   // Ben 2026-11-15: Top 100, then Trending (one list per genre), then a few "Because you have <song>" lists that
   // Tower picks again every time the page opens, then More.
   const lists = () => {
@@ -1200,26 +1200,15 @@ B.musicTab = async (nav) => {
     if (B.alive(nav) && picked !== "playlist") draw();
     if (picked === "playlist") drawTools();
   };
-  // Ben's music tools: playlists, the Music Drop folder and the tidy-up
+  // Ben's music tools: playlists (the tidy-up and the Music Drop folder are in Server > Library > Music files)
   const drawTools = () => {
     const box = $("#mstatus");
     if (!box || !st) return;
-    const t = st.tidy || { folders: [], lines: [], undo_files: [] };
-    if (!t.folders.includes(tidyFolder)) tidyFolder = t.folders[0] || null;
     box.innerHTML = `<h3 class="section-title">Playlists</h3>
       <p class="dim">Paste a Spotify, YouTube Music or Deezer playlist link. Every song you don't have yet is asked for, and the same playlist is made in your music as they arrive.</p>
       <p><button class="btn white" id="mplaylist">Bring in a playlist</button></p>
       ${(st.playlists || []).length ? `<div class="list">${st.playlists.map((p) => `<div class="item"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.words)}</div><div class="bar"><i style="width:${Math.round(p.bar * 100)}%"></i></div></div>
-        <div class="acts"><button class="btn small" data-mplremove="${p.id}">${p.done ? "Done" : "Remove"}</button></div></div>`).join("")}</div>` : ""}
-      <h3 class="section-title">Music Drop folder</h3>
-      <p class="dim">Put music files in <b>${esc(st.drop_folder)}</b>. Every few minutes they're sorted into Music by artist and album, with covers. Lossless files become 320 MP3s.</p>
-      ${(st.drop_lines || []).length ? `<pre class="log">${esc(st.drop_lines.slice(-8).join("\n"))}</pre>` : ""}
-      <h3 class="section-title" style="margin-top:22px">Tidy up old music</h3>
-      <p class="dim">Sorts a folder (like the music SoulSync got) into Music/Artist/Album/01 - Song, fixes names, adds covers and puts songs you have twice in Music Leftovers. Press Check first to see what would move.</p>
-      <div class="row" style="margin-bottom:10px">${t.folders.map((f) => `<button class="chip ${f === tidyFolder ? "on" : ""}" data-mfolder="${esc(f)}">${esc(f)}</button>`).join("")}</div>
-      ${t.running ? `<p class="dim">${t.mode === "preview" ? "Checking…" : "Tidying…"}</p>` : tidyFolder ? `<div class="acts" style="justify-content:flex-start;margin-bottom:10px"><button class="btn" data-mtidy="preview">Check first</button><button class="btn white" data-mtidy="apply">Tidy it</button>${t.undo_files.length ? `<button class="btn" data-mtidy="undo">Undo last tidy-up</button>` : ""}</div>` : ""}
-      ${t.result ? `<p>${esc(t.result)}</p>` : ""}${t.lines.length ? `<pre class="log">${esc(t.lines.slice(-200).join("\n"))}</pre>` : ""}`;
-    rows.dataset.undo = t.undo_files[t.undo_files.length - 1] || "";
+        <div class="acts"><button class="btn small" data-mplremove="${p.id}">${p.done ? "Done" : "Remove"}</button></div></div>`).join("")}</div>` : ""}`;
   };
   // Ben 2026-11-16: asking for a song from a Genres, album or artist panel used to close it, so he had to open it
   // again for every song. Now the panel he came from opens again, scrolled back to the same spot.
@@ -1291,7 +1280,7 @@ B.musicTab = async (nav) => {
     if (!B.alive(nav)) return document.removeEventListener("click", onClick);
     const pick = e.target.closest("#msplit [data-rqpick]");
     if (pick) { picked = pick.dataset.rqpick || null; return draw(); }
-    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
+    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],#mplaylist");
     if (!b) return;
     const d = b.dataset;
     if (d.msong) {
@@ -1307,16 +1296,7 @@ B.musicTab = async (nav) => {
     else if (d.mremove) B.busy(b, async () => { await music("POST", `/request/${d.mremove}/remove`); loadStatus(); });
     else if (d.myes || d.mno) B.busy(b, async () => { await music("POST", `/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`); loadStatus(); return d.myes ? "Said yes. Tower starts looking now." : "Said no."; });
     else if (d.mplremove) B.busy(b, async () => { await music("POST", `/playlist/${d.mplremove}/remove`); loadStatus(); });
-    else if (d.mfolder) { tidyFolder = d.mfolder; drawTools(); }
-    else if (d.mtidy) {
-      B.busy(b, async () => {
-        const mode = d.mtidy;
-        if (mode === "apply" && !(await B.ask(`Tidy ${tidyFolder}?`, "Everything is sorted into Music/Artist/Album. Songs you have twice go to Music Leftovers, and Undo puts it all back.", "Tidy it", "Not now"))) return;
-        if (mode === "undo" && !(await B.ask("Undo the last tidy-up?", "The files go back where they were.", "Undo", "Not now"))) return;
-        await music("POST", "/tidy", { mode, folder: tidyFolder || "", undo: mode === "undo" ? rows.dataset.undo : "" });
-        loadStatus();
-      });
-    } else if (b.id === "mplaylist") {
+    else if (b.id === "mplaylist") {
       B.askText("Bring in a playlist", "Paste the playlist's link (Share > Copy link), or songs one per line like: Queen - Bohemian Rhapsody", "", { long: true, ok: "Bring it in" }).then((link) => {
         if (!link || !link.trim()) return;
         // Ben: someone else's playlist can bring in just the songs, without a Benflix playlist
