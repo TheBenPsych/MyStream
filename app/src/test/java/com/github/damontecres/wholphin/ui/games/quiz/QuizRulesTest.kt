@@ -24,7 +24,7 @@ class QuizRulesTest {
         anime = false,
         poster = "poster",
         stills = listOf("still"),
-        overview = "$name is about a lamp that never goes out. Then it does.",
+        overview = "$name is about an old lamp by the sea that never goes out. Then it does.",
         genres = listOf("Drama"),
         studios = emptyList(),
         actors = listOf(PuzzlePerson(UUID.randomUUID(), "Star of $name", null)),
