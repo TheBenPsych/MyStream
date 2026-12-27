@@ -92,6 +92,18 @@ fun Destination.door(): BenflixDoor? =
         else -> null
     }
 
+/** The Games page and every game (Kids has none of them) */
+fun Destination.isGame(): Boolean =
+    this is Destination.Games ||
+        this is Destination.GameInfo ||
+        this is Destination.GuessTheMovie ||
+        this is Destination.HigherLower ||
+        this is Destination.MovieGamePlay ||
+        this is Destination.TablePlay ||
+        this is Destination.EmberRoad ||
+        this is Destination.PartyHost ||
+        this is Destination.PartyJoin
+
 /** The pages that light a spot of their own in the side menu (and the phone bar) */
 fun Destination.lightsMenu(): Boolean =
     door() != null ||

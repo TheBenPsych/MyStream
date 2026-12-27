@@ -1077,10 +1077,6 @@ fun ServerStatusPage(
                 kidsRatingItems()
             }
 
-            ServerTool.KIDS_GAMES -> {
-                kidsGamesItems()
-            }
-
             ServerTool.SETUP -> {
                 item(key = "setup-tools") {
                     val need = setupNeed

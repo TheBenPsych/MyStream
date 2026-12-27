@@ -1058,6 +1058,8 @@ B.render = async () => {
     if (last && sessionStorage.getItem("benflix.picked") === last) B.pick(last);
     if (!B.me) return B.go("#/who");
   }
+  // No games on Kids (Ben 2026-12-26): nothing there leads to one, and an old link goes Home
+  if (B.me && B.me.kids && /^#\/(games|console|game|playgame|bgame|playb)\b/.test(hash)) return B.go("#/home", { replace: true });
   // Speed batch 1 (W1): only Home, Who's watching and signing in are ready the moment Glowfin opens. Every other place
   // waits for the rest of Glowfin's files, which load just after (a moment, only on the first page of a visit).
   if (B.allLoaded && !/^#\/(who|signin|home)\b/.test(hash)) {
@@ -1240,10 +1242,11 @@ B.top = (place, color, opts) => {
   const now = new Date();
   const t = B.clock(now).split(" ");
   return `<header class="top ${opts.solid ? "solid" : ""}">
-    <div class="hstart">${place ? `<span class="place" role="heading" aria-level="1" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}</div>
+    <div class="hstart">${place ? `<span class="place" role="heading" aria-level="1" style="color:${color || "var(--ink)"}">${esc(place)}</span>` : ""}</div>
     <div class="right">
       ${B.me && !B.me.kids ? `<button type="button" class="rflag" id="rflag" title="Report this page (Shift+R)" aria-label="Report this page">${I("flag")}<span>Report</span></button>` : ""}
       ${B.phoneLayout() && B.me && !B.me.kids && /^#\/(home|movies|shows|anime|music)?(\?|$)/.test(location.hash || "#/") ? `<a class="psearch" href="#/search" aria-label="Search">${I("search")}</a>` : ""}
+      ${B.me && B.me.kids ? '<span class="pbadge">Kids</span>' : ""}
       <span class="clock" id="clock">${esc(t[0])}<small>${esc(t[1] || "")}</small></span>
     </div>
   </header>${B.pageTabs ? B.pageTabs(location.hash) : ""}`;

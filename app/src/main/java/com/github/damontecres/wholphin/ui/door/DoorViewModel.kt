@@ -267,6 +267,8 @@ class DoorViewModel
         private fun refreshWatching() {
             val userId = serverRepository.currentUser?.id ?: return
             watchingChangedWhileAway = false
+            // Kids has neither row
+            if (KidsMode.isActive) return
             // A full load is on its way (or the page has nothing yet): it brings these rows itself
             if (loadJob?.isActive == true || _state.value.rows.isEmpty()) return
             val door = door
@@ -590,7 +592,7 @@ class DoorViewModel
             val order =
                 (
                     if (easy) {
-                        listOf(KEEP, HOLIDAY, WATCH_AGAIN) + KidsRows.NAMES.keys + NEW
+                        listOf(HOLIDAY, WATCH_AGAIN) + KidsRows.NAMES.keys + NEW
                     } else {
                         picked(userId, PageRows.Page.MOVIES, listOf(KEEP))
                     }
@@ -601,11 +603,14 @@ class DoorViewModel
             coroutineScope {
                 val disliked = async { data.disliked(userId) }
                 val animeIds = async { data.idsIn(userId, anime, BaseItemKind.MOVIE) }
-                launch {
-                    val skip = animeIds.await()
-                    putOrRemove(order, DoorRowData(KEEP, "Keep watching", data.resumeMovies(userId).filter { it.id !in skip }))
+                if (easy) {
+                    launch { kidsRows(order, userId, BaseItemKind.MOVIE, animeIds.await(), disliked.await()) }
+                } else {
+                    launch {
+                        val skip = animeIds.await()
+                        putOrRemove(order, DoorRowData(KEEP, "Keep watching", data.resumeMovies(userId).filter { it.id !in skip }))
+                    }
                 }
-                if (easy) launch { kidsRows(order, userId, BaseItemKind.MOVIE, animeIds.await(), disliked.await()) }
                 launch {
                     val skip = animeIds.await()
                     holidayRow(order, userId, holiday, disliked.await()) { it.id !in skip }
@@ -688,7 +693,7 @@ class DoorViewModel
             warmAnimeScores(libs, userId)
             val order =
                 if (easy) {
-                    listOf(KEEP, NEXT_UP, WATCH_AGAIN) + (KidsRows.NAMES.keys - KidsRows.SETS) + NEW
+                    listOf(WATCH_AGAIN) + (KidsRows.NAMES.keys - KidsRows.SETS) + NEW
                 } else {
                     picked(userId, PageRows.Page.SHOWS, listOf(KEEP, NEXT_UP))
                 }
@@ -703,16 +708,16 @@ class DoorViewModel
                     val skip = animeIds.await()
                     return list.filter { (it.data.seriesId ?: it.id) !in skip }
                 }
-                launch {
-                    val items = notAnime(data.continueEpisodes(userId))
-                    putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
-                }
-                launch {
-                    val next = notAnime(data.nextUpInOrder(userId))
-                    putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next))
-                }
                 if (easy) launch { kidsRows(order, userId, BaseItemKind.SERIES, animeIds.await(), disliked.await()) }
                 if (!easy) {
+                    launch {
+                        val items = notAnime(data.continueEpisodes(userId))
+                        putOrRemove(order, DoorRowData(KEEP, "Keep watching", items))
+                    }
+                    launch {
+                        val next = notAnime(data.nextUpInOrder(userId))
+                        putOrRemove(order, DoorRowData(NEXT_UP, "Up next", next))
+                    }
                     launch {
                         val dislikes = disliked.await()
                         val items = data.top10(userId, BaseItemKind.SERIES, animeIds.await(), anime = false, exclude = dislikes)
@@ -776,11 +781,11 @@ class DoorViewModel
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
         }
 
-        /** Kids > Movies and Shows (Ben 2026-12-26): Watch it again, the Top rows and one row for each age ([KidsRows]) */
+        /** Kids (Ben 2026-12-26): Watch it again, the Top rows and one row for each age ([KidsRows]). [type] null = Home */
         private suspend fun kidsRows(
             order: List<String>,
             userId: UUID,
-            type: BaseItemKind,
+            type: BaseItemKind?,
             anime: Set<UUID>,
             dislikes: Set<UUID>,
         ) = coroutineScope {
@@ -971,6 +976,10 @@ class DoorViewModel
          */
         private suspend fun loadHome(userId: UUID) {
             val libs = libraries()
+            if (KidsMode.isActive) {
+                loadKidsHome(userId, libs)
+                return
+            }
             aniListLibraries.warm(libs.ofKind(LibraryKind.ANIME_SHOWS) + libs.ofKind(LibraryKind.ANIME_MOVIES), userId)
             val holiday = Holiday.forDate(java.time.LocalDate.now())
             val order = PageRows.shown(context, userId, PageRows.Page.HOME).withHoliday(holiday)
@@ -989,6 +998,27 @@ class DoorViewModel
                 }
             }
             _state.update { st -> st.copy(pick = st.pick ?: nextPick) }
+        }
+
+        /**
+         * The Kids Home (Ben 2026-12-26): Picked for you (the titles Ben put there), then the Kids rows. The page
+         * itself is everyone's Home, so the top tells about the cover you're on here too. No Keep watching or Up next
+         * anywhere on Kids: it's one profile every kid shares, so each TV showed what the others had started.
+         */
+        private suspend fun loadKidsHome(
+            userId: UUID,
+            libs: List<Library>,
+        ) {
+            val order = listOf(KIDS_PICKS, WATCH_AGAIN) + KidsRows.NAMES.keys
+            startRows(order)
+            coroutineScope {
+                launch { putOrRemove(order, DoorRowData(KIDS_PICKS, "Picked for you", data.kidsPicks(userId))) }
+                launch {
+                    val shows = async { data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_SHOWS), BaseItemKind.SERIES) }
+                    val movies = async { data.idsIn(userId, libs.ofKind(LibraryKind.ANIME_MOVIES), BaseItemKind.MOVIE) }
+                    kidsRows(order, userId, null, shows.await() + movies.await(), data.disliked(userId))
+                }
+            }
         }
 
         /** Loads one of Home's rows and puts it in its place */
@@ -1486,6 +1516,9 @@ class DoorViewModel
             const val GEMS = "gems"
             const val ANIME_MOVIES = "animemovies"
             const val WATCH_AGAIN = "watchagain"
+
+            /** The Kids Home's first row: the titles Ben put there */
+            const val KIDS_PICKS = "kidspicks"
 
             const val BROWSE_GENRES = "genres"
             const val BROWSE_COLLECTIONS = "collections"
