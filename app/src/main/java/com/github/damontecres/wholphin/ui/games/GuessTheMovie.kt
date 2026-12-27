@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
+import com.github.damontecres.wholphin.ui.theme.glowfinButtonColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -708,12 +710,9 @@ private fun EndCard(
     onClick: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        focus.tryRequestFocus()
-        // Asked once more: on a TV the button was left without its highlight after the last round
-        delay(200)
-        focus.tryRequestFocus()
-    }
+    // Kept here because the button can be picked before it starts watching for that, and then it stays dark
+    var lit by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.tryRequestFocus() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -721,7 +720,17 @@ private fun EndCard(
     ) {
         Text(title, fontFamily = BenflixFont, fontWeight = FontWeight.Bold, fontSize = BenflixType.pageTitle, color = Color.White)
         Text(body, fontSize = 20.sp, lineHeight = 28.sp, color = BenflixColors.Soft, textAlign = TextAlign.Center)
-        Button(onClick = onClick, modifier = Modifier.focusRequester(focus), scale = ButtonDefaults.scale(focusedScale = 1f)) {
+        Button(
+            onClick = onClick,
+            colors =
+                if (lit) {
+                    ButtonDefaults.colors(containerColor = BenflixColors.FocusFill, contentColor = BenflixColors.OnFocusFill)
+                } else {
+                    glowfinButtonColors()
+                },
+            modifier = Modifier.onFocusChanged { lit = it.hasFocus }.focusRequester(focus),
+            scale = ButtonDefaults.scale(focusedScale = 1f),
+        ) {
             Text(button)
         }
         Text(
