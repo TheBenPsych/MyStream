@@ -49,7 +49,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.benflixOuterFocusRing
+import com.github.damontecres.wholphin.ui.theme.buttonBorder
+import com.github.damontecres.wholphin.ui.theme.buttonColors
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -371,19 +374,16 @@ private fun FixButton(
     white: Boolean = false,
     enabled: Boolean = true,
 ) {
+    val dark = Color(0xFF1E2026)
+    val rest = if (white) mainAtRest(BenflixShapes.Pill, dark) else plainAtRest(dark, Color.White)
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = ButtonDefaults.shape(BenflixShapes.Pill),
-        colors =
-            ButtonDefaults.colors(
-                containerColor = if (white) Color.White else Color(0xFF1E2026),
-                contentColor = if (white) Color.Black else Color.White,
-                focusedContainerColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.FocusFill,
-                focusedContentColor = com.github.damontecres.wholphin.ui.theme.BenflixColors.OnFocusFill,
-            ),
+        colors = rest.buttonColors(),
+        border = rest.buttonBorder(BenflixShapes.Pill),
         scale = ButtonDefaults.scale(focusedScale = 1f),
-        modifier = modifier.benflixOuterFocusRing(BenflixShapes.Pill).fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Text(text, fontWeight = FontWeight.Medium, fontSize = BenflixType.body)
     }

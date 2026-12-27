@@ -70,6 +70,11 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
@@ -1135,7 +1140,7 @@ private fun TidySection(
         )
         if (tidy.folders.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tidy.folders.forEach { f -> MusicButton(f, primary = f == picked) { folder = f } }
+                tidy.folders.forEach { f -> MusicButton(f, picked = f == picked) { folder = f } }
             }
         }
         if (tidy.running) {
@@ -1233,35 +1238,23 @@ private fun MusicButton(
     label: String,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    picked: Boolean = false,
     big: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = if (big) BenflixShapes.Card else BenflixShapes.Pill
+    val rest =
+        when {
+            picked -> pickedAtRest(shape)
+            primary -> mainAtRest(shape)
+            big -> plainAtRest(BenflixColors.Panel, BenflixColors.Soft)
+            else -> plainAtRest()
+        }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor =
-                    if (primary) {
-                        BenflixColors.Text
-                    } else if (big) {
-                        BenflixColors.Panel
-                    } else {
-                        BenflixColors.Raised
-                    },
-                contentColor =
-                    if (primary) {
-                        BenflixColors.Tray
-                    } else if (big) {
-                        BenflixColors.Soft
-                    } else {
-                        BenflixColors.Text
-                    },
-                focusedContainerColor = if (big) BenflixColors.Raised else BenflixColors.Text,
-                focusedContentColor = if (big) BenflixColors.Text else BenflixColors.Tray,
-            ),
-        border = doorFocusBorder(shape),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier,
     ) {

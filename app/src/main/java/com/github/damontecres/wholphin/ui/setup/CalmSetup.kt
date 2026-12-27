@@ -56,8 +56,7 @@ internal object CalmSetup {
 }
 
 /**
- * A calm button: dark grey, white when the remote is on it. [white] buttons (Next, Try now) stay white and get a
- * thin white ring a little outside them when the remote is on them. Switched off it is a darker grey with dim words.
+ * A calm button: dark grey, white when the remote is on it. Switched off it is a darker grey with dim words.
  *
  * [hug] keeps it as wide as its words (always on a TV, and for buttons side by side). Otherwise it fills the width it
  * gets, which is right for the stacked buttons on a phone. Full check 1B (Ben 2026-12-21): they all used to fill it,
@@ -67,7 +66,6 @@ internal object CalmSetup {
 internal fun CalmButton(
     label: String,
     modifier: Modifier = Modifier,
-    white: Boolean = false,
     big: Boolean = false,
     enabled: Boolean = true,
     icon: BenflixIcon? = null,
@@ -82,8 +80,8 @@ internal fun CalmButton(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (white) Color.White else BenflixColors.Raised,
-                contentColor = if (white) Color.Black else Color.White,
+                containerColor = BenflixColors.Raised,
+                contentColor = Color.White,
                 focusedContainerColor = Color.White,
                 focusedContentColor = Color.Black,
                 pressedContainerColor = BenflixColors.Soft,
@@ -95,12 +93,7 @@ internal fun CalmButton(
         border =
             ClickableSurfaceDefaults.border(
                 disabledBorder = Border(border = BorderStroke(1.dp, DISABLED_EDGE), shape = shape),
-                focusedBorder =
-                    if (white) {
-                        Border(border = BorderStroke(2.dp, Color.White), inset = (-4).dp, shape = shape)
-                    } else {
-                        Border.None
-                    },
+                focusedBorder = Border.None,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier =
@@ -115,7 +108,7 @@ internal fun CalmButton(
             modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp),
         ) {
             if (icon != null) {
-                BenflixIconImage(icon, color = if (white) Color.Black else Color.White, size = 22.dp)
+                BenflixIconImage(icon, color = Color.White, size = 22.dp)
             }
             Text(
                 text = label,

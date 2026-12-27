@@ -379,7 +379,7 @@ private fun ChoiceDialog(
                     } else {
                         null
                     },
-                    primary = i == picked,
+                    picked = i == picked,
                     onClick = { onPick(i) },
                     modifier = Modifier.fillMaxWidth(),
                 )

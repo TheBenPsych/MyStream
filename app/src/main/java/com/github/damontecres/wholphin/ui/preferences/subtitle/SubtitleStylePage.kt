@@ -49,9 +49,12 @@ import com.github.damontecres.wholphin.ui.preferences.PreferenceGroup
 import com.github.damontecres.wholphin.ui.preferences.PreferencesViewModel
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.calculateEdgeSize
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.toSubtitleStyle
-import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.pickedAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.util.Media3SubtitleOverride
@@ -327,6 +330,7 @@ private fun SubtitlePillChip(
 ) {
     val shape =
         BenflixShapes.Pill
+    val rest = if (selected) pickedAtRest(shape) else plainAtRest()
     Surface(
         onClick = onClick,
         shape =
@@ -335,21 +339,8 @@ private fun SubtitlePillChip(
         scale =
             androidx.tv.material3.ClickableSurfaceDefaults
                 .scale(focusedScale = 1f),
-        border =
-            androidx.tv.material3.ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    androidx.tv.material3.Border(
-                        androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White),
-                        shape = shape,
-                    ),
-            ),
-        colors =
-            androidx.tv.material3.ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) BenflixColors.Text else BenflixColors.Raised,
-                contentColor = if (selected) BenflixColors.Tray else BenflixColors.Text,
-                focusedContainerColor = if (selected) BenflixColors.Text else BenflixColors.Raised,
-                focusedContentColor = if (selected) BenflixColors.Tray else BenflixColors.Text,
-            ),
+        border = rest.surfaceBorder(shape),
+        colors = rest.surfaceColors(),
     ) {
         androidx.tv.material3.Text(
             text = label,

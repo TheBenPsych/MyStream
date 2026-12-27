@@ -3264,7 +3264,6 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
   .tp-calm .btns .btn.big:focus-visible > span:not(.tp-left) { display: inline; }
   .tp-calm .btns [data-tpb="0"].btn.big { padding: 0 28px; border-radius: var(--r-c); background: #fff; color: #000; font-weight: 600; }
   .tp-calm .btns [data-tpb="0"].btn.big > span:not(.tp-left) { display: inline; }
-  .tp-calm .btns:has(.btn:not([data-tpb="0"]):focus-visible) [data-tpb="0"].btn.big { background: #BFC2C7; }
   .tp-calm .btns .tp-prog { background: rgba(0,0,0,.16); }
   .tp-calm .btns .tp-prog i { background: var(--aqua); }
   .tp-calm .tp-tabs { margin-top: 14px; gap: 30px; }
@@ -3272,7 +3271,6 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
 @media (min-width: 701px) and (hover: hover) and (pointer: fine) {
   .tp-calm .btns .btn.big:hover { background: #fff; color: #000; padding: 0 20px; }
   .tp-calm .btns .btn.big:hover > span:not(.tp-left) { display: inline; }
-  .tp-calm .btns:has(.btn:not([data-tpb="0"]):hover) [data-tpb="0"].btn.big { background: #BFC2C7; }
   .tp-calm .tp-tab:hover { color: var(--ink); }
 }
 /* Seasons as plain words, the watched line under each, the episode groups at the end of the same line */
@@ -3664,11 +3662,9 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
 .opb.off { opacity: .42; }
 .opb:focus-visible { outline: 0; color: #fff; }
 .opb:focus-visible > i { background: #fff; color: #000; }
-.opbtns:has(.opb:not(.opplay):focus-visible) .opplay > i { background: #BFC2C7; }
 @media (hover: hover) {
   .opb:hover { color: #fff; }
   .opb:hover > i { background: #fff; color: #000; }
-  .opbtns:has(.opb:not(.opplay):hover) .opplay > i { background: #BFC2C7; }
 }
 .opeps { position: relative; margin: 6px 0 0; }
 .opeps .strip { gap: 14px; padding-top: 8px; padding-bottom: 6px; }
@@ -4260,8 +4256,19 @@ html.calm:not(.kids) :is(.mheart, .sh).on svg.i { fill: currentColor; stroke: cu
 html.calm:not(.kids) :is(.srow .sdis, .srow.dis .sd, .mbar .mdis.on, .np-rb.mdis.on .circle) { color: var(--ink); }
 html.calm:not(.kids) .me-hero .pic { box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
 html.calm:not(.kids) .signin .field:focus { box-shadow: inset 0 0 0 2px #fff; }
-html.calm:not(.kids) :is(.btn, .circle).white:focus-visible, html.calm:not(.kids) .chip.on:focus-visible { box-shadow: 0 0 0 3px var(--tray), 0 0 0 5px #fff; outline: none; }
-html.calm:not(.kids) :is(.btn, .circle).white:hover:not(:focus-visible), html.calm:not(.kids) .chip.on:hover:not(:focus-visible) { box-shadow: none; }
+/* White means you are here (Ben 2026-12-27): with a mouse, keyboard or remote only the button you are on is white. A main
+   button you are not on is dark with a thin gray edge, a picked choice has aqua words and a thin aqua edge. Fill only, no
+   ring. Touch screens have no "here", so their main buttons stay white. */
+html.calm:not(.kids) :is(.btn, .circle).white:is(:hover, :focus-visible), html.calm:not(.kids) .empty-page .acts .btn:first-child:is(:hover, :focus-visible), html.calm:not(.kids) .btn.red:is(:hover, :focus-visible), html.calm:not(.kids) .chip.on:is(:hover, :focus-visible) { box-shadow: none; outline: none; }
+html:not(.touch) :is(.btn.white, .btn.red, .circle.white, .fnd-b.main, .wo2-ask, .osk-last .go, .player .skip, .player .p4 .nl4 .pbtn.play, .empty-page .acts .btn:first-child, .tp-calm .btns [data-tpb="0"].btn.big:not(.off), .askcard .rqqask):not(:hover):not(:focus-visible),
+html:not(.touch) .opplay:not(:hover):not(:focus-visible) > i { background: var(--pg3); color: var(--ink); border-color: transparent; box-shadow: inset 0 0 0 1.5px #7B8090; }
+html:not(.touch) .tp-calm .btns [data-tpb="0"].btn.big:not(:hover):not(:focus-visible) .tp-prog { background: rgba(255, 255, 255, .2); }
+html:not(.touch) .osk-last .go:not(:hover):not(:focus-visible) small { color: var(--ink2); border-color: var(--line); }
+html:not(.touch) :is(.fnd-b, .wo2-ask, .osk-last .go, .player .skip, .np-tab, .srv-tile, .rqside button, .side .rqsw):is(:hover, :focus-visible) { background: #fff; color: #000; box-shadow: none; outline: none; }
+html:not(.touch) :is(.srv-tile, .rqside button, .side .rqsw):is(:hover, :focus-visible) :is(span, small, .n) { color: #4a4f57; }
+:where(html:not(.touch)) .chip.on:where(:not(.bk-pbar *)):not(:hover):not(:focus-visible) { background: var(--pg3); color: var(--aqua); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--aqua); }
+html:not(.touch) :is(.np-tab, .srv-tile, .rqside button, .side .rqsw).on:not(:hover):not(:focus-visible) { background: var(--pg3); color: var(--aqua); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--aqua); }
+html:not(.touch) :is(.srv-tile, .rqside button, .side .rqsw).on:not(:hover):not(:focus-visible) :is(span, small, .n) { color: var(--ink2); }
 html.calm:not(.kids) :is(.nnrow .star, .sg-list .star, .lt-soon.on svg.i, .lt-player .p4 .sp1 #pStar.on svg.i) { color: #fff; }
 html.calm:not(.kids) .lt-types .opt.on small { color: var(--ink2); }
 html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: #fff; background: var(--pg3); }
@@ -5026,8 +5033,8 @@ html.touch :is(.fnd-lead, .fnd-art) { display: none; }
 .quiet .qbtns { display: flex; flex-wrap: wrap; gap: 14px; }
 .quiet .qbtn { border: 0; border-radius: var(--r-c); min-height: clamp(52px, 4.2vw, 76px); padding: 0 clamp(22px, 2.2vw, 40px); background: var(--qr); color: var(--qw); font-size: clamp(17px, 1.6vw, 28px); font-weight: 500; cursor: pointer; }
 .quiet .qbtn.main { background: var(--qw); color: var(--qi); }
-.quiet .qbtn:focus-visible { outline: 3px solid var(--qw); outline-offset: 4px; border-radius: var(--r-c); }
-.quiet .qbtn:not(.main):focus-visible { background: var(--qw); color: var(--qi); outline: none; }
+html:not(.touch) .quiet .qbtn.main:not(:hover):not(:focus-visible) { background: var(--qr); color: var(--qw); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+.quiet .qbtn:focus-visible { background: var(--qw); color: var(--qi); outline: none; }
 .quiet .qbtn:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) { .quiet .qbtn:not(:disabled):hover { background: var(--qw); color: var(--qi); } }
 .quiet .linkbtn { color: var(--qs); text-decoration: none; }
@@ -5316,7 +5323,7 @@ label.spl { justify-content: space-between; } .spsw:focus-visible { outline: 3px
 @media (max-width: 760px) {
   .mgcards { display: flex; flex-direction: column; }
   .mgcard .im { height: 170px; }
-  .mgcard .btns [data-mg="yes"] { background: #fff; color: #101010; }
+  html.touch .mgcard .btns [data-mg="yes"] { background: #fff; color: #101010; }
   .mgrow .atrack { display: none; } .mgrow.stuck { flex-wrap: wrap; } .mgrow.stuck .btn { margin-left: 98px; }
   .mgrow .say small { white-space: normal; }
   .mg h3 small { display: block; margin: 2px 0 0; }

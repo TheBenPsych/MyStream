@@ -18,15 +18,18 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
-import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.mainAtRest
+import com.github.damontecres.wholphin.ui.theme.plainAtRest
+import com.github.damontecres.wholphin.ui.theme.surfaceBorder
+import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.util.Surface
 
 /**
- * A button on the movie page: the main one (Play / Resume) is white with dark words; the rest are dark
- * with white words and an icon. Focus = white outline.
+ * A button on the movie page: dark with an icon, the main one (Play / Resume) with a thin edge. White while the
+ * remote is on it.
  */
 @Composable
 fun HeroButton(
@@ -39,21 +42,14 @@ fun HeroButton(
 ) {
     val shape = BenflixShapes.Card
     var focused by remember { mutableStateOf(false) }
-    val container = if (primary) BenflixColors.Text else BenflixColors.FocusRow.copy(alpha = .92f)
-    val content = if (primary) BenflixColors.Tray else BenflixColors.Text
+    val dark = BenflixColors.FocusRow.copy(alpha = .92f)
+    val rest = if (primary) mainAtRest(shape, dark) else plainAtRest(dark)
+    val content = if (focused) BenflixColors.OnFocusFill else rest.words
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = container,
-                contentColor = content,
-                focusedContainerColor = if (primary) BenflixColors.Text else BenflixColors.PanelHigh,
-                focusedContentColor = content,
-                pressedContainerColor = container,
-                pressedContentColor = content,
-            ),
-        border = doorFocusBorder(shape),
+        colors = rest.surfaceColors(),
+        border = rest.surfaceBorder(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier.onFocusChanged { focused = it.isFocused },
     ) {
