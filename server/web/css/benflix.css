@@ -515,10 +515,6 @@ textarea.field { min-height: 90px; resize: vertical; }
 .sideguide img { width: 48px; height: 32px; object-fit: contain; flex: none; }
 
 /* ---------- search ---------- */
-.searchtop { padding: 10px var(--gutter) 0; }
-.searchtop .field { font-size: var(--fs-5); padding: 16px 22px; border-radius: var(--r-p); font-weight: 600; }
-.bestline { padding: 14px var(--gutter) 6px; color: var(--ink2); min-height: 48px; }
-.bestline b { color: var(--ink); font-size: var(--fs-4); }
 .doorcols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; padding: 8px var(--gutter) 30px; }
 .doorcol h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-3); }
 .doorcol h4 i { width: 12px; height: 12px; border-radius: var(--r-s); background: var(--c); display: inline-block; }
@@ -539,11 +535,6 @@ textarea.field { min-height: 90px; resize: vertical; }
 .sline .txt small { color: var(--ink2); font-size: var(--fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sline .txt em { font-style: normal; align-self: flex-start; background: var(--ink); color: var(--dark); font-size: var(--fs-1); font-weight: 800; padding: 1px 6px; border-radius: var(--r-s); }
 /* Search, Redesign 2: suggestion chips under the box, door cards 3 by 2, People and Ask for it below */
-.schips { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px var(--gutter) 0; }
-.schips:empty, .bestline:empty { display: none; }
-.schips .pill.sg { font-weight: 400; }
-.schips .pill.sg b { font-weight: 800; }
-.bestline .idea { background: var(--ink); color: var(--dark); font-size: var(--fs-1); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: var(--r-s); margin-right: 4px; }
 .rchip { display: inline-flex; gap: 2px; }
 .rchip .pill:first-child { border-radius: 99px 0 0 99px; padding-right: 10px; }
 .rchip .pill.rx { border-radius: 0 99px 99px 0; padding: 8px 12px 8px 10px; color: var(--ink2); }
@@ -564,13 +555,6 @@ textarea.field { min-height: 90px; resize: vertical; }
 .srow h3 .bar { width: 4px; height: 18px; border-radius: var(--r-s); background: var(--c); flex: none; }
 .srow h3 small { font-size: var(--fs-3); font-weight: 600; }
 .srow h3 .more { margin-left: auto; }
-.poster.scard { font: inherit; }
-.poster.scard.sq { width: calc(var(--poster-w) * 1.15); }
-.poster.scard.sq .im { aspect-ratio: 1; }
-.poster.scard.rd { width: calc(var(--poster-w) * .85); background: none; text-align: center; }
-.poster.scard.rd .im { aspect-ratio: 1; border-radius: 50%; }
-.poster.scard .noart { font-size: var(--fs-3); }
-.poster.scard .askp { position: absolute; top: 7px; right: 7px; background: var(--ink); color: var(--dark); font-size: var(--fs-1); font-weight: 800; padding: 2px 9px; border-radius: var(--r-pill); }
 .sline.big .pic { width: 54px; height: 81px; }
 .sline.big .pic.sq { width: 72px; height: 72px; }
 .sline.big .txt b { font-size: var(--fs-3); }
@@ -578,7 +562,6 @@ textarea.field { min-height: 90px; resize: vertical; }
   .dcards { grid-template-columns: 1fr; padding: 4px 16px 12px; gap: 12px; }
   .dbelow { grid-template-columns: 1fr; padding: 0 16px 24px; gap: 12px; }
   .dcard .dl.two { grid-template-columns: 1fr; }
-  .schips { flex-wrap: nowrap; overflow-x: auto; padding: 10px 16px 0; }
   .sline.big .pic { width: 46px; height: 69px; }
   .sline.big .pic.sq { width: 60px; height: 60px; }
 }
@@ -2165,8 +2148,6 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .rqpill.p-auto { color: var(--aqua); background: rgba(var(--aquargb), .16); }
 .mg-del { display: flex; gap: 10px; align-items: center; margin-top: 14px; color: var(--ink2); cursor: pointer; }
 .mg-del input { width: 20px; height: 20px; accent-color: var(--ink); }
-@media (max-width: 700px) {
-}
 @media (max-width: 600px) {
   .rqtopr { margin-left: 0; }
   .rqt10 .top10 { --t10p: 104px; }
@@ -2756,7 +2737,6 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
   #doorTop ~ .rows .poster .cap { display: none; }
   /* V6 (Ben 2026-12-14): with no top, Search results are part of the page, not their own scroll box (it opened scrolled,
      so Best matches hid under the search box) */
-  .srch #doorTop ~ .rows { overflow: visible; -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; }
 }
 
 /* ---------- Glowfin new look, part 3 (Ben 2026-11-22): Music, Books, Games land straight on a row ---------- */
@@ -2798,7 +2778,6 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 }
 
 /* ---------- Glowfin new look, part 4 (Ben 2026-11-22): Live TV and the player ---------- */
-
 /* Player: round see-through buttons with their names, Pause solid white, logo bottom left, Ends at top right */
 .player .p4 .row2.p1row.nl4 { grid-template-columns: auto minmax(0, 1fr); align-items: flex-start; }
 .player .p4 .nl4 .p1c { justify-content: flex-start; }
@@ -2878,18 +2857,7 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* Ben 2026-12-08: a short word on the cover instead of a dot (Asked, Coming, Out Mar 14, Some here, Can't find) */
 .poster .rqlabel { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(0, 0, 0, .86); border: 1px solid currentColor; border-radius: var(--r-c); padding: 2px 8px; font-size: var(--fs-2); font-weight: 600; line-height: 1.3; color: #fff; pointer-events: none; }
 .poster .rqlabel.l-way { color: var(--aqua); }
-/* Search (Ben 2026-12-14): covers that share a name say which is which, bottom left (2011 · US) */
-.poster .sx-which { position: absolute; left: 8px; bottom: 8px; background: rgba(0, 0, 0, .86); border-radius: var(--r-c); padding: 2px 8px; font-size: var(--fs-2); font-weight: 600; line-height: 1.3; color: #fff; pointer-events: none; }
 .poster .rqlabel.l-ask { color: #F2B33D; }
-/* Find it or ask for it (Ben 2026-12-12): Search's top is one quiet line about the result you point at */
-.srch.sx-quiet .door-top { height: auto !important; min-height: 0 !important; padding-top: 10px; padding-bottom: 2px; }
-.srch.sx-quiet #doorTop .art { display: none; }
-.srch.sx-quiet .door-top .info > :not(.sx-info) { display: none; }
-.srch .sx-info { display: flex; gap: 10px; align-items: baseline; min-height: 22px; font-size: var(--fs-3); color: var(--ink2, #C3C9CD); white-space: nowrap; overflow: hidden; }
-.srch .sx-info b { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-.srch .sx-info span::before { content: "·"; margin-right: 10px; opacity: .6; }
-.srch .sx-failed { display: flex; gap: 12px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
-@media (hover: none) { .srch.sx-quiet .door-top { display: none; } }
 .poster .rqlabel.l-out { color: #C3C9CD; }
 .poster .rqlabel.l-some { color: #F2B33D; }
 .poster .rqlabel.l-bad { color: #FF7A45; }
@@ -2930,37 +2898,6 @@ span[data-s="user"] b { background: #4A4F66 !important; color: #fff !important; 
 /* Glowfin new look: the family's Your asks top says where each ask stands, in its colour */
 .mtop .mtop-kick.rqfam-wait { color: #FFD27A; } .mtop .mtop-kick.rqfam-way { color: #7FEFF4; }
 .mtop .mtop-kick.rqfam-here { color: #8BE7B0; } .mtop .mtop-kick.rqfam-bad { color: #FF9C9C; }
-/* Glowfin new look, Search (Ben picked 2026-11-22): the box as a pill with the kind pills beside it, a tip to type
-   anywhere, recent searches as pills, the top describing the result you point at, cover art only, Ask for it in yellow */
-.srch .sx-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 12px; }
-.srch .sx-box { position: relative; flex: 0 1 460px; min-width: 240px; display: flex; align-items: center; }
-.srch .sx-box svg { position: absolute; left: 16px; width: 18px; height: 18px; opacity: .8; pointer-events: none; }
-.srch .sx-box .field { border-radius: var(--r-pill); font-size: var(--fs-4); padding: 12px 18px 12px 44px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); }
-.srch .sx-box .field:focus { background: rgba(255,255,255,.92); color: var(--onwhite); border-color: var(--aqua); box-shadow: 0 0 0 4px rgba(var(--aquargb),.45); }
-.srch .sx-box:focus-within svg { color: var(--onwhite); }
-.srch .sx-kinds { padding: 0; flex: 0 1 auto; }
-.srch .sx-kinds:empty { display: none; }
-.srch .sx-tip { margin-left: auto; font-size: var(--fs-2); }
-.srch .sx-tip kbd { font: 700 var(--fs-2) "Glowfin Lexend", sans-serif; padding: 1px 7px; border-radius: var(--r-s); border: 1px solid rgba(255,255,255,.35); }
-.srch .sx-recent { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 14px; }
-.srch .sx-lab { font-weight: 600; margin-right: 4px; }
-.srch .sx-empty { padding-top: 40px; font-size: var(--fs-4); font-weight: 600; }
-.srch .door-top { margin-top: 0; padding-top: 14px; height: min(38vh, 380px); min-height: 250px; }
-.srch .door-top[hidden] { display: none; }
-.srch .sx-none { padding-top: 6px; padding-bottom: 4px; color: #FFE3A6; }
-.srch .sx-askrow h3 { color: #FFE3A6; }
-.srch .dt-tag.sx-ask { background: rgba(242,179,61,.2); border-color: rgba(242,179,61,.65); color: #FFE7B5; }
-.poster.scard .askp { background: #F2B33D; color: var(--onwhite); }
-/* Ben: just cover art, even in the browser (the top names the card you point at); small phones keep the names */
-@media (min-width: 701px) {
-  .srch .poster.scard .cap { display: none; }
-  .srch .sx-tip { display: inline; }
-}
-@media (max-width: 700px) {
-  .srch .sx-tip { display: none; }
-  .srch .sx-box { flex-basis: 100%; }
-}
-
 /* Glowfin new look, Side menu (Ben approved 2026-11-22): ONE menu. The icon strip keeps its own soft fade
    (ink 70% to 25%, then it melts into the art with no hard edge). Opening it just stretches that same fade wider
    and fades the names in (no slide); the page behind dims so its words show at about 30%. The place you point at
@@ -3619,64 +3556,6 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
   .wo2-n { width: 22px; }
   .wo2-st { font-size: var(--fs-2); }
 }
-/* ---------- Calm Search (Ben 2026-12-02, calm redesign batch 6) ----------
-   Q1 the box is a plain dark pill (no outline), recent searches and Browse are dark grey pills with a thin divider,
-   the tip is quiet grey. Q2 finished names: typed letters white, the rest grey. Q4 plain white row names with a grey
-   count, See all a quiet dark card with the count. Q5 one small yellow dot for "Not on Glowfin yet" (white once
-   asked). Q6 "Did you mean" is grey words and a pill. Q8 Browse: dark pills on one line, genres as real pictures.
-   Q9 grey row shapes while the first answer comes back (every theme but Kids). Q7 (search by idea) keeps its look. */
-html.calm:not(.kids) .srch .sx-box .field { background: var(--pg3); border: 0; }
-html.calm:not(.kids) .srch .sx-box .field::placeholder { color: var(--ink3); }
-html.calm:not(.kids) .srch .sx-box .field:focus { background: #fff; color: #000; box-shadow: none; caret-color: var(--aqua); }
-html.calm:not(.kids) .srch .sx-box svg { color: var(--ink2); opacity: 1; }
-html.calm:not(.kids) .srch .sx-tip { color: var(--ink3); }
-html.calm:not(.kids) .srch .sx-tip kbd { border-color: var(--line); font-weight: 500; }
-html.calm:not(.kids) .srch .sx-lab { font-weight: 400; color: var(--ink2); }
-html.calm:not(.kids) .srch .sx-recent .pill, html.calm:not(.kids) .schips .pill.sg, html.calm:not(.kids) .bestline .pill.sg,
-html.calm:not(.kids) .sx-blinks .pill { background: var(--pg3); border: 0; box-shadow: none; color: var(--ink); font-weight: 400; }
-html.calm:not(.kids) .srch .sx-recent .pill.rx { color: var(--ink3); }
-html.calm:not(.kids) .srch .sx-recent .pill:focus-visible, html.calm:not(.kids) .schips .pill.sg:focus-visible,
-html.calm:not(.kids) .bestline .pill.sg:focus-visible, html.calm:not(.kids) .sx-blinks .pill:focus-visible { background: #fff; color: #000; outline: 0; }
-@media (hover: hover) {
-  html.calm:not(.kids) .srch .sx-recent .pill:hover, html.calm:not(.kids) .schips .pill.sg:hover,
-  html.calm:not(.kids) .bestline .pill.sg:hover, html.calm:not(.kids) .sx-blinks .pill:hover { background: #fff; color: #000; }
-  html.calm:not(.kids) .schips .pill.sg:hover b { color: #000; }
-}
-.sx-div { display: none; }
-html.calm:not(.kids) .srch .sx-div { display: inline-block; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
-html.calm:not(.kids) .srch .sx-empty { color: var(--ink3); font-weight: 400; }
-html.calm:not(.kids) .schips .pill.sg span { color: var(--ink2); }
-html.calm:not(.kids) .schips .pill.sg b { color: #fff; font-weight: 600; }
-html.calm:not(.kids) .schips .pill.sg:focus-visible span, html.calm:not(.kids) .schips .pill.sg:focus-visible b { color: #000; }
-html.calm:not(.kids) .bestline { color: var(--ink2); display: flex; align-items: center; gap: 8px; }
-html.calm:not(.kids) .srch .srow h3 .bar { display: none; }
-html.calm:not(.kids) .srch .srow h3 small { color: var(--ink2); font-weight: 400; }
-html.calm:not(.kids) .srch .sx-askrow h3 { color: #fff; }
-html.calm:not(.kids) .srch .sx-none, html.calm:not(.kids) .srch .sx-nothing { color: var(--ink3); font-weight: 400; }
-html.calm:not(.kids) .srch .poster.see { background: var(--pg3); border: 0; color: var(--ink); font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-html.calm:not(.kids) .srch .poster.see .sx-n { color: var(--ink2); font-size: var(--fs-2); font-weight: 400; }
-.srch .poster.see .sx-n { display: none; }
-html.calm:not(.kids) .srch .poster.see .sx-n { display: block; }
-html.calm:not(.kids) .srch .poster.see:focus-visible { background: #fff; color: #000; }
-html.calm:not(.kids) .srch .poster.see:focus-visible .sx-n { color: #333; }
-html.calm:not(.kids) .poster.scard .askp { top: 8px; right: 8px; width: 13px; height: 13px; padding: 0; font-size: 0; border-radius: 50%; background: #F2B33D; box-shadow: 0 0 0 2px #000; }
-html.calm:not(.kids) .poster.scard .askp.asked { background: #fff; }
-html.calm:not(.kids) .srch .dt-tag.sx-ask { background: none; border: 0; padding: 0; color: var(--ink2); font-weight: 400; display: inline-flex; align-items: center; gap: 8px; }
-html.calm:not(.kids) .srch .dt-tag.sx-ask::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #F2B33D; flex: none; }
-html.calm:not(.kids) .srch .dt-tag.sx-ask.asked::before { background: #fff; }
-html.calm:not(.kids) .srch .scard.rd .cap .nm { color: var(--ink2); font-weight: 400; }
-.sx-blinks { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
-.sx-blinks:empty { display: none; }
-.sx-genres { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.sx-genres .tile2 { width: auto; }
-/* Q9: the rows' shapes while the first answer comes back, no spinner and no words */
-.sx-wait { padding: 8px var(--gutter) 0; overflow: hidden; }
-.sx-wrow { margin-bottom: 26px; }
-.sx-wname { display: block; width: 140px; height: 18px; border-radius: var(--r-c); background: var(--pg3); margin-bottom: 14px; }
-.sx-wstrip { display: flex; gap: 14px; overflow: hidden; }
-.sx-wstrip i { flex: none; width: 150px; aspect-ratio: 2 / 3; border-radius: var(--r-c); background: var(--pg3); }
-@media (max-width: 700px) { .sx-wstrip i { width: 104px; } .sx-wait { padding: 8px 16px 0; } }
-
 /* ===== Calm Live TV (batch 7, Ben 2026-12-02): V1 top, V2 tools, V3 guide, V10 Now/Next ===== */
 html.calm:not(.kids) .guide .ghead { font-weight: 500; }
 html.calm:not(.kids) .nnrow .nnnow { font-weight: 500; }
@@ -4094,15 +3973,6 @@ body.title-open .rows:has(.oppanel) .openrow :is(.poster, .mcard):not(.opened) {
 
 html:not(.touch) .ghome { position: relative; }
 
-/* P1 + polish round 4 L4: Search. A row's name sits above its covers at every size, like every other page,
-   instead of beside them (the row shares the class name .srow with the music song rows, whose rule laid it out
-   sideways). The covers start on the left line. The row turning white under the mouse stays (Ben said No to V5). */
-.srch .rowx.srow { display: block; padding-left: 0; }
-.srch .rowx.srow h3 { margin: 0 0 10px; }
-@media (max-width: 900px) {
-  .srch .rowx.srow { padding: 0; border-radius: 0; cursor: auto; }
-}
-
 /* ---------- Polish round 4 (Ben 2026-12-15: L2 empty pages, L3 tabs, L5 All movies) ---------- */
 /* L2: the technical line on an empty or problem page (only the main profile gets one) */
 .empty-page p.tech { margin-top: 8px; font-size: var(--fs-2); color: var(--ink2); }
@@ -4128,7 +3998,6 @@ html.calm:not(.kids) #page > .ptabs ~ .wrap:has(> .h1.tabh:only-child) { padding
    layout. The rows start right under the tabs, and tiles are covers only, exactly as on a phone. */
 html.touch #doorTop, html.touch .mtop, html.touch .bktop, html.touch .gtop { display: none; }
 html.touch #doorTop ~ .rows .poster .cap { display: none; }
-html.touch .srch #doorTop ~ .rows { overflow: visible; -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; }
 html.touch #coverGlow { display: none; }
 /* V32: on phones and touch screens the Music tiles drop the space a mouse highlight needs on a computer, so the
    picture fills the tile (it was the size of a stamp with wide gaps). Long words get slightly smaller letters. */
@@ -4298,24 +4167,6 @@ body:has(.player.ui) #toast { bottom: calc(var(--pctl, 110px) + 12px); }
 /* 4A: something marked hidden is hidden, whatever its own rule says. A class with its own display beat it again and again:
    picking Movies or Ask for it in Search changed nothing, empty tabs showed, a lone magnifier stayed on Your asks. */
 [hidden] { display: none !important; }
-/* A finger has no "pointing at": the row you touched stayed lit up white behind its covers */
-@media (hover: none) { html.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; } }
-html.touch.calm:not(.kids) .srch .rowx.srow:hover { background: none; color: inherit; }
-/* 4C: less empty space between the box and the results, and what wasn't found is said under the rows, not above them */
-.srch .schips:empty, .srch .bestline:empty { display: none; }
-.srch .sx-nothing { padding-top: 6px; padding-bottom: 24px; }
-.srch .sx-empty { padding-top: 24px; }
-@media (max-width: 700px) {
-  .srch .sx-top { padding-bottom: 6px; }
-  .srch #doorTop ~ .rows { padding-top: 8px; }
-  .srch .sx-div { display: none !important; }
-}
-/* 4D: Browse genres and moods lines up with its heading, two pictures side by side on a phone */
-.srch .sx-blinks { padding: 0 var(--gutter); }
-.srch .grid.sx-genres, .srch .sx-pop .grid { padding-left: var(--gutter); padding-right: var(--gutter); }
-/* The Popular wall never pulls the page down past the recent searches */
-.srch #doorTop ~ .rows .sx-pop { scroll-snap-align: none; }
-@media (max-width: 700px) { .srch .grid.sx-genres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 4F: no second copy of the cover on the right (Ben, 2026-12-14, about Books), so the rows start higher */
 .mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }
 .mtop.rqctop, .mtop.rqctop.tall { min-height: 0 !important; height: 190px !important; }
@@ -4633,7 +4484,6 @@ html.touch .where a::after { content: ""; position: absolute; inset: -11px -4px;
 /* Touch: no mouse looks at all (B.noHover in core.js), so a press answers by dimming for as long as the finger is down */
 html.touch a:active, html.touch button:active { filter: brightness(.8); }
 /* "or press /" is for a keyboard */
-html.touch .srch .sx-tip { display: none; }
 /* ---------- Full check, batch 12 (Ben 2026-12-21) ---------- */
 /* Update on the phone's More page: the aqua spot above Search while Tower has a newer Glowfin than this tab */
 .mo-update { width: 100%; margin: 0 0 14px; }
@@ -5355,3 +5205,85 @@ div.askw { cursor: default; }
   html:not(.kids):not(.touch) #page .rqhome #doorTop[data-open] { height: calc(var(--u) * 292 - 118px - var(--words)); min-height: 200px; }
   html:not(.kids):not(.touch) #page .rqhome #doorTop[data-open] .art { --htop: calc(var(--bar) + var(--words) + 4px); }
 }
+
+/* ---------- Search, designed from scratch (Ben 2026-12-26, approved picture "On a computer") ----------
+   The typed word is the page's title, under it the result you're on, its wide picture at the right running off the page,
+   and the rows across the whole page. The top half stays, only the rows scroll. No box around the word, no frames. */
+#page:has(> .fnd) > .top { position: absolute; right: 0; left: auto; width: auto; background: none; }
+#page:has(> .fnd) > .top .hstart { display: none; }
+.fnd { --gutter: 40px; --poster-w: clamp(104px, 8.6vw, 210px); position: relative; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.fnd-word { flex: none; cursor: text; display: flex; align-items: center; margin: clamp(28px, 5.4vh, 72px) 0 0; padding: 0 var(--gutter); width: 60vw; }
+.fnd-word input { flex: 0 1 auto; field-sizing: content; min-width: 2ch; max-width: calc(100% - 48px); appearance: none; background: none; border: 0; outline: 0; box-shadow: none; padding: 0; margin: 0; border-radius: 0; color: var(--ink); caret-color: var(--aqua); font-family: inherit; font-weight: 300; font-size: clamp(34px, 3.35vw, 72px); line-height: 1.25; }
+.fnd-word input::placeholder { color: var(--ink3); opacity: 1; }
+.fnd-word input::-webkit-search-cancel-button { display: none; }
+.fnd-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--ink2); cursor: pointer; }
+.fnd-x svg { width: 24px; height: 24px; }
+.fnd-x:focus-visible { background: #fff; color: #000; outline: 0; }
+.fnd-as { flex: none; min-height: 24px; margin: 2px 0 0; padding: 0 var(--gutter); color: var(--ink2); font-size: var(--fs-3); line-height: 24px; }
+.fnd-as b { color: var(--ink); font-weight: 500; }
+.fnd-lead { flex: none; height: clamp(200px, 30vh, 380px); padding: clamp(6px, 1.6vh, 20px) var(--gutter) 0; width: 56vw; overflow: hidden; }
+.fnd-lead h2 { margin: 0 0 6px; font-weight: 600; font-size: clamp(24px, 2.3vw, 46px); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.fnd-lead h2.long { font-size: clamp(20px, 1.7vw, 34px); }
+.fnd-facts { margin: 0 0 8px; color: var(--ink2); font-size: var(--fs-3); }
+.fnd-story { margin: 0; font-size: var(--fs-3); line-height: 1.45; max-width: 640px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fnd-bs { display: flex; gap: 12px; margin-top: 14px; }
+.fnd-b { display: inline-flex; align-items: center; min-height: 42px; padding: 0 18px; border: 0; border-radius: var(--r-c); background: rgba(255, 255, 255, .12); color: var(--ink); font: inherit; font-size: var(--fs-3); font-weight: 500; text-decoration: none; cursor: pointer; }
+.fnd-b.main { background: #fff; color: #0c0d12; }
+.fnd-b:focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px; }
+@media (hover: hover) { .fnd-b:not(.main):hover { background: rgba(255, 255, 255, .22); } .fnd-x:hover { color: #fff; } }
+.fnd-art { position: absolute; right: 0; top: 7.4vh; width: 39vw; height: 36vh; border-radius: var(--r) 0 0 var(--r); background: center 25%/cover no-repeat; opacity: 0; transition: opacity var(--t-in) linear; pointer-events: none; }
+.fnd-art.on { opacity: 1; }
+.fnd > .rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 40px; }
+.fnd > .rows::-webkit-scrollbar { display: none; }
+#page .fnd-row { margin: 0 0 18px; content-visibility: visible; }
+#page .fnd-row h3 { margin: 0; padding: 4px var(--gutter) 0; font-size: var(--fs-4); font-weight: 500; text-shadow: none; }
+.fnd-more { margin-left: auto; color: var(--ink2); font-size: var(--fs-3); font-weight: 400; text-decoration: none; padding: 4px 8px; margin-right: -8px; border-radius: var(--r-s); }
+.fnd-more:hover { color: #fff; }
+.fnd-more:focus-visible { background: #fff; color: #000; outline: 0; }
+/* (room for the lit cover to lift: it grows 13%, nothing else changes) */
+#page .fnd-row .strip { gap: 15px; padding: 18px var(--gutter); }
+#page .fnd-c { background: none; overflow: visible; scroll-margin: 0 80px; }
+#page .fnd-c .im { box-shadow: none; outline: 0; transition: transform var(--t-in) ease-out; }
+#page .fnd-c.sq .im, #page .fnd-c.round .im { aspect-ratio: 1; }
+#page .fnd-c.sq { width: calc(var(--poster-w) * 1.2); }
+#page .fnd-c.round .im, #page .fnd-c.round .im .noart { border-radius: 50%; }
+#page .fnd-c.gm .im { aspect-ratio: 3/4; height: auto; }
+#page .fnd-c:focus-visible { z-index: 3; }
+#page .fnd-c:focus-visible .im { transform: scale(1.13); box-shadow: 0 14px 28px rgba(0, 0, 0, .5); }
+@media (hover: hover) {
+  #page .fnd-c:hover { z-index: 3; }
+  #page .fnd-c:hover .im { transform: scale(1.13); box-shadow: 0 14px 28px rgba(0, 0, 0, .5); }
+}
+.fnd-say { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 6px; background: rgba(8, 9, 13, .88); color: #fff; font-size: var(--fs-2); font-weight: 500; line-height: 1.45; white-space: nowrap; overflow: hidden; }
+.fnd-say.ask { background: #F2B33D; color: #17120a; }
+.fnd-say small { margin-left: 6px; font-size: var(--fs-1); font-weight: 400; }
+.fnd-hid { color: var(--ink3); }
+.fnd-wait { padding: 4px var(--gutter); }
+.fnd-wait i { display: block; width: 180px; height: 22px; border-radius: var(--r-s); background: var(--pg3); margin-bottom: 20px; }
+.fnd-wait div { display: flex; gap: 15px; overflow: hidden; }
+.fnd-wait b { flex: none; width: var(--poster-w); aspect-ratio: 2/3; border-radius: var(--r-c); background: var(--pg3); }
+.fnd-none, .fnd-off { padding: 0 var(--gutter); }
+.fnd-none b { font-size: var(--fs-5); font-weight: 500; }
+.fnd-none p { margin: 6px 0 16px; color: var(--ink2); }
+.fnd-off { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--ink2); }
+.fnd.fnd-all { height: auto; min-height: 100vh; overflow: visible; padding: 5.4vh var(--gutter) 60px; }
+.fnd-all h2 { margin: 0 0 24px; font-weight: 600; font-size: clamp(26px, 2.3vw, 44px); }
+.fnd-all h2 small { margin-left: 14px; color: var(--ink2); font-size: var(--fs-4); font-weight: 400; }
+.fnd-grid { display: flex; flex-wrap: wrap; gap: 22px 18px; }
+/* Phones and tablets: the word, then the rows. A tap opens; nothing is described up here. */
+@media (max-width: 900px) {
+  .fnd { --gutter: 16px; --poster-w: 118px; height: auto; min-height: 100vh; overflow: visible; }
+  .fnd-word { width: auto; margin-top: 18px; padding-right: 8px; }
+  .fnd-word input { flex: 1; field-sizing: fixed; font-size: 27px; }
+  .fnd-word input::placeholder { font-size: 25px; }
+  .fnd-lead, .fnd-art, #page:has(> .fnd) > .top { display: none; }
+  .fnd-as { min-height: 10px; }
+  .fnd > .rows { flex: none; overflow: visible; }
+  .fnd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
+  #page .fnd-grid .fnd-c { width: auto; }
+  #page .fnd-row { margin-bottom: 10px; }
+  #page .fnd-row .strip { gap: 11px; padding-top: 10px; padding-bottom: 10px; }
+}
+html.touch .fnd { height: auto; min-height: 100vh; overflow: visible; }
+html.touch .fnd > .rows { flex: none; overflow: visible; }
+html.touch :is(.fnd-lead, .fnd-art) { display: none; }

@@ -121,6 +121,8 @@ data class DiscoverItem(
     // was looked up at all (null + looked up = none listed yet)
     @Serializable(LocalDateSerializer::class) val homeDate: LocalDate? = null,
     val homeChecked: Boolean = false,
+    // One Search (Ben 2026-12-26): porn or hentai. Only ever found by its exact name, and its cover stays hidden first
+    val explicit: Boolean = false,
 ) : CardGridItem {
     override val gridId: String get() = id.toString()
     override val playable: Boolean = false
