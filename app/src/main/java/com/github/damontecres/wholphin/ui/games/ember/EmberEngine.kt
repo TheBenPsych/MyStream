@@ -48,6 +48,8 @@ data class Member(
     val face: Int = 0,
     /** This person's skill: healer, merchant, ranger, bard, mage, smith (old saves: null, the party's skill is in RunSetup.role) */
     val role: String? = null,
+    /** Somebody in the room decides for them when it's their turn. False for company along the way. */
+    val plays: Boolean = true,
 )
 
 @Serializable
@@ -128,6 +130,12 @@ data class RunState(
     /** Recent lines for the journal */
     val journal: MutableList<String> = mutableListOf(),
     var lastTouched: Long = 0L,
+    /** Counts decisions: whose turn it is to decide goes round with it */
+    var turn: Int = 0,
+    /** The part of the road where Ember helped last (she needs a rest until the next one) */
+    var emberHelped: Int = -1,
+    /** For each person, the last thing they made go well: shown at the end */
+    val deeds: MutableMap<String, String> = mutableMapOf(),
 )
 
 /** What happened when a phone or the TV typed a command */
@@ -188,6 +196,18 @@ class EmberEngine(
 
     val active get() = state.members.filter { !it.gone }
     val leader get() = state.members.first { it.leader }
+
+    /** Whoever decides now */
+    val decider: Member
+        get() {
+            val people = active.filter { it.plays }.ifEmpty { listOf(leader) }
+            return people[state.turn % people.size]
+        }
+
+    private fun nextTurn() {
+        state.turn++
+    }
+
     val land get() = story.land(state.route.last())
     val season: String
         get() {
@@ -211,6 +231,13 @@ class EmberEngine(
             .replace("{b}", state.b.ifEmpty { leader.name })
             .replace("{pet}", pet?.name ?: "the cart mule")
             .replace("{land}", land.name)
+            .let { if (hatched) it.withEmber() else it }
+
+    /** Once she's out, nobody talks about the egg any more */
+    private fun String.withEmber(): String =
+        replace(A_DRAGON_EGG, "$1 baby dragon")
+            .replace(THAT_EGG, "that little dragon")
+            .replace(THE_EGG, "Ember")
 
     private fun textFor(
         normal: String,
@@ -226,6 +253,17 @@ class EmberEngine(
     // Starting a run
 
     companion object {
+        /** The egg only gets closer to hatching on days it is at least this warm */
+        const val WARM_ENOUGH = 5
+        private val A_DRAGON_EGG = Regex("\\b([Aa]) dragon egg\\b")
+        private val THAT_EGG = Regex("\\bthat egg\\b")
+        private val THE_EGG = Regex("\\b([Tt]he|your|her) (dragon )?egg(?![-\\w])")
+        private val FINDS =
+            listOf("a bush full of berries", "a stream full of fish", "wild apples", "mushrooms, the good kind", "a forgotten potato field")
+
+        /** Picking a choice plus this lets Ember help with it */
+        const val WITH_EMBER = 100
+
         fun legsFor(length: String) =
             when (length) {
                 "short" -> 3
@@ -291,8 +329,14 @@ class EmberEngine(
             }
         }
         if (kids) s.food += 40
-        // A bit longer than the usual trip, so a steady party makes it before it hatches
-        s.hatchIn = (expected * 1.2).roundToInt() + 2
+        // Only warm days count, so an egg that is looked after hatches on the way
+        val part =
+            when (s.setup.difficulty) {
+                "easy" -> 0.8
+                "hard" -> 1.0
+                else -> 0.9
+            }
+        s.hatchIn = (expected * part).roundToInt()
         s.route.add("hearthvale")
         startLeg()
         s.lastTouched = now
@@ -495,10 +539,7 @@ class EmberEngine(
     ) = (if (n > 0) "+$n" else "$n") + " " + what
 
     /** Applies "fx" and returns the short change lines ("+5 gold") */
-    fun apply(
-        fx: JsonObject,
-        why: String = "",
-    ): List<String> {
+    fun apply(fx: JsonObject): List<String> {
         val out = mutableListOf<String>()
         for ((key, value) in fx) {
             val n = (value as? JsonPrimitive)?.intOrNull ?: 0
@@ -614,10 +655,10 @@ class EmberEngine(
                 key == "hurt" -> {
                     val count = if (value is JsonPrimitive && value.content == "all") active.size else n
                     repeat(count) {
-                        val m = active.filter { it.health > (if (kids) 1 else 0) }.randomOrNullBy() ?: return@repeat
+                        val m = active.filter { it.health > 1 }.randomOrNullBy() ?: return@repeat
                         m.health -= 1
                         out += "${m.name} is hurt"
-                        checkGone(m, "too hurt to go on")
+                        keepGoing(m)
                     }
                 }
 
@@ -641,13 +682,8 @@ class EmberEngine(
                 key == "lose" -> {
                     val m = active.filter { !it.leader }.randomOrNullBy()
                     if (m != null) {
-                        if (kids) {
-                            m.health = 1
-                            out += "${m.name} needs a rest in the cart"
-                        } else {
-                            leave(m, (fx["why"] as? JsonPrimitive)?.content ?: why.ifEmpty { "had to stay behind" })
-                            out += "${m.name} left the party"
-                        }
+                        m.health = 1
+                        out += "${m.name} needs a rest in the cart"
                     }
                 }
 
@@ -767,31 +803,14 @@ class EmberEngine(
         val name = names.filter { it !in used }.ifEmpty { names }.let { it[rand(it.size)] }
         val traits = shuffled(story.traits.map { it.id }).take(1)
         val skills = listOf("healer", "merchant", "ranger", "bard", "mage", "smith")
-        return Member(name = name, folk = folk, traits = traits, face = rand(8), role = skills[rand(skills.size)])
+        return Member(name = name, folk = folk, traits = traits, face = rand(8), role = skills[rand(skills.size)], plays = false)
     }
 
-    private fun checkGone(
-        m: Member,
-        why: String,
-    ) {
+    private fun keepGoing(m: Member) {
         if (m.health <= 0) {
-            if (kids || m.leader) {
-                m.health = 1
-            } else {
-                leave(m, why)
-            }
+            // Everyone keeps playing: a person who can't walk rides in the cart until they are better
+            m.health = 1
         }
-    }
-
-    private fun leave(
-        m: Member,
-        why: String,
-    ) {
-        if (m.leader) return
-        m.gone = true
-        m.goneWhy = why
-        m.health = 0
-        addJournal("${m.name} left the party ($why).")
     }
 
     // ---------------------------------------------------------------------------------------
@@ -838,7 +857,7 @@ class EmberEngine(
             state.spirit -= 1
             lines += "There isn't enough food. Everyone is hungry."
             if (state.starving >= 2 && percent(50)) {
-                apply(JsonObject(mapOf("hurt" to JsonPrimitive(1))), "too hungry to go on").let { lines += it }
+                lines += apply(JsonObject(mapOf("hurt" to JsonPrimitive(1))))
             }
         }
         // Weather changes now and then
@@ -856,7 +875,7 @@ class EmberEngine(
             } else if (m.sick && percent(30)) {
                 m.health -= 1
                 lines += "${m.name}'s fever is getting worse."
-                checkGone(m, "too sick to travel")
+                keepGoing(m)
             }
         }
         if (state.pace == "hard" && percent(25)) {
@@ -870,7 +889,7 @@ class EmberEngine(
             val cool = (if (land.cold || season == "winter") 1 else 0) + (if (state.weather in listOf("snow", "storm")) 1 else 0)
             if (cool > 0 && percent(if (kids) 30 else 60)) state.warmth -= cool
             if (cool == 0 && percent(20)) state.warmth -= 1
-            state.hatchIn -= 1
+            if (state.warmth >= WARM_ENOUGH) state.hatchIn -= 1
             if (state.warmth <= 0 && "egg_cold" !in state.flags) {
                 state.flags.add("egg_cold")
                 lines += "The egg has gone cold and quiet."
@@ -880,14 +899,7 @@ class EmberEngine(
                 state.flags.add("hatched")
                 state.score += 100
                 lines += "CRACK! The egg hatches on the road! A tiny dragon blinks up at you. You name her Ember."
-                addJournal("The egg hatched on the road. Hello, Ember!")
-            }
-        }
-        if (state.spirit <= 1 && !kids && active.size > 1 && percent(15)) {
-            val m = active.filter { !it.leader }.randomOrNullBy()
-            if (m != null) {
-                leave(m, "lost hope and went home")
-                lines += "${m.name} has lost hope and turns back for home."
+                addJournal("The egg hatched. Hello, Ember!")
             }
         }
         clampAll()
@@ -902,34 +914,65 @@ class EmberEngine(
             else -> land.weather
         }
 
-    /** "Keep going": one day on the road */
+    /** "Keep going": on down the road until there is something to decide */
     fun travel(): Shown {
         if (state.phase != Phase.TRAVEL) return Shown("")
-        val lines = passDay().toMutableList()
-        state.miles = min(state.legMiles, state.miles + milesPerDay())
-        val endNow = checkFailure()
-        if (endNow != null) return endNow
-        // What happens today?
-        val ev =
-            when {
-                state.miles >= state.legMiles -> null
-                !state.obstacleDone && state.miles >= state.legMiles / 2 -> pickObstacle()
-                else -> pickEvent()
+        val lines = mutableListOf<String>()
+        var days = 0
+        val from = state.miles
+        while (true) {
+            val egg = !hatched
+            val news = passDay()
+            days++
+            lines += news
+            state.miles = min(state.legMiles, state.miles + milesPerDay())
+            checkFailure()?.let { return it }
+            // The best moment of the trip gets a page of its own
+            if (egg && hatched) {
+                state.next = "travel"
+                return finishResult(Shown(lines.joinToString("\n"), listOf("Ember comes along")))
             }
-        if (ev != null) {
-            startEvent(ev)
-            return Shown(lines.joinToString("\n"))
+            // What happens today?
+            val ev =
+                when {
+                    state.miles >= state.legMiles -> null
+                    !state.obstacleDone && state.miles >= state.legMiles / 2 -> pickObstacle()
+                    else -> pickEvent()
+                }
+            if (ev != null) {
+                startEvent(ev)
+                return Shown(lines.joinToString("\n"))
+            }
+            if (state.miles >= state.legMiles) {
+                arriveAtStop()
+                state.stop?.let { lines += "You reach ${story.stop(it).name}." }
+                return Shown(lines.joinToString("\n"))
+            }
+            // Something changed that a night in camp could help with
+            if (news.isNotEmpty() || days >= 3 || state.food < eatPerDay() * 2 || (eggHere && !hatched && state.warmth <= 3)) break
         }
-        if (state.miles >= state.legMiles) {
-            arriveAtStop()
-            lines += "You reach ${story.stop(state.stop!!).name}."
-            return Shown(lines.joinToString("\n"))
-        }
-        lines += quietDay()
+        lines += quietDay(state.miles - from)
+        nextTurn()
         return Shown(lines.joinToString("\n").trim())
     }
 
-    private fun quietDay(): String {
+    /** Food is running low, so it's time to look for some */
+    val foodLow get() = state.food < eatPerDay() * 3
+
+    /** "Look for food": it takes a day, and there is always something to find */
+    fun forage(): Shown {
+        if (state.phase != Phase.TRAVEL) return Shown("")
+        val who = decider
+        val lines = passDay().toMutableList()
+        val found = active.size * 5 + rand(8) + (if (hasRole("ranger")) 8 else 0)
+        state.food += found
+        state.starving = 0
+        lines += "${who.name} finds ${pick(FINDS)}."
+        nextTurn()
+        return Shown(lines.joinToString("\n"), listOf("+$found food"))
+    }
+
+    private fun quietDay(miles: Int): String {
         val w =
             when (state.weather) {
                 "rain" -> "Rain drums on the cart cover."
@@ -941,7 +984,7 @@ class EmberEngine(
                 else -> "A fine day for travelling."
             }
         val left = state.legMiles - state.miles
-        return "$w You cover ${milesPerDay()} miles. $left to go through ${land.name}."
+        return "$w You cover $miles miles. $left to go through ${land.name}."
     }
 
     private fun eventFits(ev: StoryEvent): Boolean {
@@ -1008,19 +1051,35 @@ class EmberEngine(
             .filter { check(it.value.cond) }
             .map { it.index to it.value }
 
-    fun choiceLabel(c: Choice): String {
-        val base = fill(if (kids && c.kidsLabel != null) c.kidsLabel else c.label)
-        return if (c.spell != null) "$base ✦" else base
+    fun choiceLabel(c: Choice): String = fill(if (kids && c.kidsLabel != null) c.kidsLabel else c.label)
+
+    /** A few words beside a choice: what it takes, or how likely it is to work */
+    fun choiceHint(c: Choice): String {
+        val gold = (c.fx["gold"] as? JsonPrimitive)?.intOrNull ?: 0
+        return when {
+            c.roll != null -> odds(c.roll)
+            c.spell != null -> "Magic"
+            gold < 0 && "gold" !in c.label -> "${-gold} gold"
+            "has" in c.cond -> "From your bag"
+            else -> ""
+        }
     }
 
     /** Pick a choice in the current event */
     fun choose(index: Int): Shown {
         val ev = currentEvent ?: return Shown("")
-        val c = ev.choices.getOrNull(index) ?: return Shown("")
+        val ember = index >= WITH_EMBER && emberReady
+        val c = ev.choices.getOrNull(index % WITH_EMBER) ?: return Shown("")
         state.next = "travel"
         val out = mutableListOf<String>()
         val text: String
-        if (c.spell != null && percent(backfireChance())) {
+        if (ember && c.roll != null) {
+            state.emberHelped = legIndex
+            state.deeds[decider.name] = ev.title
+            text = "Ember hops down to help. " + textFor(c.roll.win.text, c.roll.win.kidsText)
+            out += apply(c.fx)
+            out += apply(c.roll.win.fx)
+        } else if (c.spell != null && percent(backfireChance())) {
             val bf = pick(story.backfires)
             text = "Your ${story.spell(c.spell)?.name ?: "spell"} goes wrong! " + textFor(bf.text, bf.kidsText)
             state.wild += 1
@@ -1029,6 +1088,7 @@ class EmberEngine(
             if (c.spell != null) state.wild += 1
             val win = percent(rollChance(c.roll))
             val o = if (win) c.roll.win else c.roll.lose
+            if (win) state.deeds[decider.name] = ev.title
             text = (if (c.text.isNotBlank()) textFor(c.text, c.kidsText) + " " else "") + textFor(o.text, o.kidsText)
             out += apply(c.fx)
             out += apply(o.fx)
@@ -1041,6 +1101,26 @@ class EmberEngine(
         addJournal(ev.title)
         return finishResult(Shown(text, out))
     }
+
+    /** Once in each land, a hatched Ember can make one risky choice go well */
+    val emberReady get() = hatched && eggHere && state.emberHelped != legIndex
+
+    /** The person deciding is good at this, which helps on top of having them along */
+    fun deciderHelps(r: Roll): Boolean =
+        r.bonus.any { (k, v) ->
+            v > 0 && (k == "role:${decider.role}" || k == "folk:${decider.folk}" || decider.traits.any { k == "trait:$it" })
+        }
+
+    /** How likely it is, in words */
+    fun odds(r: Roll): String =
+        rollChance(r).let {
+            when {
+                it < 40 -> "Risky"
+                it < 60 -> "Might work"
+                it < 80 -> "Good chance"
+                else -> "Almost sure"
+            }
+        }
 
     fun rollChance(r: Roll): Int {
         var p = r.chance
@@ -1064,6 +1144,7 @@ class EmberEngine(
                 else -> 0
             }
         if (kids) p += 25
+        if (deciderHelps(r)) p += 15
         return p.coerceIn(5, 95)
     }
 
@@ -1121,6 +1202,7 @@ class EmberEngine(
             }
         }
         state.event = null
+        if (state.stop == null) nextTurn()
         when {
             state.stop != null -> state.phase = Phase.STOP
             state.miles >= state.legMiles -> arriveAtStop()
@@ -1177,6 +1259,7 @@ class EmberEngine(
         state.shown = null
         val end = checkFailure()
         if (end != null) return
+        nextTurn()
         state.phase = Phase.TRAVEL
     }
 
@@ -1342,6 +1425,7 @@ class EmberEngine(
             endRun()
             return
         }
+        nextTurn()
         openFork()
     }
 
@@ -1368,10 +1452,10 @@ class EmberEngine(
 
     fun forkLabel(id: String): String =
         when (story.land(id).tag) {
-            "safe" -> "safe but long"
-            "danger" -> "short but dangerous"
-            "strange" -> "the strange road"
-            "final" -> "the last climb"
+            "safe" -> "Long and calm"
+            "danger" -> "Short and dangerous"
+            "strange" -> "Strange and magical"
+            "final" -> "The last climb"
             else -> ""
         }
 
@@ -1379,6 +1463,7 @@ class EmberEngine(
         if (state.phase != Phase.FORK || id !in state.forkOptions) return
         state.route.add(id)
         state.forkOptions = emptyList()
+        nextTurn()
         startLeg()
         addJournal("Took the road into ${land.name}.")
     }
@@ -1716,7 +1801,6 @@ class EmberEngine(
     private fun checkFailure(peek: Boolean = false): Shown? {
         val fail =
             when {
-                !kids && state.members.size > 1 && active.size == 1 && state.spirit == 0 -> "turned_back"
                 state.food == 0 && state.starving >= 8 && !kids -> "turned_back"
                 else -> null
             }
@@ -1740,8 +1824,17 @@ class EmberEngine(
         state.phase = Phase.OVER
         state.score = finalScore(ending)
         addJournal("The journey ended: ${ending.title}.")
-        return Shown(textFor(ending.text, ending.kidsText))
+        return Shown(endingText(ending))
     }
+
+    /** How the trip ended, in words. Someone who turned back with Ember isn't carrying an egg any more */
+    fun endingText(ending: Ending): String =
+        if (ending.id == "turned_back" && hatched) {
+            "Hungry, tired and out of hope, you turn the cart around. Ember rides on top, all the way back to Hearthvale. " +
+                "One day, when she's bigger, you'll look for Ember Peak together."
+        } else {
+            textFor(ending.text, ending.kidsText)
+        }
 
     val endingDef get() = state.ending?.let { story.ending(it) }
 

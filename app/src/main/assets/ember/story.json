@@ -2271,12 +2271,12 @@
      ],
      "look": [
       {
-       "text": "A nest of warm stone, glowing coals and old dragon scales. This is where the egg belongs. When you're ready, choose Finish the journey."
+       "text": "A nest of warm stone, glowing coals and old dragon scales. This is where the egg belongs. When you're ready, choose Finish the trip."
       }
      ],
      "use": [
       {
-       "text": "Not yet... look around first, then choose Finish the journey when you're ready."
+       "text": "Not yet... look around first, then choose Finish the trip when you're ready."
       }
      ]
     },
@@ -2460,13 +2460,24 @@
    "scene": "emptynest"
   },
   {
+   "id": "first_flight",
+   "order": 16,
+   "title": "First Flight",
+   "bonus": 150,
+   "if": {
+    "hatched": true
+   },
+   "text": "At the top of the peak, Ember sees her mother for the first time. She looks back at you, spreads her tiny wings and jumps. She flies! Every spring after that, a dragon circles over Hearthvale to say hello, a little bigger each year.",
+   "scene": "baby"
+  },
+  {
    "id": "own_dragon",
    "order": 15,
    "title": "A Dragon of Your Own",
    "bonus": 200,
    "if": {
     "hatched": true,
-    "dragon>=": 0
+    "dragon>=": 2
    },
    "text": "Little Ember hatched on the road and has followed you every step. At the peak, Cinderwing nuzzles her baby... then nudges her back toward you. \"She chose you,\" the great dragon says. You go home with a dragon of your own.",
    "scene": "baby"
@@ -2487,7 +2498,6 @@
    "title": "Legend of Ember Road",
    "bonus": 400,
    "if": {
-    "party>=": 4,
     "dragon>=": 3,
     "pet": true
    },
