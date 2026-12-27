@@ -315,20 +315,40 @@ def covers_trip():
             moved = J["steps"][-1].get("focused") != J["steps"][-2].get("focused")
             if moved:
                 d.key("DPAD_UP", wait=1.5)
+            if door == "Music":
+                # (the second cover is an empty playlist on the pretend server; Liked songs, the first, plays)
+                d.key("DPAD_LEFT", wait=1)
             d.key("DPAD_CENTER", wait=1)
         else:
             d.sh("input swipe 500 1600 500 1100 400")
             time.sleep(1.5)
-            first_poster_phone()
+            if door != "Music":
+                first_poster_phone()
+            else:
+                d.press(r"^Liked songs$", timeout=8)
         time.sleep(5)
         step(f"{door}-opened")
         if door == "Music":
-            if d.press(PLAY_RX, timeout=8):
-                time.sleep(6)
-                step("Music-now-playing")
-                if open_door("Music"):
-                    step("Music-while-playing")
-                    d.key("BACK", wait=2)
+            # (OK on a cover plays it: the player is open now)
+            time.sleep(4)
+            step("Music-now-playing")
+            if MODE == "tv":
+                d.key("DPAD_UP", 2, wait=0.8)
+                step("Music-player-songs")
+                d.key("BACK", wait=1.5)
+                step("Music-player-back-to-play")
+            if d.press(r"^Words$", timeout=8):
+                time.sleep(2)
+                step("Music-player-words")
+            if open_door("Music"):
+                step("Music-while-playing")
+                for word in ("Yours", "New music"):
+                    if d.press(f"^{word}$", timeout=8):
+                        time.sleep(5)
+                        step(f"Music-{word.split()[0].lower()}")
+                        if MODE == "tv":
+                            d.key("DPAD_DOWN", 2, wait=1)
+                            step(f"Music-{word.split()[0].lower()}-down")
             continue
         if MODE == "tv":
             look_around(f"{door}-opened")

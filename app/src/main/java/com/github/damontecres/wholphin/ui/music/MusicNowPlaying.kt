@@ -3,15 +3,12 @@ package com.github.damontecres.wholphin.ui.music
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +45,7 @@ import com.github.damontecres.wholphin.services.NowPlayingStatus
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalRailBleed
+import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.underRail
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -165,10 +163,10 @@ class MusicNowPlayingViewModel
 
         val player get() = musicService.player
 
-        /** Music player 2026-11-17: the panel's tab (Lyrics, Up next, About, Songs like this) */
-        val tab = MutableStateFlow(PlayerTab.LYRICS)
+        /** Music player 2026-11-17: the panel's word (Songs, Words, the artist, More like it) */
+        val tab = MutableStateFlow(PlayerTab.UP_NEXT)
 
-        /** The panel moved to About by itself because the song has no words (it goes back to Lyrics when a song has them) */
+        /** Words turned into Songs by itself because the song has none (it goes back when a song has them) */
         var tabMovedForNoWords = false
 
         /** Which song the Songs like this tab looked up */
@@ -510,12 +508,9 @@ data class AboutSong(
 )
 
 /**
- * Benflix music: Now playing (music player redesign 2026-11-17, Ben's final sheet). The song side centred
- * (cover, name, the logo-square towers inside the progress line, Shuffle / Previous / Play / Next, then Like,
- * Play on, Stop and More), and one full-height panel with Lyrics, Up next, About and Songs like this, with the
- * next three songs along its bottom. Songs with no words open the panel on About. OK on a lyric line plays from
- * there. TV remote: starts on Play; Left/Right only move between buttons (Ben); on the progress line they jump
- * 10 seconds. A narrow window puts the panel under the song; phones held upright get [PhoneNowPlaying].
+ * Benflix music: Now playing. Wide screens get [WideNowPlaying] (Music from scratch, Ben 2026-12-27), a narrow window puts
+ * the panel under the song, and phones held upright get [PhoneNowPlaying]. The panel has Songs, Words, the artist and More
+ * like it. TV remote: starts on Play; Left/Right only move between buttons (Ben); on the progress line they jump 10 seconds.
  */
 @Composable
 fun MusicNowPlayingPage(
@@ -573,21 +568,22 @@ fun MusicNowPlayingPage(
     }
     val lyricIndex by remember(lyrics) { derivedStateOf { lyrics?.let { currentLine(it, position.longValue, duration) } } }
     val checked by viewModel.lyricsChecked.collectAsState()
-    // The words were looked up and there are none (Ben: the panel opens on About instead of an empty space)
+    // The words were looked up and there are none (Ben: never an empty space, so the songs show)
     val noLyrics = lyrics == null && checked == audio?.id && audio != null
     val tab by viewModel.tab.collectAsState()
     LaunchedEffect(audio?.id, noLyrics, lyrics != null) {
         if (noLyrics && viewModel.tab.value == PlayerTab.LYRICS) {
-            viewModel.tab.value = PlayerTab.ABOUT
+            viewModel.tab.value = PlayerTab.UP_NEXT
             viewModel.tabMovedForNoWords = true
-        } else if (lyrics != null && viewModel.tabMovedForNoWords && viewModel.tab.value == PlayerTab.ABOUT) {
+        } else if (lyrics != null && viewModel.tabMovedForNoWords && viewModel.tab.value == PlayerTab.UP_NEXT) {
             viewModel.tab.value = PlayerTab.LYRICS
             viewModel.tabMovedForNoWords = false
         }
         viewModel.loadTab(viewModel.tab.value)
     }
     val shuffle by viewModel.shuffle.collectAsState()
-    val coming = rememberComing(viewModel, music.queueVersion, music.currentIndex)
+    val queue = rememberQueue(viewModel, music.queueVersion, music.currentIndex, music.queueSize)
+    val now = PlayerNow(audio, music.thenTitle, playing, music.liked, shuffle, queue)
     val menuSong by viewModel.menuSong.collectAsState()
     menuSong?.let { song ->
         SongMenu(
@@ -596,6 +592,10 @@ fun MusicNowPlayingPage(
             onDismiss = viewModel::closeMenu,
             // A song deleted from here (admins) is gone from Tower, so the next one plays
             onDeleted = { viewModel.next() },
+            onChangeList = {
+                viewModel.closeMenu()
+                viewModel.openUpNext()
+            },
             // Ben 2026-11-17: More has Songs like this too (it opens that tab)
             onSongsLikeThis =
                 if (viewModel.canAsk) {
@@ -660,7 +660,7 @@ fun MusicNowPlayingPage(
             }
 
             PlayerTab.UP_NEXT -> {
-                UpNextTab(coming, onPlay = viewModel::playAt, onQueue = viewModel::openUpNext)
+                PlayerSongs(viewModel, now)
             }
 
             PlayerTab.ABOUT -> {
@@ -677,9 +677,10 @@ fun MusicNowPlayingPage(
         }
     }
     val panelTabs: @Composable () -> Unit = {
-        PlayerTabs(tab, tabs, noLyrics, isTv, onTab = viewModel::showTab)
+        PlayerTabs(tab, tabs, noLyrics, isTv, onTab = viewModel::showTab, artist = audio?.artistNames)
     }
 
+    val roomy = wide && config.screenWidthDp - LocalRailBleed.current.value >= ROOMY_DP
     BoxWithConstraints(
         modifier =
             modifier
@@ -687,46 +688,53 @@ fun MusicNowPlayingPage(
                 // Ben 2026-12-14: the cover colours reach left under the side menu to the screen edge (no black
                 // strip behind the menu); the songs and buttons stay where they were.
                 .underRail()
-                .coverGlow(tint)
+                // (a wide page takes the cover's colour all over instead, like the Music page)
+                .then(if (roomy) Modifier else Modifier.coverGlow(tint))
                 .padding(start = LocalRailBleed.current),
     ) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight
-        // Ben 2026-11-17 (f-narrow): the panel only sits beside the song when there's room for both halves
-        if (wide && boxWidth >= 720.dp) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 28.dp),
-            ) {
-                // The song side, centred top to bottom and left to right
-                androidx.compose.foundation.layout.Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier =
-                        Modifier
-                            .width(songSideWidth(boxWidth - 80.dp))
-                            .fillMaxHeight()
-                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                ) {
-                    val coverSize = minOf(boxHeight * 0.36f, songSideWidth(boxWidth - 80.dp) * 0.62f)
-                    CoverImage(audio?.imageUrl, Modifier.size(coverSize), shape = BenflixShapes.Panel)
-                    Spacer(Modifier.height(16.dp))
-                    SongName(audio, music.thenTitle, center = true)
-                    Spacer(Modifier.height(8.dp))
+        // Ben 2026-11-17 (f-narrow): the songs only sit beside the player when there's room for both
+        if (roomy) {
+            WideNowPlaying(
+                viewModel = viewModel,
+                now = now,
+                tab = tab,
+                tabs = tabs,
+                noLyrics = noLyrics,
+                playFocus = playFocus,
+                onPlayFocus = { playFocused.value = true },
+                progress = { height ->
                     OwnPart {
-                        PlayerProgress(audio?.id.toString(), position.longValue, duration, barsOn, isTv, onSeek = viewModel::seekTo)
+                        PlayerProgress(
+                            audio?.id.toString(),
+                            position.longValue,
+                            duration,
+                            barsOn,
+                            isTv,
+                            onSeek = viewModel::seekTo,
+                            height = height,
+                            timesUnder = true,
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    PlayerControls(viewModel, playing, shuffle, playFocus, onPlayFocus = { playFocused.value = it })
-                    Spacer(Modifier.height(14.dp))
-                    PlayerRoundButtons(viewModel, music.liked)
-                }
-                PlayerPanelFrame(
-                    tabs = panelTabs,
-                    upNext = { PlayerUpNextStrip(coming, onPlay = viewModel::playAt) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) { panelBody(26f, false) }
-            }
+                },
+                words =
+                    if (tab == PlayerTab.LYRICS && lyrics != null) {
+                        { room ->
+                            LyricsColumn(
+                                lyrics,
+                                lyricIndex,
+                                room,
+                                fontSize = 25f,
+                                big = true,
+                                onJump = if (lyrics.isTimed()) viewModel::seekTo else null,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                panel = { panelBody(20f, false) },
+            )
         } else if (wide) {
             // A narrow window (or a small phone on its side): the panel goes under the song instead of squeezing
             androidx.compose.foundation.layout.Column(
@@ -735,7 +743,8 @@ fun MusicNowPlayingPage(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .padding(top = LocalTopBarOverlap.current),
             ) {
                 CoverImage(audio?.imageUrl, Modifier.size(minOf(240.dp, boxWidth * 0.5f)), shape = BenflixShapes.Panel)
                 Spacer(Modifier.height(14.dp))
@@ -751,7 +760,6 @@ fun MusicNowPlayingPage(
                 Spacer(Modifier.height(16.dp))
                 PlayerPanelFrame(
                     tabs = panelTabs,
-                    upNext = { PlayerUpNextStrip(coming, onPlay = viewModel::playAt) },
                     modifier = Modifier.fillMaxWidth().height(maxOf(360.dp, boxHeight * 0.7f)),
                 ) { panelBody(20f, false) }
             }
@@ -774,6 +782,9 @@ fun MusicNowPlayingPage(
         }
     }
 }
+
+/** From this width on the songs sit beside the player */
+private const val ROOMY_DP = 720f
 
 /** "NOW PLAYING · FROM ...", the song's name, and who it's by */
 @Composable
@@ -843,6 +854,8 @@ internal fun LyricsColumn(
     modifier: Modifier = Modifier,
     fontSize: Float,
     center: Boolean = false,
+    /** See [LyricLine] */
+    big: Boolean = false,
     onJump: ((Long) -> Unit)? = null,
 ) {
     val lines = lyrics.lyrics
@@ -877,6 +890,7 @@ internal fun LyricsColumn(
                 center = center,
                 onJump = onJump?.let { jump -> lyrics.lineStartMs(i)?.let { ms -> { jump(ms) } } },
                 isTv = isTv,
+                big = big,
             )
         }
     }

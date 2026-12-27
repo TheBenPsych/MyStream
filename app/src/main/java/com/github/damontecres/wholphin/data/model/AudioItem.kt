@@ -25,6 +25,7 @@ data class AudioItem(
     val runtime: Duration?,
     val imageUrl: String?,
     val hasLyrics: Boolean,
+    val year: Int? = null,
 ) {
     companion object {
         private var keyTracker = 0L
@@ -46,6 +47,7 @@ data class AudioItem(
                 runtime = item.data.runTimeTicks?.ticks,
                 imageUrl = imageUrl,
                 hasLyrics = item.data.hasLyrics == true,
+                year = item.data.productionYear,
             )
     }
 }

@@ -65,6 +65,7 @@ fun Destination.tabsInHeader(): Boolean =
         this is Destination.ShowsDoor ||
         this is Destination.AnimeDoor ||
         this is Destination.MusicDoor ||
+        this is Destination.NowPlaying ||
         this is Destination.BooksDoor ||
         this is Destination.Games ||
         this is Destination.Channels ||
@@ -137,7 +138,7 @@ fun BenflixPageHeader(
             } else if (it is HeaderStart.Title && !showBack && destination.isMePage()) {
                 // TV: the words along the top say which page this is
                 HeaderStart.Empty
-            } else if (it is HeaderStart.Back && !showBack) {
+            } else if (it is HeaderStart.Back && (!showBack || destination is Destination.NowPlaying)) {
                 HeaderStart.Empty
             } else {
                 it
@@ -200,8 +201,11 @@ fun BenflixPageHeader(
         ) {
             // Benflix music: while music plays, a pill left of the clock on every page, Music too (OK opens
             // Now playing; Ben 2026-11-18 approved music-reach-1, the old strip at the bottom of Music pages is gone)
-            com.github.damontecres.wholphin.ui.music
-                .MusicNowPill(scale = scale, modifier = down)
+            // (on Music and the player the song is one of the page's own words)
+            if (destination !is Destination.MusicDoor && destination !is Destination.NowPlaying) {
+                com.github.damontecres.wholphin.ui.music
+                    .MusicNowPill(scale = scale, modifier = down)
+            }
             // Benflix Books: while an audiobook plays, a lime pill (OK opens the player)
             com.github.damontecres.wholphin.ui.books
                 .AudiobookPill(scale = scale, modifier = down)

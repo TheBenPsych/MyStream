@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,12 +88,15 @@ data class DoorSection(
 internal const val DOOR_ALL = "all-tab"
 
 /** The tab line of a page: its places, with the ones that are filters gathered in one All tab */
-internal fun doorTopTabs(sections: List<DoorSection>): List<DoorSection> {
+internal fun doorTopTabs(
+    sections: List<DoorSection>,
+    allName: String = "All",
+): List<DoorSection> {
     val first = sections.indexOfFirst { it.inAll }
     if (first < 0) return sections
     return sections.mapIndexedNotNull { index, section ->
         when {
-            index == first -> DoorSection(DOOR_ALL, "All", BenflixIcon.LIST)
+            index == first -> DoorSection(DOOR_ALL, allName, BenflixIcon.LIST)
             section.inAll -> null
             else -> section
         }
@@ -234,6 +238,12 @@ fun DoorFrame(
     places: Boolean = true,
     /** Glowfin (S1): TV shows [ownRail]'s places as a plain list under this heading, like Settings (Server) */
     sideListTitle: String? = null,
+    /** The word for the tab that holds the filters (Music: "Yours") */
+    allName: String = "All",
+    /** Buttons at the right end of the line of filters (Music: the order, and New playlist) */
+    filterEnd: (@Composable RowScope.() -> Unit)? = null,
+    /** TV and wide screens: one more thing after the last word (Music: the song that plays) */
+    lastWord: (@Composable () -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val isTv = rememberIsTv()
@@ -282,7 +292,7 @@ fun DoorFrame(
         val overlap = LocalTopBarOverlap.current
         val tabsHeight = doorTabsHeight(wide)
         // New UI 4: For you, All, My List. The places inside All are one line of filters under the tabs.
-        val topTabs = remember(sections) { doorTopTabs(sections) }
+        val topTabs = remember(sections, allName) { doorTopTabs(sections, allName) }
         val filters = remember(sections) { sections.filter { it.inAll } }
         val inAll = filters.any { it.key == state.section }
         LaunchedEffect(state.section, inAll) { if (inAll) state.lastFilter = state.section }
@@ -319,7 +329,7 @@ fun DoorFrame(
                     modifier = Modifier.padding(top = overlap).height(tabsHeight),
                     down = underTabs,
                 )
-                if (showFilters) DoorFilters(state, filters, wide = false)
+                if (showFilters) DoorFilters(state, filters, wide = false, end = filterEnd)
                 content(Modifier.weight(1f).fillMaxWidth().focusRequester(state.content))
             }
             return
@@ -340,7 +350,13 @@ fun DoorFrame(
                 )
             }
             if (showFilters) {
-                DoorFilters(state, filters, wide = true, Modifier.align(Alignment.TopStart).padding(top = tabsEnd))
+                DoorFilters(
+                    state,
+                    filters,
+                    wide = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = tabsEnd),
+                    end = filterEnd,
+                )
             }
             DoorTabs(
                 onTabKey,
@@ -351,6 +367,7 @@ fun DoorFrame(
                 // Down is told to go into the page (it used to get stuck on the tabs)
                 down = underTabs,
                 endRoom = if (inHeader) CLOCK_ROOM else 0.dp,
+                last = lastWord,
                 modifier =
                     if (inHeader) {
                         Modifier
@@ -732,5 +749,5 @@ internal fun doorPageTop(
 internal val HEADER_ROW_TOP = 18.dp
 
 /** DT2: the clock's corner (its width plus the page's right edge), kept free of tabs */
-private val CLOCK_ROOM = 176.dp
+internal val CLOCK_ROOM = 176.dp
 internal val HEADER_ROW_GAP = 24.dp

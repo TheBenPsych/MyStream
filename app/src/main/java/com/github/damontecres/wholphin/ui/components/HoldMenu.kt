@@ -49,6 +49,7 @@ enum class HoldLine(
     SONG_NO_ARTIST(HoldPlace.MORE),
     SONG_DISCOVERY(HoldPlace.MORE),
     SONG_LIKE_THIS(HoldPlace.MORE),
+    SONG_QUEUE(HoldPlace.MORE),
     SONG_ALBUM(HoldPlace.MORE),
 
     SONG_INFO(HoldPlace.ONLY_YOU),
