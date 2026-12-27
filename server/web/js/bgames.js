@@ -66,14 +66,20 @@
     });
     return out;
   };
+  // Another profile's scores never show on this one
+  const forgetOthers = () => { if (server && server.who !== (B.me && B.me.id)) server = null; };
   const loadServer = async () => {
+    forgetOthers();
     if (server) return server;
+    const who = B.me && B.me.id;
+    let got = { who, mine: {}, board: {} };
     try {
       const p = await B.prefs();
       const c = (p && p.CustomPrefs) || {};
-      server = { mine: decodeMine(c.benflix_scores), board: decodeBoard(c.benflix_scoreboard) };
-    } catch (e) { server = { mine: {}, board: {} }; }
-    return server;
+      got = { who, mine: decodeMine(c.benflix_scores), board: decodeBoard(c.benflix_scoreboard) };
+    } catch (e) {}
+    if (who === (B.me && B.me.id)) server = got;
+    return got;
   };
   B.bgBest = (board) => Math.max(localBests()[board] || 0, (server && server.mine[board]) || 0);
   /** Saves a run's score; says whether it was a new best */
@@ -99,19 +105,20 @@
   const art = (g) => `web/img/games/${String(g.key || "surprise").toLowerCase()}.webp`;
   B.bgCover = art;
   const tile = (g, sub) => `<a class="poster bgm" href="#/bgame/${g.key}" data-bg="${g.key}" title="${esc(g.title)}"><div class="im"><img class="art" src="${art(g)}" alt=""></div><div class="cap"><span class="nm">${esc(g.title)}</span><small>${esc(sub)}</small></div></a>`;
-  const badge = (board) => { const b = B.bgBest(board); return b > 0 ? `Best ${b.toLocaleString()}` : "New"; };
+  const badge = (board) => { const b = B.bgBest(board); return b > 0 ? `Best ${b.toLocaleString()}` : server ? "New" : "\u00a0"; };
 
   const describe = (g) => {
     const t = g.board ? top3(g.board) : [];
     const best = g.board ? B.bgBest(g.board) : 0;
     const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
     const works = g.kind === "party" ? ["Phone"] : ["Remote", "Phone"];
-    return `<div class="kick">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div><span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>${B.scoreLine(t)}`;
+    return `<div class="kick" data-shows="${g.key}">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div><span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>${B.scoreLine(t)}`;
   };
 
-  /** Glowfin's own rows for the Games tabs (js/games.js): any of "puzzles", "party", "table", "ember", as HTML */
-  B.bgRows = async (keys) => {
-    await loadServer();
+  /** Glowfin's own rows for the Games tabs (js/games.js): any of "puzzles", "party", "table", "ember", as HTML.
+   *  They need nothing from Tower, so they show at once; B.bgFill puts the best scores in when they arrive. */
+  B.bgRows = (keys) => {
+    forgetOthers();
     const puzzles = PUZZLES.filter((g) => !kids() || g.kids);
     const party = PARTY.filter((g) => !kids() || g.kids);
     const parts = {
@@ -122,14 +129,25 @@
     };
     return (keys || Object.keys(parts)).map((k) => (parts[k] ? parts[k]() : "")).join("");
   };
+  /** The best scores, once the profile's settings are here: only the words change, so no row moves */
+  B.bgFill = async (box, infoBox) => {
+    await loadServer();
+    box.querySelectorAll("[data-bg]").forEach((c) => {
+      const g = find(c.dataset.bg), words = g && g.board && c.querySelector(".cap small");
+      if (words) words.textContent = badge(g.board);
+    });
+    const shown = infoBox && infoBox.querySelector("[data-shows]"), g = shown && find(shown.dataset.shows);
+    if (g) infoBox.innerHTML = describe(g);
+  };
   /** The top area follows the Glowfin game you point at (For you) */
-  B.bgWire = (box, infoBox) => {
+  B.bgWire = (box, infoBox, later) => {
     if (!infoBox) return;
     const point = (e) => { const c = e.target.closest("[data-bg]"); if (!c) return; const g = find(c.dataset.bg); if (g) infoBox.innerHTML = describe(g); };
     box.addEventListener("mouseover", point);
     box.addEventListener("focusin", point);
-    if (!infoBox.innerHTML.trim()) { const f = box.querySelector("[data-bg]"); const g = f && find(f.dataset.bg); if (g) infoBox.innerHTML = describe(g); }
+    if (!later) B.bgFirst(box, infoBox);
   };
+  B.bgFirst = (box, infoBox) => { const f = box.querySelector("[data-bg]"), g = f && find(f.dataset.bg); if (g && infoBox) infoBox.innerHTML = describe(g); };
   /** The Scores tab: every game's board, all time: the top 5 and your best */
   B.bgScores = async () => {
     await loadServer();

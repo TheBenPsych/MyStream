@@ -209,26 +209,30 @@ internal val COVER_LINES_END = PICTURE_END.dp
 @Composable
 internal fun CoverOnLines(
     colors: TitleColors?,
-    /** How big the square cover is */
+    /** How tall the cover is */
     size: Dp,
     modifier: Modifier = Modifier,
+    /** How wide it is, for one that isn't square */
+    wide: Dp = size,
+    /** Less than 1 where the words need the room the lines would take */
+    grow: Float = 1f,
     cover: @Composable (Modifier) -> Unit,
 ) {
-    val step = with(LocalDensity.current) { 1.dp.toPx() }
+    val step = with(LocalDensity.current) { (1.dp * grow).toPx() }
     val lines = remember(step, colors) { linesOrNone(step, colors) }
     val shape = remember(step) { AboveLines(step) }
-    Box(modifier.size(LINES_WIDTH.dp, size + COVER_LINES_UNDER)) {
+    Box(modifier.size(LINES_WIDTH.steps(grow), size + LINES_UNDER.steps(grow))) {
         cover(
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = COVER_LINES_END)
-                .size(size)
+                .padding(end = PICTURE_END.steps(grow))
+                .size(wide, size)
                 .clip(shape),
         )
         Spacer(
             Modifier
                 .align(Alignment.BottomEnd)
-                .size(LINES_WIDTH.dp, LINES_HEIGHT.dp)
+                .size(LINES_WIDTH.steps(grow), LINES_HEIGHT.steps(grow))
                 .drawBehind { lines?.let { drawImage(it) } },
         )
     }

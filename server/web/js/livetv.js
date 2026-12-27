@@ -66,7 +66,7 @@ const logo = (c, h) => (c.ImageTags && c.ImageTags.Primary ? B.img(c.Id, "Primar
 // send a white logo with a see-through background that vanished on white. Look at each logo once and
 // give the white ones a dark slate plate instead. Answers are remembered by picture address.
 const lightLogos = new Map();
-const LOGO_SPOTS = ".chcard .im img, .guide .ch img, .nnrow img, .sideguide img, #pl .topline img.chlogo, .lt-plate img";
+const LOGO_SPOTS = ".chcard .im img, .nnrow img, .sideguide img, #pl .topline img.chlogo, .lg-pic img.logo";
 const isLightLogo = (img) => {
   try {
     const w = 48, h = Math.max(1, Math.round(48 * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
@@ -88,7 +88,7 @@ const isLightLogo = (img) => {
 // load that way, it is asked for again the plain way so it still shows.
 document.addEventListener("error", (e) => {
   const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.hasAttribute("crossorigin") || !img.closest(".chcard, .guide, .nnrow, .sideguide, #pl, .lt-plate")) return;
+  if (!(img instanceof HTMLImageElement) || !img.hasAttribute("crossorigin") || !img.closest(".chcard, .guide, .nnrow, .sideguide, #pl, .lg-pic")) return;
   const src = img.getAttribute("src");
   img.removeAttribute("crossorigin");
   img.src = src;
@@ -109,104 +109,133 @@ B.chCard = chCard;
 const minsLeft = (p) => Math.max(0, Math.round((new Date(p.EndDate) - Date.now()) / 60000));
 const tvLeft = (p) => { const m = minsLeft(p); return m < 1 ? "ending now" : m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`; };
 
-// Ben 2026-11-18: tabs along the top (Guide, Favourites, Recently watched) instead of the slide-out menu
+// Live TV (Light Trails, Ben 2026-12-26 "Build it then"): the guide is the page. The words along the top are its pages
+// (Guide, Favourites, Recently watched, every channel type, Edit guide); the times stay under them, and a strip along the
+// bottom tells about the show you point at. An upright phone keeps its Now / Next list with the types as chips.
+const LIVE_WORDS = B.PAGE_TABS.live.slice(0, 3);
+const typeLink = (type) => `#/live?v=type&t=${encodeURIComponent(type)}`;
 B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   // Kids don't get live channels, like the TV and phone app: live programmes have no age ratings
   if (B.me.kids) return B.go("#/home");
-  // New look (Part 4): what's on now fills the window (your first favourite on now), the guide peeks under it
-  B.page().innerHTML = B.top("Live TV", DOORS.live.color) + `<section class="door-top live-top" id="liveTop"><div class="art" id="liveArt"></div><div class="info" id="liveInfo"></div></section><div class="rows" id="rows">${B.spinner("rows")}</div>`;
+  const ask = new URLSearchParams(m[1] || ""), view = ask.get("v") || "guide", oneType = view === "type" ? ask.get("t") : "";
+  const narrow = window.matchMedia("(max-width: 600px)").matches;
+  B.page().innerHTML = B.top("Live TV", DOORS.live.color) + `<div class="rows" id="rows">${B.spinner("rows")}</div>`;
   B.wireTop();
   let list, prefs;
   try { [list, prefs] = await Promise.all([B.channels(), chPrefs.read()]); }
-  catch (e) { if (!B.alive(nav)) return; $("#liveTop")?.remove(); $("#rows").innerHTML = B.loadFail(e, "The channels didn't load"); return; }
+  catch (e) { if (!B.alive(nav)) return; $("#rows").innerHTML = B.loadFail(e, "The channels didn't load"); return; }
   if (!B.alive(nav)) return;
-  if (!list.length) { $("#liveTop")?.remove(); $("#rows").innerHTML = B.emptyPage("live", "No channels yet", "Channels show up here once Tower has a channel list.", '<a class="btn" href="#/home">Go to Home</a>', "Add them in Jellyfin's Dashboard, under Live TV."); return; }
+  if (!list.length) { $("#rows").innerHTML = B.emptyPage("live", "No channels yet", "Channels show up here once Tower has a channel list.", '<a class="btn" href="#/home">Go to Home</a>', "Add them in Jellyfin's Dashboard, under Live TV."); return; }
   const byKey = {}; list.forEach((c) => { byKey[tvKey(c)] = c; B.items[c.Id] = c; });
   const favs = prefs.favourites.map((k) => byKey[k]).filter(Boolean);
   const recent = prefs.recent.map((k) => byKey[k]).filter(Boolean);
   const hidden = new Set(prefs.hidden);
-  // Ben (2026-11-16): no separate Favourites row; favourites are the first channels in the guide
-  // (and the "★ Favourites" chip shows just them)
-  const view = new URLSearchParams(m[1] || "").get("v") || "guide";
+  // Channels with a number that fits no type come last, not first
+  const types = [...new Set(list.map((c) => c._type))].sort((a, b) => (a === "More channels") - (b === "More channels"));
+  // The types you haven't switched off are words along the top, each a page of its own
+  const setWords = () => {
+    if (narrow) return;
+    B.PAGE_TABS.live = [...LIVE_WORDS, ...types.filter((x) => !hidden.has(x)).map((x) => [x, typeLink(x)]), ["Edit guide", "#/live?v=edit"]];
+    const line = $("#page > .ptabs"), words = B.pageTabs(location.hash);
+    if (line) line.outerHTML = words; else $("#page > .top").insertAdjacentHTML("afterend", words);
+    B.wireTop();
+  };
+  setWords();
+  const typeList = () => `<div class="lt-types">${types.map((x) => `<button class="opt ${hidden.has(x) ? "" : "on"}" data-t="${esc(x)}">${esc(x)}<small>${hidden.has(x) ? "Off" : "On"}</small></button>`).join("")}</div>`;
+  const typeHelp = "Switch off the types you never watch. They leave the guide, and you skip them when you change channels.";
+  const switchType = async (e) => {
+    const b = e.target.closest(".lt-types [data-t]"); if (!b) return;
+    const x = b.dataset.t;
+    hidden.has(x) ? hidden.delete(x) : hidden.add(x);
+    b.classList.toggle("on", !hidden.has(x)); b.querySelector("small").textContent = hidden.has(x) ? "Off" : "On";
+    prefs.hidden = [...hidden];
+    setWords();
+    await chPrefs.save(prefs).catch(() => {});
+  };
+  if (view === "edit") {
+    $("#rows").innerHTML = `<section class="rowx lg-edit"><p class="dim">${typeHelp}</p>${typeList()}</section>`;
+    $("#rows").addEventListener("click", switchType);
+    return;
+  }
   const onlyFavs = view === "fav", onlyRecent = view === "recent";
-  // Favourites and Recently watched show only those channels; Guide shows everything (favourites first)
-  const shown = onlyFavs ? favs : onlyRecent ? recent : [...favs, ...list.filter((c) => !hidden.has(c._type) && !favs.includes(c))];
-  // Calm V1 + no sports events (Ben 2026-12-02): the page opens on your first favourite with something on now, else
-  // the channel you watched last, else the first channel in the guide. Never re-add the sports and big-event picking.
-  const pickNow = () => [...favs, ...recent, ...shown, ...list].find((c) => nowOn(c)) || null;
-  let artFor = "";
-  const setArt = (p, c) => {
-    const el = $("#liveArt"); if (!el) return;
-    const want = p && p.Id && c._progs.length ? B.img(p.Id, "Primary", { w: 1280 }) : "";
-    if (want === artFor) return;
-    artFor = want; el.classList.remove("on");
-    if (!want) return;
-    const im = new Image();
-    im.onload = () => { if (artFor === want && $("#liveArt")) { el.style.backgroundImage = `url("${want}")`; el.classList.add("on"); } };
-    im.src = want;
+  // Guide: your favourites first, then everything else by number. The other words show just their own channels.
+  const shown = onlyFavs ? favs : onlyRecent ? recent : oneType ? list.filter((c) => c._type === oneType)
+    : [...favs, ...list.filter((c) => !hidden.has(c._type) && !favs.includes(c))];
+  // The strip along the bottom: the show you point at (or the first one). Its picture waits until you stop.
+  let told = null, picWait = 0;
+  const describe = (c, show) => {
+    const el = $("#lgStrip"); if (!el || !c) return;
+    const p = show || nowOn(c), has = p && c._progs.length > 0;
+    if (told && told.c === c && told.p === p && !el.hidden && el.dataset.at === String(new Date().getMinutes())) return;
+    told = { c, p }; el.dataset.at = String(new Date().getMinutes());
+    const start = has && new Date(p.StartDate), on = !has || start <= Date.now();
+    const mins = has && !on ? Math.max(1, Math.round((start - Date.now()) / 60000)) : 0;
+    const when = has ? `${B.clock(start)} to ${B.clock(new Date(p.EndDate))} · ${on ? (new Date(p.EndDate) <= Date.now() ? "just ended" : tvLeft(p)) : `in ${mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`}`}` : "";
+    const part = p && p.ParentIndexNumber && p.IndexNumber ? `S${p.ParentIndexNumber} E${p.IndexNumber}` : "";
+    el.hidden = false;
+    if (!$(".lg-pic", el)) el.innerHTML = `<div class="lg-pic"></div><div class="lg-words"></div><div class="lg-help"></div>`;
+    $(".lg-words", el).innerHTML = `<h2>${esc(p ? p.Name : c.Name)}${when ? ` <small>${esc(when)}</small>` : ""}</h2><p>${esc([c.Name, part, (p && p.Overview) || c.Overview].filter(Boolean).join(". "))}</p>`;
+    $(".lg-help", el).innerHTML = `<span><b>Click</b> ${on ? "Watch" : "Remind me and more"}</span><span><b>Right-click</b> Favourite and coming up</span>`;
+    clearTimeout(picWait);
+    picWait = setTimeout(() => {
+      const box = $("#lgStrip .lg-pic"); if (!box) return;
+      const plate = logo(c, 120) ? `<img class="logo" crossorigin="anonymous" src="${logo(c, 120)}" alt="">` : "";
+      if (!has || !p.Id) { box.innerHTML = plate; return; }
+      const im = new Image();
+      im.alt = "";
+      im.onload = () => { if (told && told.p === p) box.replaceChildren(im); };
+      im.onerror = () => { if (told && told.p === p) box.innerHTML = plate; };
+      im.src = B.img(p.Id, "Primary", { w: 480 });
+    }, box0() ? 250 : 0);
   };
-  let told = null;
-  const describe = (c) => {
-    if (!$("#liveInfo") || !c) return; // already left the page
-    told = c;
-    const p = nowOn(c);
-    const fav = tvFav(prefs, c);
-    const pct = p ? Math.round(Math.max(0, Math.min(1, (Date.now() - new Date(p.StartDate)) / (new Date(p.EndDate) - new Date(p.StartDate)))) * 100) : 0;
-    const kind = p && p.IsSports ? "Sports" : p && p.IsNews ? "News" : p && p.IsMovie ? "Movie" : p && p.IsKids ? "Kids" : c._type;
-    const hasGuide = c._progs.length > 0;
-    // Calm V1: red-dot LIVE, the thin aqua line with Ends and Next, dark round buttons beside a white Watch live
-    const calm = B.isCalm();
-    const nx = p && c._progs.find((x) => new Date(x.StartDate) >= new Date(p.EndDate));
-    $("#liveInfo").innerHTML = `<div class="lt-ch">${logo(c, 80) ? `<span class="lt-plate"><img crossorigin="anonymous" src="${logo(c, 80)}" alt=""></span>` : ""}<b>${esc(c.ChannelNumber || "")} ${esc(c.Name)}</b></div>
-      <div class="t">${esc(p ? p.Name : c.Name)}</div>
-      <div class="meta">${calm ? "" : "<span>Now</span>"}${p && hasGuide ? `<span>${B.clock(new Date(p.StartDate))} to ${B.clock(new Date(p.EndDate))}</span>` : ""}${kind && kind !== "More channels" ? `<span>${esc(kind)}</span>` : ""}</div>
-      ${calm ? `<div class="lt-tags lt-calm"><span class="lt-dot">LIVE</span>${p && hasGuide ? `<i class="lt-line"><b style="width:${pct}%"></b></i><span class="lt-ends">Ends ${B.clock(new Date(p.EndDate))}${nx ? ` · Next: ${esc(nx.Name)}` : ""}</span>` : ""}</div>`
-      : `<div class="lt-tags"><span class="lt-live">LIVE</span>${p && hasGuide ? `<span class="dt-tag">Ends ${B.clock(new Date(p.EndDate))}</span>` : ""}</div>`}
-      <div class="ov">${esc((p && p.Overview) || c.Overview || "")}</div>
-      ${calm ? `<div class="lt-btns lt-calmbtns"><a class="btn white lt-watch" href="#/watch/${c.Id}">${I("play")} Watch live</a><button class="lt-round" data-a="guide" title="Full guide" aria-label="Full guide">${I("list")}<span>Full guide</span></button><button class="lt-round${fav ? " on" : ""}" data-a="fav" data-c="${esc(c.Id)}" title="${fav ? "Take off favourites" : "Add to favourites"}" aria-label="${fav ? "Take off favourites" : "Add to favourites"}">${I("star")}<span>${fav ? "Favourite" : "Add to favourites"}</span></button></div>`
-      : `<div class="lt-btns"><a class="btn white lt-watch" href="#/watch/${c.Id}">${I("play")} Watch live${p && hasGuide ? `<i class="lt-prog"><b style="width:${pct}%"></b></i>` : ""}</a><button class="btn" data-a="guide">${I("list")} Full guide</button><button class="btn" data-a="fav" data-c="${esc(c.Id)}">${I("star")} ${fav ? "Favourite" : "Add to favourites"}</button></div>`}`;
-    setArt(p, c);
-  };
+  const box0 = () => $("#lgStrip .lg-pic > img");
+  B.onLeave(() => clearTimeout(picWait));
   // the guide: 2 hours across, starting now
   const halfHour = () => { const d = new Date(); d.setMinutes(d.getMinutes() < 30 ? 0 : 30, 0, 0); return d.getTime(); };
   const span = 2 * 3600000; let t0 = halfHour();
   const pctX = (t) => Math.max(0, Math.min(100, ((t - t0) / span) * 100));
-  // Glowfin L1: an upright phone gets a simple Now / Next list instead of the grid
-  const narrow = window.matchMedia("(max-width: 600px)").matches;
   const nowNextRows = (chs) => chs.map((c) => {
     const p = nowOn(c), n = c._progs.find((x) => new Date(x.StartDate) > Date.now());
     return `<a class="nnrow" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="nnch">${logo(c, 100) ? `<img crossorigin="anonymous" src="${logo(c, 100)}" alt="" loading="lazy">` : `<b class="nnname">${esc(c.Name)}</b>`}<span class="num">${tvFav(prefs, c) ? `<span class="star">★</span> ` : ""}${esc(c.ChannelNumber || "")}</span></span><span class="nnnow">${esc(p ? p.Name : c.Name)}${p && c._progs.length ? `<i class="nnbar"><b style="width:${Math.round(Math.max(0, Math.min(1, (Date.now() - new Date(p.StartDate)) / (new Date(p.EndDate) - new Date(p.StartDate)))) * 100)}%"></b></i>` : ""}</span><span class="nnnext">${esc(n ? n.Name : "")}</span></a>`;
   }).join("");
-  const nowLeft = () => pctX(Date.now());
-  const guideRows = (chs) => narrow ? nowNextRows(chs) : chs.map((c) => `<div class="grow-ch"><a class="ch" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="num">${esc(c.ChannelNumber || "")}</span>${logo(c, 120) ? `<img crossorigin="anonymous" src="${logo(c, 120)}" alt="" loading="lazy">` : ""}<span class="nm">${esc(c.Name)}</span>${tvFav(prefs, c) ? `<span class="star">★</span>` : ""}</a>
+  const guideRows = (chs) => narrow ? nowNextRows(chs) : chs.map((c) => `<div class="grow-ch"><a class="ch" href="#/watch/${c.Id}" data-id="${esc(c.Id)}"><span class="num">${esc(c.ChannelNumber || "")}</span><span class="nm">${esc(c.Name)}</span>${tvFav(prefs, c) ? I("heart") : ""}</a>
     <div class="progs">${(c._progs.length ? c._progs : [{ Name: "No guide for this channel", StartDate: new Date(t0).toISOString(), EndDate: new Date(t0 + span).toISOString(), _none: true }]).filter((p) => new Date(p.EndDate) > t0 && new Date(p.StartDate) < t0 + span).map((p) => {
       const a = pctX(new Date(p.StartDate)), b = pctX(new Date(p.EndDate)), on = new Date(p.StartDate) <= Date.now() && new Date(p.EndDate) > Date.now();
-      return `<button class="prog ${on ? "now" : ""}" style="left:${a}%;width:calc(${b - a}% - 4px)" data-ch="${esc(c.Id)}" data-p="${esc(p.Id || "")}">${B.reminded(c, p) ? I("bell") : ""}${esc(p.Name)}${p._none ? "" : `<small>${esc(B.clock(new Date(p.StartDate)))}</small>`}${on ? `<i class="pbar" style="width:${Math.round(((Date.now() - new Date(p.StartDate)) / (new Date(p.EndDate) - new Date(p.StartDate))) * 100)}%"></i>` : ""}</button>`;
-    }).join("")}<i class="nowl" style="left:${nowLeft()}%"></i></div></div>`).join("");
-  // Channels with a number that fits no type come last, not first
-  const types = [...new Set(list.map((c) => c._type))].sort((a, b) => (a === "More channels") - (b === "More channels"));
+      return `<button class="prog ${on ? "now" : ""}" style="left:${a}%;width:calc(${b - a}% - 4px)" data-ch="${esc(c.Id)}" data-p="${esc(p.Id || "")}">${B.reminded(c, p) ? I("bell") : ""}${esc(p.Name)}</button>`;
+    }).join("")}</div></div>`).join("");
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const timesRow = () => [0, 30, 60, 90].map((mm) => `<span style="left:${(mm / 120) * 100}%">${B.clock(new Date(t0 + mm * 60000))}</span>`).join("");
-  $("#rows").innerHTML = [
-    // (no heading: the tab right above already says Guide, Favourites or Recently watched)
-    `<section class="rowx lt-guide">
-      <div class="gridbar" style="--accent:${DOORS.live.color};top:var(--bar)"><input class="search-in" id="chSearch" placeholder="Find a channel" aria-label="Find a channel or a show">
-      ${view === "guide" ? `${favs.length ? `<button class="chip" data-type="__fav">★ Favourites</button>` : ""}${types.map((t) => `<button class="chip" data-type="${esc(t)}">${esc(t)}</button>`).join("")}
-      <button class="chip" id="editTypes">Edit types</button>` : ""}</div>
-      ${!shown.length ? `<div class="wrap empty">${onlyFavs ? `No favourites yet. ${mouse ? "Right-click" : "Hold"} a channel in the Guide, then pick Add to favourites.` : "Channels you watch show up here."}</div>` : ""}
-      <div class="guide${narrow ? " nn" : ""}"${shown.length ? "" : " hidden"}><div class="ghead">${narrow ? `<span>Channel</span><span>Now</span><span>Next</span>` : `<span></span>`}<div class="times" id="gTimes">${timesRow()}</div></div><div id="gRows"></div><div id="gMore"></div></div></section>`,
-  ].join("");
-  // Guide tab: what's on now, big. Favourites and Recently watched: their first channel.
-  describe(view === "guide" ? pickNow() || shown[0] || list[0] : shown[0] || list[0]);
-  $("#liveTop").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-a]"); if (!b) return;
-    if (b.dataset.a === "guide") { const g = $(".guide"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); }
-    if (b.dataset.a === "fav") {
-      const c = list.find((x) => x.Id === b.dataset.c); if (!c) return;
-      prefs = await B.toggleFav(c, prefs);
-      B.liveRefresh();
-    }
-  });
+  // 8:00, 8:30, 9:00, 9:30 and an aqua Now where the time is; a time that Now would cover is left out
+  const timesRow = () => {
+    const wide = $("#gTimes") ? $("#gTimes").clientWidth || 900 : 900, at = (pctX(Date.now()) / 100) * wide, pill = Math.max(0, at - 24);
+    return [0, 30, 60, 90].map((mm) => { const x = (mm / 120) * wide; return pill > x + 68 || pill + 48 < x ? `<span style="left:${(mm / 120) * 100}%">${B.clock(new Date(t0 + mm * 60000))}</span>` : ""; }).join("")
+      + `<b class="nowp" style="left:${pill}px">Now</b>`;
+  };
+  const find = '<input class="search-in" id="chSearch" placeholder="Find a channel" aria-label="Find a channel or a show">';
+  const none = shown.length ? "" : `<div class="wrap empty">${onlyFavs ? `No favourites yet. ${mouse ? "Right-click" : "Hold"} a channel in the Guide, then pick Add to favourites.` : onlyRecent ? "Channels you watch show up here." : "No channels here."}</div>`;
+  $("#rows").innerHTML = narrow
+    ? `<section class="rowx lt-guide">
+      <div class="gridbar" style="--accent:${DOORS.live.color};top:var(--bar)">${find}
+      ${view === "guide" ? `${favs.length ? `<button class="chip" data-type="__fav">★ Favourites</button>` : ""}${types.map((x) => `<button class="chip" data-type="${esc(x)}">${esc(x)}</button>`).join("")}
+      <button class="chip" id="editTypes">Edit types</button>` : ""}</div>${none}
+      <div class="guide nn"${shown.length ? "" : " hidden"}><div class="ghead"><span>Channel</span><span>Now</span><span>Next</span></div><div id="gRows"></div><div id="gMore"></div></div></section>`
+    : `<section class="rowx lg"><div class="guide"><div class="ghead">${find}<div class="times" id="gTimes"></div></div>${none}<div id="gRows"></div><div id="gMore"></div></div><div class="lg-strip" id="lgStrip" hidden></div></section>`;
+  const placeNow = () => {
+    if (!$("#gTimes")) return;
+    // The times stay right under the words along the top
+    const line = $("#page > .ptabs"); if (line) $(".lg").style.setProperty("--words", line.offsetHeight + "px");
+    $("#gTimes").innerHTML = timesRow();
+  };
+  placeNow(); addEventListener("resize", placeNow); B.onLeave(() => removeEventListener("resize", placeNow));
+  if (!narrow && mouse) {
+    describe(shown[0]);
+    // The mouse or the keyboard on a channel or a show: the strip tells about it
+    const point = (e) => {
+      const pr = e.target.closest(".prog"), ch = !pr && e.target.closest(".ch"); if (!pr && !ch) return;
+      const c = list.find((x) => x.Id === (pr ? pr.dataset.ch : ch.dataset.id));
+      if (c) describe(c, pr ? c._progs.find((x) => x.Id === pr.dataset.p) : null);
+    };
+    $("#gRows").addEventListener("mouseover", point); $("#gRows").addEventListener("focusin", point);
+  }
   let filtered = shown, drawn = 0, asked = "";
   // Every channel can be reached now: the guide stopped at 120 of them. The next ones are added as you scroll.
   const PART = 80;
@@ -228,20 +257,17 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
     if (view !== "guide") return B.render();
     prefs = await chPrefs.read().catch(() => prefs);
     favs.splice(0, favs.length, ...prefs.favourites.map((k) => byKey[k]).filter(Boolean));
-    if (B.alive(nav)) { redraw(true); if (told) describe(told); }
+    if (B.alive(nav)) redraw(true);
   };
   B.onLeave(() => { B.liveRefresh = null; });
   if (window.IntersectionObserver) {
     const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) more(); }, { rootMargin: "900px" });
     io.observe($("#gMore")); B.onLeave(() => io.disconnect());
   } else while (drawn < filtered.length) more();
-  // The times stay in view under the chips, however many lines the chips take
-  const chipBar = $(".lt-guide .gridbar"), placeTimes = () => { if (chipBar.isConnected) chipBar.parentNode.style.setProperty("--gbar", chipBar.offsetHeight + "px"); };
+  // Phones: the names of the columns stay in view under the chips, however many lines the chips take
+  const chipBar = $(".lt-guide .gridbar"), placeTimes = () => { if (chipBar && chipBar.isConnected) chipBar.parentNode.style.setProperty("--gbar", chipBar.offsetHeight + "px"); };
   placeTimes();
-  if (window.ResizeObserver) { const ro = new ResizeObserver(placeTimes); ro.observe(chipBar); B.onLeave(() => ro.disconnect()); }
-  // Down in the guide the big picture behind turns well down, like on the TV, so the guide is easy to read
-  const deep = () => { const t = $("#liveTop"); if (t) t.classList.toggle("deep", scrollY > t.offsetHeight * .45); };
-  addEventListener("scroll", deep, { passive: true }); B.onLeave(() => removeEventListener("scroll", deep)); deep();
+  if (chipBar && window.ResizeObserver) { const ro = new ResizeObserver(placeTimes); ro.observe(chipBar); B.onLeave(() => ro.disconnect()); }
   // Each minute: what's on now, the line for now and the half hours along the top (they stood still while the page stayed open)
   B.every(60000, async () => {
     if (!B.alive(nav) || document.hidden) return;
@@ -250,15 +276,15 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
     const fresh = await B.channels().catch(() => null);
     if (!B.alive(nav)) return;
     if (fresh) { const by = {}; fresh.forEach((c) => { by[c.Id] = c; }); list.forEach((c) => { const n = by[c.Id]; if (n && n !== c) { c._progs = n._progs; c.CurrentProgram = n.CurrentProgram; } }); }
-    if ($("#gTimes")) $("#gTimes").innerHTML = timesRow();
+    placeNow();
     if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#gRows")) && !$(".side")) redraw(true);
-    if (told) describe(told);
+    if (told) describe(told.c, told.p && new Date(told.p.EndDate) > Date.now() ? told.p : null);
   });
   $("#chSearch").oninput = (e) => {
     const v = e.target.value.trim().toLowerCase();
     asked = e.target.value.trim();
     $$("[data-type]").forEach((x) => x.classList.remove("on"));
-    $(".guide").hidden = !v && !shown.length;
+    if (narrow) $(".guide").hidden = !v && !shown.length;
     filtered = v ? (view === "guide" ? list : shown).filter((c) => (c.Name || "").toLowerCase().includes(v) || String(c.ChannelNumber || "").startsWith(v) || ((nowOn(c) || {}).Name || "").toLowerCase().includes(v)) : shown;
     redraw();
   };
@@ -279,14 +305,7 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
       return B.programMenu(c, p);
     }
     if (e.target.id === "editTypes") {
-      const p = B.side(`<h3>Channel types</h3><p class="dim">Turn off the types you never watch. They leave the guide, and you skip them when you change channels.</p><div class="lt-types">${types.map((t) => `<button class="opt ${hidden.has(t) ? "" : "on"}" data-t="${esc(t)}">${esc(t)}<small>${hidden.has(t) ? "Hidden" : "Shown"}</small></button>`).join("")}</div>`, () => B.render());
-      p.onclick = async (ev) => {
-        const b = ev.target.closest("[data-t]"); if (!b) return;
-        const t2 = b.dataset.t;
-        hidden.has(t2) ? hidden.delete(t2) : hidden.add(t2);
-        b.classList.toggle("on", !hidden.has(t2)); b.querySelector("small").textContent = hidden.has(t2) ? "Hidden" : "Shown";
-        prefs.hidden = [...hidden]; await chPrefs.save(prefs).catch(() => {});
-      };
+      B.side(`<h3>Channel types</h3><p class="dim">${typeHelp}</p>${typeList()}`).addEventListener("click", switchType);
     }
   });
 });
