@@ -110,13 +110,16 @@ class BookShelvesViewModel
         val isAdmin: Boolean get() = serverRepository.currentUserDto?.policy?.isAdministrator == true
 
         fun load(genre: String?) {
+            // (never one genre's books under another one's name)
+            if (genre != slug) shelves.value = null
             slug = genre
             viewModelScope.launchIO {
                 try {
                     if (genre == "") {
                         allGenres.value = books.allGenres()
                     } else {
-                        shelves.value = if (genre == null) books.discover() else books.genre(genre)
+                        val found = if (genre == null) books.discover() else books.genre(genre)
+                        if (genre == slug) shelves.value = found
                     }
                     problem.value = null
                 } catch (ex: CancellationException) {

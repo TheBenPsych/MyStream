@@ -358,6 +358,21 @@ class RequestReadyService
         }
     }
 
+/** Minutes until the last of these downloads is done, when the server knows */
+internal fun minutesLeft(
+    downloads: List<JsonObject>,
+    now: java.time.Instant = java.time.Instant.now(),
+): Long? =
+    downloads
+        .mapNotNull { d ->
+            d["estimatedCompletionTime"]?.jsonPrimitive?.contentOrNull?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+        }.maxOrNull()
+        ?.let {
+            java.time.Duration
+                .between(now, it)
+                .toMinutes()
+        }
+
 /** Home's words for a request that isn't here yet: how long is left when it's downloading */
 internal fun onTheWayLine(
     status: RequestStatus,
@@ -367,16 +382,8 @@ internal fun onTheWayLine(
     // Redesign 2: the same five status words as Requests (Asked, Getting it, Still looking...)
     if (status == RequestStatus.PENDING) return "Asked · waiting for Ben"
     if (downloads.isEmpty()) return "Still looking"
-    val ends =
-        downloads.mapNotNull { d ->
-            d["estimatedCompletionTime"]?.jsonPrimitive?.contentOrNull?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
-        }
-    val last = ends.maxOrNull()
-    if (last != null) {
-        val minutes =
-            java.time.Duration
-                .between(now, last)
-                .toMinutes()
+    val minutes = minutesLeft(downloads, now)
+    if (minutes != null) {
         return when {
             minutes < 2 -> "Getting it · almost here"
             minutes < 60 -> "Getting it · about $minutes minutes left"

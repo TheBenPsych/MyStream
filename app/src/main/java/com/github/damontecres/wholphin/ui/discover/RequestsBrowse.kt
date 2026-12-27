@@ -7,9 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +49,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rememberBigPicture
+import com.github.damontecres.wholphin.ui.main.homeTopTall
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -129,9 +132,6 @@ internal fun CoverBrowseHead() {
 @Composable
 internal fun browseHeadShows(): Boolean = LocalBrowseHead.current?.let { !it.inCovers && !it.covered } == true
 
-/** How tall the top half of a Browse page is: the kinds and words just fit in it */
-internal val BROWSE_TOP = 184.dp
-
 @Composable
 internal fun RequestsBrowse(
     kind: BrowseKind,
@@ -144,7 +144,8 @@ internal fun RequestsBrowse(
     val head = remember(kind) { BrowseHead(kind, onKind) }
     val covers = remember { FocusRequester() }
     CompositionLocalProvider(LocalBrowseHead provides head) {
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val page = maxWidth
             Box(
                 Modifier
                     .fillMaxSize()
@@ -171,7 +172,7 @@ internal fun RequestsBrowse(
                     modifier =
                         Modifier
                             .padding(top = top)
-                            .height(BROWSE_TOP)
+                            .height(homeTopTall(page) - top)
                             .alpha(if (head.inCovers) 0f else 1f),
                 )
             }
@@ -189,8 +190,8 @@ private fun KindsAndWords(
     val picked = remember { FocusRequester() }
     val words = remember { FocusRequester() }
     Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -206,7 +207,7 @@ private fun KindsAndWords(
                 KindButton(
                     kind = kind,
                     here = kind == head.kind,
-                    pictureTall = KIND_PICTURE,
+                    picture = Modifier.aspectRatio(KIND_SHAPE),
                     onClick = { if (kind != head.kind) head.onKind(kind) },
                     modifier = Modifier.weight(1f).then(if (kind == head.kind) Modifier.focusRequester(picked) else Modifier),
                 )
@@ -251,7 +252,7 @@ internal fun LazyListScope.browseHeadItem(
                         KindButton(
                             kind = kind,
                             here = kind == head.kind,
-                            pictureTall = KIND_PICTURE_PHONE,
+                            picture = Modifier.height(KIND_PICTURE_PHONE),
                             onClick = { if (kind != head.kind) head.onKind(kind) },
                             modifier = Modifier.weight(1f),
                         )
@@ -268,7 +269,7 @@ internal fun LazyListScope.browseHeadItem(
 private fun KindButton(
     kind: BrowseKind,
     here: Boolean,
-    pictureTall: Dp,
+    picture: Modifier,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -285,7 +286,7 @@ private fun KindButton(
                 model = rememberBigPicture(kind.art.picture, KIND_READ_WIDE, KIND_READ_TALL),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(pictureTall).background(PICTURE_GROUND),
+                modifier = Modifier.fillMaxWidth().then(picture).background(PICTURE_GROUND),
             )
             Text(
                 text = kind.label,
@@ -478,7 +479,9 @@ internal const val ROW_SHOWS = 20
 
 private const val KINDS_ACROSS = 3
 private const val WALL_ACROSS = 7
-private val KIND_PICTURE = 64.dp
+
+/** The pictures are drawn 4 to 3; a TV shows them whole */
+private const val KIND_SHAPE = 4f / 3f
 private val KIND_PICTURE_PHONE = 64.dp
 private const val KIND_READ_WIDE = 360
 private const val KIND_READ_TALL = 270

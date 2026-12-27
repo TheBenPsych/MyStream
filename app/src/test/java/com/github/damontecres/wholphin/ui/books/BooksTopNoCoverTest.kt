@@ -29,16 +29,16 @@ class BooksTopNoCoverTest {
         assertTrue("The Books top on TV must not turn a cover on", !page.contains("showCover"))
     }
 
-    /** Requests > Music, Books and Your asks have the same kind of top, and showed the same second copy until 2026-12-21 */
+    /** Requests is the other way round since Ben 2026-12-27 ("Music needs the bigger image too on hover. Also books") */
     @Test
-    fun requestsTopsHaveNoCover() {
+    fun requestsTopsShowTheCoverBig() {
         val page = file("app/src/main/java/com/github/damontecres/wholphin/ui/discover/RequestCoverRows.kt").readText()
-        assertTrue("The Requests tops on TV must be the shared top with no cover", page.contains("CoverDoorTop("))
-        assertTrue("The Requests tops on TV must not turn a cover on", !page.contains("showCover"))
+        assertTrue("The Requests rows on TV must use the Requests top", page.contains("RequestTop("))
+        assertTrue("The Requests top on TV must show the lit cover big", page.contains("RequestPicture(biggerCover("))
         val css = file("server/web/css/benflix.css").readText()
         assertTrue(
-            "benflix.css must hide the Requests top cover",
-            css.contains(".mtop.rqctop .art, .mtop.rqctop.tall .art { display: none !important; }"),
+            "benflix.css must show the Requests top cover on a computer",
+            css.contains("html:not(.touch) #page .rqstage .rqctop .art { display: block !important;"),
         )
     }
 
