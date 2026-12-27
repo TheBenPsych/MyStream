@@ -611,7 +611,7 @@ private fun CalmChapterTile(
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (saved) BenflixIconImage(BenflixIcon.DOWNLOAD, color = ink, size = 13.dp)
-            if (done) BenflixIconImage(BenflixIcon.CHECK, color = if (white) ink else BenflixColors.Muted, size = 13.dp)
+            if (done) BenflixIconImage(BenflixIcon.CHECK, color = ink, size = 13.dp)
         }
     }
 }
