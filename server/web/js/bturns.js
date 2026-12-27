@@ -188,7 +188,7 @@
       + list.map((x, i) => { const s = spots[i], big = s.won && s.size > 66; return at(s.at[0] - 4, s.at[1] - s.size / 2, 940 - s.at[0], s.size, `${face(x.p, x.seat, 0).replace("--s:0px", `--s:calc(${s.size.toFixed(1)}*var(--u))`)}<div>${words(x.p.name, big ? 28 : 18, "b one", 20)}${words(x.note, big ? 18 : 15, "soft one", 16)}</div>`, "gl-place"); }).join("")
       + at(48, 176, 190, 0, buttons.map(([id, label]) => `<button class="gl-b" id="${id}">${esc(label)}</button>`).join(""), "gl-acts"), "end");
     buttons.forEach(([id, , go]) => { el.querySelector("#" + id).onclick = go; });
-    setTimeout(() => { const b = el.querySelector(".gl-b"); if (b) b.focus(); }, 300);
+    setTimeout(() => { const b = el.querySelector(".gl-b"); if (b) b.focus({ preventScroll: true }); }, 300);
   };
 
   B.glook = { at, words, page, lives, yours, ribbon, win };
