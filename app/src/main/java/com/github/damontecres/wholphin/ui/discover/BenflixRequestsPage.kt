@@ -98,6 +98,7 @@ import com.github.damontecres.wholphin.ui.detail.discover.movieAgeRating
 import com.github.damontecres.wholphin.ui.detail.discover.str
 import com.github.damontecres.wholphin.ui.detail.discover.tags
 import com.github.damontecres.wholphin.ui.detail.discover.tvAgeRating
+import com.github.damontecres.wholphin.ui.main.LIGHT_COVER
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.RequestsWaiting
