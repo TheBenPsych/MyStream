@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -369,18 +368,7 @@ private fun RoundOnPhone(ui: PartyUi) {
         if (!answer) SecondsOnPhone(ui)
     }
     Words(if (answer) ui.reveal else ui.prompt, 22.sp, weight = FontWeight.SemiBold)
-    if (ui.kind == PartyKind.DRAW) {
-        DrawingBoard(ui.lines, ui.players.firstOrNull { it.id == ui.drawer }?.seat ?: 0, Modifier.fillMaxWidth())
-    } else if (ui.kind == PartyKind.NAME_INTRO) {
-        SongLines(playing = ui.sound != null && !answer, modifier = Modifier.fillMaxWidth().height(110.dp))
-    }
-    ui.image?.let {
-        if (ui.wide) {
-            PartyPicture(it, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        } else {
-            PartyPicture(it, Modifier.width(150.dp).aspectRatio(2f / 3f))
-        }
-    }
+    DrawingBoard(ui.lines, ui.players.firstOrNull { it.id == ui.drawer }?.seat ?: 0, Modifier.fillMaxWidth())
     ui.choices.forEachIndexed { i, text ->
         ChoiceTile(
             letter = 'A' + i,
@@ -390,15 +378,6 @@ private fun RoundOnPhone(ui: PartyUi) {
             voters = if (answer) ui.players.filter { ui.picks[it.id] == i } else emptyList(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             whole = true,
-        )
-    }
-    if (answer && ui.guesses.isNotEmpty()) {
-        Words(
-            ui.guesses.entries.joinToString("\n") { (id, g) ->
-                "${ui.players.firstOrNull { it.id == id }?.name ?: "Someone"}: ${NumberLine.words(g)}"
-            },
-            17.sp,
-            color = BenflixColors.Soft,
         )
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -5,12 +5,13 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.games.party.PartyKind
 import com.github.damontecres.wholphin.ui.games.puzzles.BlitzViewModel
 import com.github.damontecres.wholphin.ui.games.puzzles.TimelineViewModel
+import com.github.damontecres.wholphin.ui.games.quiz.QuizGame
 
 enum class MovieGameGroup { PUZZLE, PARTY }
 
 /**
- * Benflix movie games made from what's on Tower: the puzzles (alone, or taking turns on one remote) and the party games
- * (phones join). Each has its own page with a preview, how to play, scores and settings.
+ * Benflix movie games made from what's on Tower: the puzzles and quizzes (alone, or taking turns on one remote) and
+ * Draw the movie (phones join, see [party]). Each has its own page with a preview, how to play, scores and settings.
  */
 enum class MovieGame(
     val title: String,
@@ -97,18 +98,17 @@ enum class MovieGame(
     ),
     QUIZ(
         "Quiz night",
-        "10 quick rounds. Everyone answers on their Android phone.",
-        PartyKind.QUIZ.about,
-        PartyKind.QUIZ.steps,
+        "Quick questions about your movies and shows. Take turns.",
+        "Quick questions about the movies and shows on Tower. Everyone takes turns on this screen, and fast answers score more.",
+        listOf("The screen says whose turn it is.", "Pick the right answer out of four.", "Faster answers get more points."),
         "1 to 8 players",
-        "About 8 min",
-        null,
-        "",
+        "About 5 min",
+        QuizGame.QUIZ.boardKey,
+        "most points",
         listOf(Color(0xFFE50914), Color(0xFF450A0A)),
         R.string.fa_microphone,
         false,
         MovieGameGroup.PARTY,
-        PartyKind.QUIZ,
     ),
     DRAW(
         "Draw the movie",
@@ -128,8 +128,12 @@ enum class MovieGame(
     CLOSEST(
         "Closest wins",
         "Guess the year, length or score. Closest wins.",
-        PartyKind.CLOSEST.about,
-        PartyKind.CLOSEST.steps,
+        "How long is that movie? What year did it come out? Everyone sets their own number, and the closest one wins the round.",
+        listOf(
+            "The screen says whose turn it is.",
+            "Left and right change your number. OK sends it in.",
+            "The closest guess gets 100 points, and 50 more if it's exactly right.",
+        ),
         "1 to 8 players",
         "About 6 min",
         null,
@@ -138,22 +142,20 @@ enum class MovieGame(
         R.string.fa_scale_balanced,
         true,
         MovieGameGroup.PARTY,
-        PartyKind.CLOSEST,
     ),
     NAME_INTRO(
         "Name that intro",
-        "Hear a show's opening song. Name the show first.",
-        PartyKind.NAME_INTRO.about,
-        PartyKind.NAME_INTRO.steps,
+        "Hear a show's opening song. Which show is it?",
+        "You hear a few seconds of a show's opening song. Pick the show it's from. Everyone takes turns on this screen.",
+        listOf("Listen to the opening song.", "Pick the show out of four.", "Faster answers get more points."),
         "1 to 8 players",
-        "About 6 min",
-        null,
-        "",
+        "About 5 min",
+        QuizGame.INTRO.boardKey,
+        "most points",
         listOf(Color(0xFF0D9488), Color(0xFF042F2E)),
         R.string.fa_music,
         true,
         MovieGameGroup.PARTY,
-        PartyKind.NAME_INTRO,
     ),
     ;
 

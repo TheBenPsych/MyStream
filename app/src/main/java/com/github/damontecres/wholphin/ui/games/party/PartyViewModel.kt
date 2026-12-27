@@ -17,16 +17,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import timber.log.Timber
-import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.abs
 
 /** The party games (Ben's picks from Idea Box 21, plus Name that intro from Batch list 5) */
 enum class PartyKind(
@@ -35,12 +31,6 @@ enum class PartyKind(
     val minPlayers: Int,
     val steps: List<String>,
 ) {
-    QUIZ(
-        "Quiz night",
-        "10 quick rounds about the movies and shows on Tower. Everyone answers on their own Android phone.",
-        1,
-        listOf("A question shows on the TV.", "Answer on your phone.", "Fast right answers score more."),
-    ),
     DRAW(
         "Draw the movie",
         "One phone gets a secret movie and draws it. The drawing shows on the TV and everyone else guesses.",
@@ -51,21 +41,9 @@ enum class PartyKind(
             "Fast guesses score more, and so does the artist.",
         ),
     ),
-    CLOSEST(
-        "Closest wins",
-        "Guess a number: the year, the length, the IMDb score. Closest guess wins the round.",
-        1,
-        listOf("A question shows on the TV.", "Type a number on your phone.", "Closest gets 1,000. Exactly right gets a bonus."),
-    ),
-    NAME_INTRO(
-        "Name that intro",
-        "The TV plays a few seconds of a show's opening song. Everyone picks the show on their own Android phone.",
-        1,
-        listOf("Listen to the opening on the TV.", "Pick the show on your phone.", "Fast right answers score more."),
-    ),
 }
 
-enum class PartyPhase { LOBBY, QUESTION, DRAWING, REVEAL, OVER }
+enum class PartyPhase { LOBBY, DRAWING, REVEAL, OVER }
 
 data class PartyPlayer(
     val id: String,
@@ -80,15 +58,12 @@ data class PartyPlayer(
 )
 
 data class PartyUi(
-    val kind: PartyKind = PartyKind.QUIZ,
+    val kind: PartyKind = PartyKind.DRAW,
     val phase: PartyPhase = PartyPhase.LOBBY,
     val players: List<PartyPlayer> = emptyList(),
     val round: Int = 0,
     val rounds: Int = 0,
     val prompt: String = "",
-    val image: String? = null,
-    /** Wide picture (a scene) rather than a poster */
-    val wide: Boolean = false,
     val choices: List<String> = emptyList(),
     /** When the current question ends (System.currentTimeMillis()) */
     val endsAt: Long = 0,
@@ -103,16 +78,10 @@ data class PartyUi(
     val picks: Map<String, Int> = emptyMap(),
     /** The answer: the choice that was right; -1 = none */
     val right: Int = -1,
-    /** Closest wins: everyone's number, the real one, and how the real one is written */
-    val guesses: Map<String, Double> = emptyMap(),
-    val truth: Double? = null,
-    val truthWords: String = "",
     /** Draw the movie: who is drawing, and the lines so far (each "x,y x,y …" out of 1000) */
     val drawer: String? = null,
     val lines: List<String> = emptyList(),
     val title: PuzzleTitle? = null,
-    /** Name that intro: the opening song playing on the TV (a file on this device) */
-    val sound: String? = null,
     val loading: Boolean = false,
     val error: String? = null,
 )
@@ -128,7 +97,6 @@ class PartyViewModel
     constructor(
         @param:ApplicationContext private val context: Context,
         private val pool: PuzzlePool,
-        private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
     ) : ViewModel() {
         private val _ui = MutableStateFlow(PartyUi())
         val ui: StateFlow<PartyUi> = _ui
@@ -140,16 +108,9 @@ class PartyViewModel
         private val answers = mutableMapOf<String, String>()
         private val answerTimes = mutableMapOf<String, Long>()
         private var answerIndex = -1
-        private var answerNumber = 0.0
         private var startedAt = 0L
 
         private var drawOrder: List<String> = emptyList()
-
-        /** Name that intro: opening songs already fetched from Tower, ready to play, and the player for them */
-        private val introsReady = ArrayDeque<Pair<PuzzleTitle, java.io.File>>()
-        private val introsTried = mutableSetOf<UUID>()
-        private var introWarm: Job? = null
-        private var clipPlayer: android.media.MediaPlayer? = null
 
         fun setup(kind: PartyKind) {
             if (host != null && _ui.value.kind == kind) return
@@ -190,7 +151,7 @@ class PartyViewModel
                         push()
                     },
                     onDo = { j, a -> viewModelScope.launch { onDo(j, a) } },
-                    onType = { j, t -> viewModelScope.launch { onType(j, t) } },
+                    onType = { _, _ -> },
                     serviceType = SERVICE_TYPE,
                     label = LABEL,
                     onDraw = { j, line -> viewModelScope.launch { onDraw(j, line) } },
@@ -202,7 +163,6 @@ class PartyViewModel
             viewModelScope.launch {
                 try {
                     titles = pool.titles()
-                    if (kind == PartyKind.NAME_INTRO) warmIntros()
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -214,8 +174,7 @@ class PartyViewModel
 
         fun canStart(): Boolean =
             _ui.value.players.size >= _ui.value.kind.minPlayers &&
-                titles.size >= 12 &&
-                (_ui.value.kind != PartyKind.NAME_INTRO || titles.count { it.isSeries } >= 4)
+                titles.size >= 12
 
         fun startGame() {
             if (!canStart()) return
@@ -224,212 +183,20 @@ class PartyViewModel
             job =
                 viewModelScope.launch {
                     when (_ui.value.kind) {
-                        PartyKind.QUIZ -> runQuiz()
-                        PartyKind.CLOSEST -> runClosest()
                         PartyKind.DRAW -> runDraw()
-                        PartyKind.NAME_INTRO -> runNameIntro()
                     }
-                    stopClip()
-                    _ui.update { it.copy(phase = PartyPhase.OVER, sound = null) }
+                    _ui.update { it.copy(phase = PartyPhase.OVER) }
                     push()
                 }
         }
 
         fun backToLobby() {
             job?.cancel()
-            stopClip()
             _ui.update { u -> u.copy(phase = PartyPhase.LOBBY, players = u.players.filter { !it.away }) }
             push()
         }
 
         private fun push() = host?.push()
-
-        // ---------- Quiz night ----------
-
-        private data class Question(
-            val prompt: String,
-            val image: String?,
-            val wide: Boolean,
-            val choices: List<String>,
-            val answer: Int,
-            val title: PuzzleTitle,
-        )
-
-        private fun quizQuestion(): Question? {
-            repeat(30) {
-                val t = titles.random()
-                val others = titles.filter { it.name != t.name }.shuffled()
-                when ((0..3).random()) {
-                    0 -> {
-                        if (t.stills.isEmpty()) return@repeat
-                        val choices = (others.take(3).map { it.name } + t.name).shuffled()
-                        return Question("Which one is this scene from?", t.stills.random(), true, choices, choices.indexOf(t.name), t)
-                    }
-
-                    1 -> {
-                        val actor = t.actors.firstOrNull() ?: return@repeat
-                        val wrong =
-                            others
-                                .flatMap { it.actors }
-                                .map { it.name }
-                                .filter { n ->
-                                    t.actors.none { it.name == n }
-                                }.distinct()
-                                .shuffled()
-                                .take(3)
-                        if (wrong.size < 3) return@repeat
-                        val choices = (wrong + actor.name).shuffled()
-                        return Question("Who is in ${t.label}?", t.poster, false, choices, choices.indexOf(actor.name), t)
-                    }
-
-                    2 -> {
-                        val four = (others.filter { it.year != null && it.year != t.year }.take(3) + t).filter { it.year != null }
-                        if (four.size < 4 || four.map { it.year }.distinct().size < 4) return@repeat
-                        val oldest = four.minBy { it.year!! }
-                        val choices = four.shuffled().map { it.name }
-                        return Question("Which came out FIRST?", null, false, choices, choices.indexOf(oldest.name), oldest)
-                    }
-
-                    else -> {
-                        val plot = hideName(firstSentences(t.overview, 1), t.name)
-                        if (plot.length < 40) return@repeat
-                        val choices = (others.take(3).map { it.name } + t.name).shuffled()
-                        return Question("Which one is this?\n\"$plot\"", null, false, choices, choices.indexOf(t.name), t)
-                    }
-                }
-            }
-            return null
-        }
-
-        private suspend fun runQuiz() {
-            val rounds = 10
-            repeat(rounds) { r ->
-                val q = quizQuestion() ?: return
-                answers.clear()
-                answerTimes.clear()
-                answerIndex = q.answer
-                startedAt = System.currentTimeMillis()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.QUESTION,
-                        round = r + 1,
-                        rounds = rounds,
-                        prompt = q.prompt,
-                        image = q.image,
-                        wide = q.wide,
-                        choices = q.choices,
-                        endsAt = startedAt + QUESTION_MS,
-                        lasts = QUESTION_MS,
-                        answered = emptySet(),
-                        title = q.title,
-                    )
-                }
-                push()
-                waitForAnswers(QUESTION_MS)
-                // Right answers: 500, plus up to 500 more for speed
-                val gained =
-                    answers
-                        .mapNotNull { (id, a) ->
-                            if (a == "c${q.answer}") {
-                                val took = (answerTimes[id] ?: startedAt) - startedAt
-                                id to (500 + (500 * (1f - took.toFloat() / QUESTION_MS)).toInt().coerceIn(0, 500))
-                            } else {
-                                null
-                            }
-                        }.toMap()
-                award(gained)
-                showReveal("It's ${q.choices[q.answer]}", gained, right = q.answer, picks = choicePicks())
-            }
-        }
-
-        // ---------- Closest wins ----------
-
-        private data class NumberQuestion(
-            val prompt: String,
-            val value: Double,
-            /** The number as it is written under the line */
-            val shown: String,
-            /** The answer as a sentence */
-            val said: String,
-        )
-
-        private suspend fun runClosest() {
-            val rounds = 8
-            repeat(rounds) { r ->
-                val t = titles.shuffled().firstOrNull { it.year != null } ?: return
-                val options =
-                    listOfNotNull(
-                        t.year?.let {
-                            NumberQuestion("What year did ${t.name} come out?", it.toDouble(), "$it", "${t.name} came out in $it")
-                        },
-                        t.runtimeMin?.takeIf { !t.isSeries }?.let {
-                            NumberQuestion(
-                                "How long is ${t.name}, in minutes?",
-                                it.toDouble(),
-                                "$it minutes",
-                                "${t.name} is $it minutes long",
-                            )
-                        },
-                        t.rating.takeIf { it > 0 }?.let {
-                            val score = "${it / 10}.${it % 10}"
-                            NumberQuestion(
-                                "What's the IMDb score of ${t.name}? (like 7.4)",
-                                it / 10.0,
-                                score,
-                                "${t.name} has $score on IMDb",
-                            )
-                        },
-                        t.episodes?.let {
-                            NumberQuestion(
-                                "How many episodes of ${t.name} are on Tower?",
-                                it.toDouble(),
-                                "$it episodes",
-                                "${t.name} has $it episodes on Tower",
-                            )
-                        },
-                    )
-                val (prompt, value, shown, said) = options.random()
-                answers.clear()
-                answerTimes.clear()
-                answerNumber = value
-                startedAt = System.currentTimeMillis()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.QUESTION,
-                        round = r + 1,
-                        rounds = rounds,
-                        prompt = prompt,
-                        image = t.poster,
-                        wide = false,
-                        choices = emptyList(),
-                        endsAt = startedAt + CLOSEST_MS,
-                        lasts = CLOSEST_MS,
-                        answered = emptySet(),
-                        title = t,
-                    )
-                }
-                push()
-                waitForAnswers(CLOSEST_MS)
-                val guesses =
-                    answers
-                        .mapNotNull { (id, a) -> typedNumber(a)?.let { id to it } }
-                        .sortedBy { abs(it.second - value) }
-                val gained = mutableMapOf<String, Int>()
-                guesses.firstOrNull()?.let { (_, best) ->
-                    val bestDiff = abs(best - value)
-                    guesses.filter { abs(it.second - value) == bestDiff }.forEach { (id, g) ->
-                        gained[id] =
-                            1000 + if (g == value) 500 else 0
-                    }
-                    guesses.firstOrNull { abs(it.second - value) > bestDiff }?.let { (_, g2) ->
-                        guesses.filter { abs(it.second - value) == abs(g2 - value) }.forEach { (id, _) -> gained[id] = 500 }
-                    }
-                }
-                award(gained)
-                _ui.update { it.copy(guesses = guesses.toMap(), truth = value, truthWords = shown) }
-                showReveal(said, gained)
-            }
-        }
 
         // ---------- Draw the movie ----------
 
@@ -461,7 +228,6 @@ class PartyViewModel
                         round = r + 1,
                         rounds = drawOrder.size,
                         prompt = "${name(drawer)} is drawing…",
-                        image = null,
                         choices = choices,
                         endsAt = startedAt + DRAW_MS,
                         lasts = DRAW_MS,
@@ -483,157 +249,6 @@ class PartyViewModel
                 if (right.isNotEmpty()) gained[drawer] = right.size * 300
                 award(gained)
                 showReveal("It was ${t.label}", gained, right = answerIndex, picks = choicePicks())
-            }
-        }
-
-        // ---------- Name that intro (Batch list 5, P1) ----------
-
-        private fun introDir() = java.io.File(context.cacheDir, "party-intros").also { it.mkdirs() }
-
-        /**
-         * Fetches opening songs from Tower in the background while everyone joins. Tower cuts each one from where
-         * Skip intro says the intro is, the first time a show is asked for (a few seconds), then keeps it.
-         */
-        private fun warmIntros() {
-            if (introWarm?.isActive == true) return
-            introWarm =
-                viewModelScope.launch {
-                    val shows = titles.filter { it.isSeries && it.id !in introsTried }.shuffled()
-                    // Bug batch 2 (P4): three shows at a time. One at a time, a run of shows with no opening song
-                    // saved could use up the whole wait before the first song arrived, and the game gave up.
-                    for (few in shows.chunked(INTRO_AT_ONCE)) {
-                        if (introsReady.size >= INTRO_ROUNDS + 2) break
-                        few
-                            .map { t ->
-                                introsTried += t.id
-                                async {
-                                    val file = java.io.File(introDir(), "${t.id}.m4a")
-                                    val ok =
-                                        try {
-                                            (file.isFile && file.length() > 8000) ||
-                                                helper.download("/api/scenes/${t.id.toString().replace("-", "")}/intro.m4a", file)
-                                        } catch (ex: CancellationException) {
-                                            throw ex
-                                        } catch (ex: Exception) {
-                                            Timber.w(ex, "No opening song for %s", t.name)
-                                            false
-                                        }
-                                    if (ok) t to file else null
-                                }
-                            }.awaitAll()
-                            .filterNotNull()
-                            .forEach { introsReady.addLast(it) }
-                    }
-                }
-        }
-
-        private suspend fun nextIntro(): Pair<PuzzleTitle, java.io.File>? {
-            warmIntros()
-            // Waits while Tower is still working through shows (the loop below stops as soon as it runs out)
-            val end = System.currentTimeMillis() + INTRO_WAIT_MS
-            while (introsReady.isEmpty() && System.currentTimeMillis() < end) {
-                if (introWarm?.isActive != true) warmIntros()
-                if (introWarm?.isActive != true && introsReady.isEmpty()) return null
-                delay(300)
-            }
-            return introsReady.removeFirstOrNull()
-        }
-
-        private fun playClip(file: java.io.File) {
-            stopClip()
-            try {
-                clipPlayer =
-                    android.media.MediaPlayer().apply {
-                        setAudioAttributes(
-                            android.media.AudioAttributes
-                                .Builder()
-                                .setUsage(android.media.AudioAttributes.USAGE_GAME)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build(),
-                        )
-                        setDataSource(file.path)
-                        setOnCompletionListener { _ui.update { u -> u.copy(sound = null) } }
-                        prepare()
-                        start()
-                    }
-            } catch (ex: Exception) {
-                Timber.w(ex, "Couldn't play the opening song")
-                stopClip()
-            }
-        }
-
-        private fun stopClip() {
-            clipPlayer?.let {
-                try {
-                    it.stop()
-                } catch (_: Exception) {
-                }
-                it.release()
-            }
-            clipPlayer = null
-        }
-
-        private suspend fun runNameIntro() {
-            val rounds = INTRO_ROUNDS
-            val shows = titles.filter { it.isSeries }
-            repeat(rounds) { r ->
-                val (t, file) =
-                    nextIntro() ?: run {
-                        if (r == 0) {
-                            _ui.update {
-                                it.copy(
-                                    error =
-                                        "Tower couldn't find any opening songs yet. " +
-                                            "They come from Skip intro's times, so try again later.",
-                                )
-                            }
-                        }
-                        return
-                    }
-                val others =
-                    shows
-                        .filter { it.name != t.name }
-                        .shuffled()
-                        .take(3)
-                        .map { it.name }
-                val choices = (others + t.name).shuffled()
-                answers.clear()
-                answerTimes.clear()
-                answerIndex = choices.indexOf(t.name)
-                startedAt = System.currentTimeMillis()
-                _ui.update {
-                    it.copy(
-                        phase = PartyPhase.QUESTION,
-                        round = r + 1,
-                        rounds = rounds,
-                        prompt = "Which show's opening song is this?",
-                        image = null,
-                        wide = false,
-                        choices = choices,
-                        endsAt = startedAt + QUESTION_MS,
-                        lasts = QUESTION_MS,
-                        answered = emptySet(),
-                        title = t,
-                        sound = file.path,
-                    )
-                }
-                push()
-                playClip(file)
-                waitForAnswers(QUESTION_MS)
-                stopClip()
-                _ui.update { it.copy(sound = null) }
-                val gained =
-                    answers
-                        .mapNotNull { (id, a) ->
-                            if (a == "c$answerIndex") {
-                                val took = (answerTimes[id] ?: startedAt) - startedAt
-                                id to (500 + (500 * (1f - took.toFloat() / QUESTION_MS)).toInt().coerceIn(0, 500))
-                            } else {
-                                null
-                            }
-                        }.toMap()
-                award(gained)
-                showReveal("It's ${t.name}", gained, right = answerIndex, picks = choicePicks())
             }
         }
 
@@ -692,29 +307,11 @@ class PartyViewModel
         ) {
             val u = _ui.value
             when (u.phase) {
-                PartyPhase.QUESTION, PartyPhase.DRAWING -> {
-                    if (u.phase == PartyPhase.DRAWING && j.id == u.drawer) return
+                PartyPhase.DRAWING -> {
+                    if (j.id == u.drawer) return
                     if (j.id in u.answered || !action.startsWith("c")) return
                     answers[j.id] = action
                     markAnswered(j.id)
-                }
-
-                else -> {}
-            }
-        }
-
-        private fun onType(
-            j: Joined,
-            text: String,
-        ) {
-            val u = _ui.value
-            if (text.isBlank() || j.id in u.answered) return
-            when (u.phase) {
-                PartyPhase.QUESTION -> {
-                    if (u.kind == PartyKind.CLOSEST) {
-                        answers[j.id] = text.trim()
-                        markAnswered(j.id)
-                    }
                 }
 
                 else -> {}
@@ -772,26 +369,6 @@ class PartyViewModel
                     )
                 }
 
-                PartyPhase.QUESTION -> {
-                    if (u.kind == PartyKind.CLOSEST) {
-                        PhoneView(
-                            title = "Round ${u.round} of ${u.rounds}",
-                            text = if (done) "Locked in: ${answers[j.id]}" else u.prompt,
-                            input = if (done) "" else "number",
-                            status = status,
-                            round = u.round,
-                        )
-                    } else {
-                        PhoneView(
-                            title = "Question ${u.round} of ${u.rounds}",
-                            text = if (done) "Locked in!" else u.prompt,
-                            actions = if (done) emptyList() else u.choices.mapIndexed { i, c -> PhoneAction("c$i", c) },
-                            status = status,
-                            round = u.round,
-                        )
-                    }
-                }
-
                 PartyPhase.DRAWING -> {
                     if (j.id == u.drawer) {
                         PhoneView(
@@ -836,8 +413,6 @@ class PartyViewModel
 
         override fun onCleared() {
             job?.cancel()
-            introWarm?.cancel()
-            stopClip()
             host?.stop()
             host = null
             super.onCleared()
@@ -846,13 +421,8 @@ class PartyViewModel
         companion object {
             const val SERVICE_TYPE = "_benflixparty._udp"
             const val LABEL = "Glowfin party"
-            private const val QUESTION_MS = 20_000L
-            private const val CLOSEST_MS = 25_000L
             private const val DRAW_MS = 70_000L
             private const val REVEAL_MS = 5_000L
-            private const val INTRO_ROUNDS = 10
-            private const val INTRO_AT_ONCE = 3
-            private const val INTRO_WAIT_MS = 90_000L
 
             /** The lowest colour nobody has yet */
             fun freeSeat(taken: List<Int>): Int = generateSequence(0) { it + 1 }.first { it !in taken }
@@ -918,28 +488,5 @@ class PartyViewModel
                     generateSequence(2) { it + 1 }.map { "$name $it" }.first { it !in taken }
                 }
 
-            /** A number typed on a phone: "1994", "1,994" and "7,4" (a comma for the point) all work */
-            fun typedNumber(text: String): Double? =
-                text
-                    .trim()
-                    .let { if (Regex("\\d{1,3}(,\\d{3})+").matches(it)) it.replace(",", "") else it.replace(',', '.') }
-                    .toDoubleOrNull()
-
-            /** The first few sentences of a plot */
-            fun firstSentences(
-                text: String,
-                n: Int,
-            ): String =
-                text
-                    .split(Regex("(?<=[.!?])\\s+"))
-                    .take(n)
-                    .joinToString(" ")
-                    .trim()
-
-            /** Hides the title's own name inside a plot */
-            fun hideName(
-                text: String,
-                name: String,
-            ): String = text.replace(Regex(Regex.escape(name), RegexOption.IGNORE_CASE), "…")
         }
     }
