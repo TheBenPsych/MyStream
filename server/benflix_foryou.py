@@ -33,6 +33,7 @@ DAY = 86400
 KEEP = 20 * 3600  # a person's page is worked out again after this long
 DETAILS_KEEP = 30 * DAY  # a film's people and series
 SEASONS_KEEP = 2 * DAY  # a show's seasons (new ones come out)
+PAGE = 2  # goes up when a page gets something new in it: everyone's is then worked out again
 REST = 60  # seconds between tries when a page couldn't be worked out
 PICKS = 24
 SETS = 16
@@ -464,7 +465,23 @@ def _sets(token, user, link, films, shows, have, nos):
     mine.sort(key=lambda s: s["total"] - s["have"] > 2)
     famous = [s for s in map(_finish, _famous_sets(nos)) if s]
     famous.sort(key=lambda s: s["have"] / s["total"], reverse=True)
-    return mine[: SETS - min(len(famous), 4)] + famous[:4]
+    return mine[: SETS - min(len(famous), 4)] + _with_pictures(link, famous[:4])
+
+
+def _with_pictures(link, sets):
+    """The Famous lists know only names and covers: each title's wide picture and story come from Seerr"""
+
+    def about(part):
+        def fetch():
+            d = _seerr(link, "GET", f"/{part['mediaType']}/{part['id']}") or {}
+            return {"wide": d.get("backdropPath"), "story": (d.get("overview") or "")[:400]}
+
+        got = _kept(f"about:{part['mediaType']}:{part['id']}", DETAILS_KEEP, fetch) or {}
+        part["backdropPath"], part["overview"] = got.get("wide"), got.get("story") or ""
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        list(pool.map(about, [p for s in sets for p in s["parts"]]))
+    return sets
 
 
 # ---------------------------------------------------------------- one person's page
@@ -502,7 +519,7 @@ def build(user):
         picks = [] if new else _part_of("the picks", lambda: _picks(link, films, shows, have, nos, dice), [], trouble)
         if not picks:
             new, picks = True, _popular(link, have, nos)
-        page = {"at": int(time.time()), "new": new, "picks": picks, "sets": _part_of("the sets", lambda: _sets(token, user, link, films, shows, have, nos), [], trouble)}
+        page = {"v": PAGE, "at": int(time.time()), "new": new, "picks": picks, "sets": _part_of("the sets", lambda: _sets(token, user, link, films, shows, have, nos), [], trouble)}
         if not picks and not page["sets"]:
             log("nothing came back, trying again later")
             return False
@@ -523,6 +540,10 @@ def build(user):
     finally:
         with _lock:
             _busy.discard(user)
+
+
+def _old(page):
+    return not page or page.get("v") != PAGE or time.time() - page["at"] > KEEP
 
 
 def _page_for(user):
@@ -574,7 +595,7 @@ def route(method, path, token, user_id, is_kids, read_json):
         return 403, {"error": "Requests aren't on Kids."}
     if path == "/api/requests/foryou" and method == "GET":
         page = _page_for(user_id)
-        if not page or time.time() - page["at"] > KEEP:
+        if _old(page):
             threading.Thread(target=build, args=(user_id,), daemon=True, name="foryou").start()
         if not page:
             return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
@@ -609,7 +630,7 @@ def refresh_all():
         return
     for p in _people(token):
         page = _page_for(p["id"])
-        if not page or time.time() - page["at"] > KEEP:
+        if _old(page):
             build(p["id"])
             time.sleep(5)
 

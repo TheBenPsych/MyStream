@@ -708,6 +708,17 @@ def requests():
             time.sleep(8)
             j.step(f"rq-browse-{kind.lower()}")
             d.check_crash(f"Browse, {kind}")
+            # A word over the covers fills the rows with that kind
+            name = {"Anime": "Isekai", "Music": "Pop", "Books": "Fantasy", "Manga": "Comedy"}.get(kind)
+            n = d.find(d.dump(), rf"^{name}$") if name else None
+            if n is not None:
+                d.tap(n)
+                time.sleep(6)
+                j.step(f"rq-browse-{kind.lower()}-word")
+                if tv:
+                    d.key("DPAD_DOWN", wait=3)
+                    j.step(f"rq-browse-{kind.lower()}-word-lit")
+                    d.key("DPAD_UP", wait=1.5)
     for name in ("Your asks", "Manage"):
         if not word(name):
             continue

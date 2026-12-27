@@ -69,10 +69,12 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.detail.discover.ExplicitFlags
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultAge
-import com.github.damontecres.wholphin.ui.door.coverLight
-import com.github.damontecres.wholphin.ui.main.EDGE_SIZE
+import com.github.damontecres.wholphin.ui.main.HOME_COVER_SIZE
+import com.github.damontecres.wholphin.ui.main.HOME_PICTURE_WIDTH
+import com.github.damontecres.wholphin.ui.main.HOME_SIZE
 import com.github.damontecres.wholphin.ui.main.LIGHT_COVER
 import com.github.damontecres.wholphin.ui.main.LightPicture
+import com.github.damontecres.wholphin.ui.main.PICTURE_END
 import com.github.damontecres.wholphin.ui.main.homeGrow
 import com.github.damontecres.wholphin.ui.main.homeTopTall
 import com.github.damontecres.wholphin.ui.music.MusicButton
@@ -113,7 +115,7 @@ internal class OnForYou(
     val facts: String,
     val story: String?,
     val picture: String?,
-    /** A song or a book: the page takes the colours of its cover, and there is no second copy of it */
+    /** Stands in for [picture]: a song, a book, or a title without a wide picture */
     val cover: String? = null,
     val where: AskWhere? = null,
     val adult: Boolean = false,
@@ -184,8 +186,30 @@ internal fun RequestsForYou(
                 .filter { it.key !in gone && it.key !in setsAsked }
                 .filter { set -> set.stillMissing(asked).isNotEmpty() }
         }
-    val songs = remember(discover) { songsFor(discover?.because.orEmpty()) }
-    val reading = remember(shelves) { booksFor(shelves?.rows.orEmpty().map { it.key to it.items }) }
+    // (nothing they asked for before opening the page; what is asked for from here stays, with its word)
+    val askedSongs =
+        remember(
+            discover != null,
+        ) {
+            discover
+                ?.because
+                .orEmpty()
+                .flatMap { it.songs }
+                .filter { it.asked != null }
+                .mapTo(HashSet()) { it.id }
+        }
+    val songs = remember(discover, askedSongs) { songsFor(discover?.because.orEmpty()).filter { it.song.id !in askedSongs } }
+    val askedBooks =
+        remember(shelves != null) {
+            shelves
+                ?.rows
+                .orEmpty()
+                .flatMap { it.items }
+                .filter { it.asked != null }
+                .mapTo(HashSet()) { it.key }
+        }
+    val reading =
+        remember(shelves, askedBooks) { booksFor(shelves?.rows.orEmpty().map { it.key to it.items }).filter { it.book.key !in askedBooks } }
     val asks =
         rememberAskCards(viewModel, "Movies") + rememberAskCards(viewModel, "Shows") + rememberAskCards(viewModel, "Anime")
     val coming = asks.filter { it.where.mood != AskMood.STUCK && !it.where.here }
@@ -318,6 +342,7 @@ internal fun RequestsForYou(
             facts = facts(pick.item),
             story = pick.item.overview,
             picture = pick.item.backDropUrl,
+            cover = pick.item.posterUrl,
             adult = isAdultAge(ratings[pick.item.requestKey()]?.age) || pick.item.requestKey() in adults,
         )
     }
@@ -574,23 +599,20 @@ internal fun ForYouTop(
     Box(Modifier.fillMaxWidth().height(homeTopTall(page))) {
         OwnPart {
             val now = on.value ?: first
-            if (now?.cover != null) {
-                coverLight(now.cover)
-            } else {
-                LightPicture(
-                    title = now?.let { it.picture ?: it.title },
-                    url = { now?.picture },
-                    place = EDGE_SIZE,
-                    grow = grow,
-                )
-            }
+            LightPicture(
+                title = now?.let { it.picture ?: it.cover ?: it.title },
+                url = { now?.picture ?: biggerCover(now?.cover) },
+                // (a song, a book or a title with no wide picture: its cover, whole, on the same lines)
+                place = if (now?.picture == null && now?.cover != null) HOME_COVER_SIZE else HOME_SIZE,
+                grow = grow,
+            )
         }
         OwnPart {
             (on.value ?: first)?.let { now ->
                 Column(
                     Modifier
                         .padding(start = BenflixSpace.tvEdge, top = top)
-                        .width(page - EDGE_SIZE.wide.dp * grow - BenflixSpace.tvEdge - WORDS_GAP),
+                        .width(page - (HOME_PICTURE_WIDTH + PICTURE_END).dp * grow - BenflixSpace.tvEdge - WORDS_GAP),
                 ) {
                     ForYouWords(now, under)
                 }
@@ -986,6 +1008,7 @@ private fun SetToFinish.described(
         facts = if (part.season != null) part.seasonFacts() else facts(part.item).withYear(part.year),
         story = part.item.overview,
         picture = part.item.backDropUrl,
+        cover = part.item.posterUrl,
     )
 }
 
@@ -999,7 +1022,7 @@ private fun AskCard.described() =
         facts = facts,
         story = story,
         picture = wide,
-        cover = cover.takeIf { wide == null },
+        cover = cover,
         where = where,
     )
 

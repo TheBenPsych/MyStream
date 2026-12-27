@@ -606,6 +606,45 @@ private fun animeAll(
         .filter { card -> seen.add(card.malId?.let { -it } ?: card.id) }
 }
 
+/**
+ * The page of one word (Action, Isekai...): its list, dealt into rows so each anime is there once. The list comes with the
+ * most watched first.
+ */
+private fun dealFeel(
+    feel: AnimeFeel,
+    ask: AnimeDiscover.Ask,
+    lists: Map<String, AnimeListState>,
+    owned: OwnedAnime,
+): List<AnimeRowSpec> {
+    val name = feel.name
+    val top = AnimeRowSpec("feel-$name-top", "Top 10 in $name", null, ask, ranked = true)
+    val cards = animeShown(top, lists, owned)
+    // (still loading, or it didn't load: the first row says so)
+    if (cards.isEmpty()) return listOf(top)
+    val newest = LocalDate.now().year - 1
+    val left = cards.drop(10).toMutableList()
+
+    fun deal(which: (AnimeCard) -> Boolean): Set<Int> {
+        val taken = left.filter(which)
+        left.removeAll(taken)
+        return taken.mapTo(HashSet()) { it.id }
+    }
+    val best = cards.take(10).mapTo(HashSet()) { it.id }
+    val fresh = deal { (it.year ?: 0) >= newest }
+    val movies = deal { it.isMovie }
+    val loved = deal { (it.malScore ?: it.score?.let { s -> s / 10.0 } ?: 0.0) >= LOVED }
+    val more = deal { true }
+    return listOf(
+        top.copyKeep { it.id in best },
+        AnimeRowSpec("feel-$name-new", "New in $name", null, ask, keep = { it.id in fresh }),
+        AnimeRowSpec("feel-$name-loved", "Scores of 8 and up", null, ask, keep = { it.id in loved }),
+        AnimeRowSpec("feel-$name-movies", "$name movies", null, ask, keep = { it.id in movies }),
+        AnimeRowSpec("feel-$name-more", "More $name", null, ask, keep = { it.id in more }),
+    ).filter { row -> cards.any { row.keep?.invoke(it) != false } }
+}
+
+private const val LOVED = 8.0
+
 /** What a row shows: not what is on Glowfin already, and never hentai */
 private fun animeShown(
     spec: AnimeRowSpec,
@@ -708,7 +747,13 @@ internal fun AnimeShelf(
                 AnimeRowSpec("last", "Last season", nowSeason.previous().label, viewModel.seasonAsk(nowSeason.previous())),
             )
         }
-    val feelRow = feel?.let { f -> viewModel.feelAsk(f)?.let { AnimeRowSpec("feel-${f.name}", f.name, f.recipe, it) } }
+    // A word over the covers fills the whole page with that kind (Ben 2026-12-27: "Isekai does nothing")
+    val feelAsk = remember(feel, catalog) { feel?.let { viewModel.feelAsk(it) } }
+    LaunchedEffect(feelAsk) { feelAsk?.let { viewModel.load(it) } }
+    val feelRows =
+        remember(feel, feelAsk, lists, owned) {
+            if (feel == null || feelAsk == null) emptyList() else dealFeel(feel, feelAsk, lists, owned)
+        }
     // Ben 2026-12-08 (TV: only the first rows showed, the rest took a minute or more): every row starts loading as the
     // page opens, all at once, instead of one by one as you scroll to it (a row still spinning can't be moved past)
     LaunchedEffect(firstRows, seasonRows, trendRow, laterRows) {
@@ -720,7 +765,7 @@ internal fun AnimeShelf(
     val litRow = remember { LitRow() }
     val shown = rememberStoppedOn(focused, SHOW_DELAY_MS)
     val firstCard =
-        (firstRows + seasonRows).firstNotNullOfOrNull { spec ->
+        (if (feel != null) feelRows else firstRows + seasonRows).firstNotNullOfOrNull { spec ->
             lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) }
         }
     val first = firstCard?.let { OnAnime(it) }
@@ -797,10 +842,11 @@ internal fun AnimeShelf(
                 val mal = c.malId
                 c.id !in topIds && (mal == null || -mal !in topIds)
             }
-            // A mood you picked comes first; the calendar stands after This season
-            val before = listOfNotNull(feelRow) + firstRows + seasonRows.map { it.copyKeep(skipTop) }
-            val after = listOf(trendRow.copyKeep(skipTop)) + laterRows
+            // The calendar stands after This season
+            val before = if (feel != null) feelRows else firstRows + seasonRows.map { it.copyKeep(skipTop) }
+            val after = if (feel != null) emptyList() else listOf(trendRow.copyKeep(skipTop)) + laterRows
             val list = rememberLazyListState()
+            BackToTop(feel?.name, list)
             val head = LocalBrowseHead.current
             val wall =
                 rememberWall(list) { key ->
@@ -832,9 +878,11 @@ internal fun AnimeShelf(
                     }
                     browseHeadItem(head, isTv)
                     rows(before)
-                    item(key = "anrow-week") {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu) }
+                    if (feel == null) {
+                        item(key = "anrow-week") {
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                                DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu) }
+                            }
                         }
                     }
                     rows(after)

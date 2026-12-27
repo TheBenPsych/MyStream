@@ -2115,6 +2115,7 @@ internal fun FindShelf(
             val defaultSpec = LocalBringIntoViewSpec.current
             val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
             val list = rememberLazyListState()
+            BackToTop(filters, list)
             val head = LocalBrowseHead.current
             val wall = rememberWall(list) { title -> shownRows.indexOfFirst { it.title == title } + if (isTv) 0 else 1 }
             val open = shownRows.firstOrNull { it.title == wall.open }

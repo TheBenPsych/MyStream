@@ -93,6 +93,8 @@ const dayAsked = (stamp) => {
 const missingOf = (s) => s.parts.filter((p) => !p.have && !p.asked);
 // Long lists are picked from one by one: nobody wants 36 movies by one press
 const MOST_AT_ONCE = 3;
+// The music catalogue sends its covers small: this is the same one, big enough for the top
+const bigCover = (url) => (url || "").replace(/\/(56x56|120x120|250x250)-/, "/500x500-");
 
 B.forYouTab = async (nav) => {
   const touch = B.touchScreen(), rows = $("#rows");
@@ -122,12 +124,12 @@ B.forYouTab = async (nav) => {
     // The four that say most: the ones you have next to the first one missing
     const at = Math.max(0, Math.min(s.parts.indexOf(first) - 2, s.parts.length - 4)), four = s.parts.slice(at, at + 4);
     B.items["set:" + s.key] = { _you: { reason: s.reason, title: s.title, facts: [`You have ${s.have} of ${s.total}`, miss.length === 1 ? "1 missing" : miss.length + " missing"], story: first ? `Missing: ${miss.slice(0, 3).map((p) => p.title + (p.year && !p.season ? ` (${p.year})` : "")).join(", ")}${miss.length > 3 ? " and more" : ""}.` : "",
-      art: B.tmdbImg((first || {}).backdropPath || (s.parts.find((p) => p.backdropPath) || {}).backdropPath, "w1280") } };
+      art: B.tmdbImg((first || {}).backdropPath || (s.parts.find((p) => p.backdropPath) || {}).backdropPath, "w1280") || B.tmdbImg((first || s.parts[0]).posterPath, "w500") } };
     return `<button class="setcard" data-set="${esc(s.key)}" data-id="set:${esc(s.key)}" title="${esc(s.title)}"><span class="four">${four.map((p) => `<i class="${p.have ? "" : "gap"}"${p.posterPath ? ` style="background-image:url('${B.tmdbImg(p.posterPath, "w185")}')"` : ""}></i>`).join("")}</span><span class="nm"><b>${esc(s.title)}</b><small>${s.have} of ${s.total}</small></span></button>`;
   };
   const songCard = ({ song, from }) => {
     const id = "song:" + song.id;
-    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: song.cover } };
+    B.items[id] = { _you: { reason: from.played ? `Because you play ${from.artist}` : `Because you have music by ${from.artist}`, title: song.title, facts: ["Song", song.artist, song.album], story: "Click to hear 30 seconds and ask for it.", art: bigCover(song.cover) } };
     return B.songCard(song).replace('<button class="poster"', `<button class="poster" data-id="${id}"`);
   };
   const bookCard = ({ book, reason }) => {

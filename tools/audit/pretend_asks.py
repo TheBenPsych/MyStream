@@ -127,7 +127,7 @@ def for_you():
     sets = [
         one("films:1", "The Orbit films", "One more and you have all the Orbit films", [part(0, True), part(1, True), part(3, True), part(2, False)]),
         one("seasons:66732", "Stranger Things", "Season 4 of Stranger Things is out", [part(8, n < 4, n, f"Season {n}") for n in range(1, 5)]),
-        one("famous:oscars", "Best Picture winners", "You have 61 of the 97 Best Picture winners", [part(i, i > 6) for i in (4, 5, 6, 7, 8, 9)], 61, 97),
+        one("famous:oscars", "Best Picture winners", "You have 61 of the 97 Best Picture winners", [dict(part(i, i > 6), backdropPath=None) for i in (4, 5, 6, 7, 8, 9)], 61, 97),
         one("films:2", "The Harbor films", "Two more and you have all the Harbor films", [part(4, True), part(5, False), part(6, False)]),
     ]
     return {"at": int(time.time()), "new": False, "building": False, "picks": picks, "sets": sets}
@@ -150,7 +150,7 @@ def manga(i):
 
 
 def anime(i):
-    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "TV", "year": 2026, "score": 80, "malScore": 8.1, "episodes": 12,
+    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "MOVIE" if i % 5 == 3 else "TV", "year": 2026 - i % 4, "score": 80, "malScore": 7.6 + i % 3 / 2, "episodes": 12,
             "status": "RELEASING", "cover": cover(i), "banner": None, "story": "A story.", "age": "R+" if i % 7 == 4 else "PG-13"}
 
 
@@ -159,6 +159,9 @@ def lists(path, query):
     if path == "/api/music/discover":
         return {"songs": songs(1, 20), "trending": [{"id": 1, "genre": "Rock", "songs": songs(30, 20)}], "new": [], "picks": [], "artists": [], "albums": [],
                 "because": [{"artist": "The Band 1", "played": True, "song": "Song 1", "songs": songs(60, 6)}], "genres": [{"id": 1, "name": "Rock"}, {"id": 2, "name": "Pop"}, {"id": 3, "name": "Jazz"}]}
+    if path == "/api/music/genre":
+        albums = [{"id": 500 + i, "title": f"Album {i + 1}", "artist": "The Band 2", "cover": cover(i + 3), "year": "2025", "type": "album", "songs": 11} for i in range(12)]
+        return {"genre": {"id": 2, "name": "Pop"}, "songs": songs(200, 20), "albums": albums, "new": albums[6:], "artists": [{"id": 900 + i, "name": f"The Band {i + 1}", "picture": cover(i)} for i in range(8)]}
     if path == "/api/music/status":
         song = {"artist": "The Band 1", "album": "An album", "bar": 0, "bad": False, "can_retry": True, "why": ""}
         return {"requests": [
@@ -170,6 +173,8 @@ def lists(path, query):
         return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
             {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
             {"key": "genres", "title": "Genres", "genres": [{"slug": "f", "name": "Fantasy", "color": "#333344"}, {"slug": "r", "name": "Romance", "color": "#443333"}]}]}
+    if path.startswith("/api/books/discover/genre/"):
+        return {"name": "Fantasy", "hero": book(30), "top10": [dict(book(i), rank=i + 1) for i in range(30, 40)], "rows": [{"key": "more", "title": "More to read", "items": [book(i) for i in range(40, 55)]}]}
     if path in ("/api/books/requests", "/api/books/manga/requests"):
         mine = [] if "manga" in path else [{"id": "k1", "key": "b3", "name": "Iron Lake", "author": "Writer 1", "cover": cover(6), "types": ["ebook"], "state": "waiting", "words": "Asked, waiting", "who": "demo"}]
         return {"mine": mine, "waiting": [], "others": [], "connected": True}
