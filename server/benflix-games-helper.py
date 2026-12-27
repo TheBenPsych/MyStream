@@ -1789,6 +1789,8 @@ class Handler(BaseHTTPRequestHandler):
                         "facts": True,  # old apps look for this; the facts module itself is gone
                         "books": books is not None,
                         "lobby": lobby is not None,
+                        # A TV's square opens the browser version on a phone, where one Yes lets the TV in
+                        "let_in": web is not None,
                         # Which setup the helper came from (the app and web show the yellow setup card when it's older)
                         "setup": SETUP_VERSION,
                     },

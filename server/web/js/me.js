@@ -300,7 +300,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
         + setRow("What Kids watched", "On the Server page, under Watching.", `<a class="valbtn" href="#/server/watching/now">Open</a>`);
     }
     if (g.id === "devices") {
-      sp.innerHTML = `<p class="dim">On the TV or phone you want to sign in, pick Quick Connect on its sign-in page. It shows a 6-digit code. Type it here.</p>
+      sp.innerHTML = `<p class="dim">The TV or phone you want to sign in shows a square and a 6-digit code on its sign-in page. Point a phone's camera at the square, or type the code here.</p>
         <form id="qcf" class="row qcf"><input class="field" id="qcCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="The 6-digit code"><button class="btn white big">Sign it in</button></form>`;
       $("#qcf").onsubmit = (e) => { e.preventDefault(); const c = $("#qcCode").value.trim().toUpperCase(); if (!c) { $("#qcCode").focus(); return B.toast("Type the 6-digit code from the TV or phone first."); } B.busy(null, async () => { await B.jf("POST", `/QuickConnect/Authorize?code=${enc(c)}&userId=${B.uid()}`); $("#qcCode").value = ""; return "Done. That TV or phone is signing in as " + B.me.name + "."; }); };
     }

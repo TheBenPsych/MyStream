@@ -515,7 +515,7 @@ const lostCheck = async () => {
     const shown = !!$("#lost");
     lostTry = null; lostDraw();
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value;
-    if (shown && !typing && !/^#\/(play|bgame|game|books\/(read|pages)|lobby\/|who|signin)/.test(location.hash)) { B.cache = {}; B.ahead = {}; B.render(); }
+    if (shown && !typing && !/^#\/(play|bgame|game|books\/(read|pages)|lobby\/|who|signin|letin)/.test(location.hash)) { B.cache = {}; B.ahead = {}; B.render(); }
     return;
   }
   lostTry++; lostDraw();
@@ -1053,7 +1053,7 @@ B.render = async () => {
   B.closeAll();
   const hash = location.hash || "#/who";
   const nav = ++B.nav;
-  if (!B.me && !/^#\/(who|signin)/.test(hash)) {
+  if (!B.me && !/^#\/(who|signin|letin)/.test(hash)) {
     const last = load("benflix.last");
     if (last && sessionStorage.getItem("benflix.picked") === last) B.pick(last);
     if (!B.me) return B.go("#/who");
@@ -1062,7 +1062,7 @@ B.render = async () => {
   if (B.me && B.me.kids && /^#\/(games|console|game|playgame|bgame|playb)\b/.test(hash)) return B.go("#/home", { replace: true });
   // Speed batch 1 (W1): only Home, Who's watching and signing in are ready the moment Glowfin opens. Every other place
   // waits for the rest of Glowfin's files, which load just after (a moment, only on the first page of a visit).
-  if (B.allLoaded && !/^#\/(who|signin|home)\b/.test(hash)) {
+  if (B.allLoaded && !/^#\/(who|signin|letin|home)\b/.test(hash)) {
     await B.allLoaded;
     if (nav !== B.nav) return;
   }
@@ -1091,7 +1091,7 @@ B.alive = (nav) => nav === B.nav;
 // The browser tab, its history and bookmarks say which page it is (every one said just "Glowfin")
 B.tabName = () => {
   const h = location.hash, id = (h.match(/^#\/play\/([\w-]+)/) || [])[1], it = id && (B.items || {})[id];
-  const name = it ? it.SeriesName || it.Name : /^#\/(home|who|signin)?$/.test(h) ? "" : B.placeName;
+  const name = it ? it.SeriesName || it.Name : /^#\/(home|who|signin|letin)?$/.test(h) ? "" : B.placeName;
   document.title = name ? `${name} · Glowfin` : "Glowfin";
 };
 // Puts the remote or keyboard on a page's first button. A finger needs no starting place, and there the ring looked

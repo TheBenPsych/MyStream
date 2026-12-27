@@ -406,6 +406,8 @@
       <div class="fscroll"><div class="fline" id="fitL" role="radiogroup" aria-label="Be done by"></div></div>
       <div class="fgrid" id="fitG">${B.spinner()}</div></div>`;
     B.wireTop();
+    // Watching together on Who's watching: these people are here
+    if (B.couch) { here = B.couch.filter((id) => id !== B.me.id); B.couch = null; }
     const kept = await loadFits();
     if (!B.alive(nav) || !$("#fitG")) return;
     here = here.filter((id) => !kept.people.length || kept.people.some((p) => p.id === id));

@@ -48,6 +48,7 @@ js/requests.js
 js/search.js
 js/server.js
 js/devicecheck.js
+js/signin.js
 js/start.js
 js/title.js
 manifest.webmanifest
