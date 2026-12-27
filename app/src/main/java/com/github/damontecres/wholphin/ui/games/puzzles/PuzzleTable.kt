@@ -52,7 +52,6 @@ data class PuzzleTable(
     fun next(): PuzzleTable = copy(at = nextSeat(at, players.size) { seat -> lives != null && lives[seat] <= 0 })
 
     companion object {
-        fun withLives(players: List<TurnPlayer>): PuzzleTable =
-            PuzzleTable(players, lives = List(players.size) { livesFor(players.size) })
+        fun withLives(players: List<TurnPlayer>): PuzzleTable = PuzzleTable(players, lives = List(players.size) { livesFor(players.size) })
     }
 }
