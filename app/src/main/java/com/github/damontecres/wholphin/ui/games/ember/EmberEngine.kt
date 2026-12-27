@@ -207,6 +207,7 @@ class EmberEngine(
     private fun nextTurn() {
         state.turn++
     }
+
     val land get() = story.land(state.route.last())
     val season: String
         get() {
@@ -785,7 +786,7 @@ class EmberEngine(
         val name = names.filter { it !in used }.ifEmpty { names }.let { it[rand(it.size)] }
         val traits = shuffled(story.traits.map { it.id }).take(1)
         val skills = listOf("healer", "merchant", "ranger", "bard", "mage", "smith")
-        return Member(name = name, folk = folk, traits = traits, face = rand(8), role = skills[rand(skills.size)])
+        return Member(name = name, folk = folk, traits = traits, face = rand(8), role = skills[rand(skills.size)], plays = false)
     }
 
     private fun keepGoing(m: Member) {
@@ -1014,6 +1015,18 @@ class EmberEngine(
     fun choiceLabel(c: Choice): String {
         val base = fill(if (kids && c.kidsLabel != null) c.kidsLabel else c.label)
         return if (c.spell != null) "$base ✦" else base
+    }
+
+    /** A few words beside a choice: what it takes, or how likely it is to work */
+    fun choiceHint(c: Choice): String {
+        val gold = (c.fx["gold"] as? JsonPrimitive)?.intOrNull ?: 0
+        return when {
+            c.roll != null -> odds(c.roll)
+            c.spell != null -> "Magic"
+            gold < 0 && "gold" !in c.label -> "${-gold} gold"
+            "has" in c.cond -> "From your bag"
+            else -> ""
+        }
     }
 
     /** Pick a choice in the current event */
@@ -1403,10 +1416,10 @@ class EmberEngine(
 
     fun forkLabel(id: String): String =
         when (story.land(id).tag) {
-            "safe" -> "safe but long"
-            "danger" -> "short but dangerous"
-            "strange" -> "the strange road"
-            "final" -> "the last climb"
+            "safe" -> "Long and calm"
+            "danger" -> "Short and dangerous"
+            "strange" -> "Strange and magical"
+            "final" -> "The last climb"
             else -> ""
         }
 

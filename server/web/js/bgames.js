@@ -173,7 +173,7 @@
         title: "Ember Road", color: DOORS.games.color, rows: true, kicker: "Glowfin adventure", cover: { url: art({ key: "EMBER" }), ratio: 2 / 3 },
         info: ["Adventure", "1 player", "One chapter at a time"],
         status: "Plays on the TV · your Android phone is the controller",
-        buttons: [{ label: "Play on the TV", icon: "tv", off: "Ember Road plays on the TV, with your Android phone as the controller. Open Games on the TV to play it." }],
+        buttons: [{ label: "Play on the TV", icon: "tv", off: "Ember Road plays on the TV with one remote, and in the Android app. Open Games there to play it." }],
         aboutStory: "Carry a dragon egg across a wild land. Walk the road, make choices and keep the fire going.",
         story: "Glowfin's own adventure game: walk the road, make choices and keep the fire going. It plays on the TV, with your phone in your hand.",
       });
