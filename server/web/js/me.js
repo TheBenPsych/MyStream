@@ -191,7 +191,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
   }
   const ws = B.webSettings();
   // ---------- the choices ----------
-  const subModes = [["Default", "Only for other languages"], ["Always", "Always"], ["OnlyForced", "Only signs and songs"], ["None", "Off"]];
+  const subModes = [["Default", "Only the ones a video switches on"], ["Smart", "Only when needed"], ["Always", "Always"], ["OnlyForced", "Only signs and songs"], ["None", "Off"]];
   const langs = [["", "The original language"], ["eng", "English"], ["jpn", "Japanese"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["kor", "Korean"]];
   // Subtitles are English unless someone picks another language
   const subLangs = langs.slice(1);
@@ -256,19 +256,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
       // The 56 Glowfin pictures: the one you press is saved to your account
       document.getElementById("picPick").onclick = (e) => {
         const b = e.target.closest("[data-pick]"); if (!b) return;
-        B.busy(null, async () => {
-          // Jellyfin takes the picture as base64 text
-          const pic = await fetch(B.drawnSrc(b.dataset.pick));
-          if (!pic.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
-          const blob = await pic.blob();
-          const b64 = await new Promise((done, bad) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
-          const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/jpeg" }, body: b64 });
-          if (!res.ok) throw new Error("Couldn't save that picture. Try again in a moment.");
-          await tellApp(B.picNumber(b.dataset.pick));
-          const me = await B.get(`/Users/${B.uid()}`);
-          B.me.image = me.PrimaryImageTag; B.addProfile(B.me); B.render();
-          return "New picture saved.";
-        });
+        B.busy(null, async () => { await B.savePicture(b.dataset.pick); B.render(); return "New picture saved."; });
       };
       $("#picFile").onchange = (e) => {
         const f = e.target.files[0]; if (!f) return;

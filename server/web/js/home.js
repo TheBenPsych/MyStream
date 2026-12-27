@@ -325,7 +325,9 @@
       }),
       later("because", async () => {
         const b = (await B.becauseRow("Movie", () => true)) || (await B.becauseRow("Series", () => true));
-        return b ? B.rowOf(`Because you watched ${b.name}`, b.items, (it) => B.posterCard(it), ["home", "because", b.id]) : "";
+        // Nothing watched yet: something they love instead (picked in the welcome)
+        const l = b ? null : (await B.lovedRow("Movie", () => true)) || (await B.lovedRow("Series", () => true));
+        return b || l ? B.rowOf(b ? `Because you watched ${b.name}` : `Because you love ${l.name}`, (b || l).items, (it) => B.posterCard(it), ["home", "because", (b || l).id]) : "";
       }),
       later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it, { markNew: true }), ["home", "new"])),
       later("justreleased", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),

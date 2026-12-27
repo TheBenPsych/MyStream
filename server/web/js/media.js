@@ -370,6 +370,7 @@ const lovedRow = async (type, keep) => {
   }
   return null;
 };
+B.lovedRow = lovedRow;
 // Small tags for a title page: picture size, HDR, sound, English captions (from the file itself)
 B.qualityChips = (it) => {
   const ms = (it.MediaSources || [])[0];
@@ -1025,6 +1026,12 @@ B.toggleList = async (it, btn) => {
 // of going back to "Rate". "Loved" lives in the person's saved prefs (benflix.loved), read once.
 const lovedIds = new Set();
 let lovedLoad = null;
+// Picked in the welcome: "Love it" on each of them at once
+B.loveAll = async (ids) => {
+  await Promise.all(ids.map((id) => B.jf("POST", `/UserItems/${id}/Rating?userId=${B.uid()}&likes=true`).catch(() => B.jf("POST", `/Users/${B.uid()}/Items/${id}/Rating?likes=true`)).catch(() => {})));
+  await B.savePrefs((c) => { const map = loadJsonStr(c["benflix.loved"]); ids.forEach((id) => { map[id] = 1; }); c["benflix.loved"] = JSON.stringify(map); });
+  ids.forEach((id) => lovedIds.add(id));
+};
 const loadLoved = B.loadLoved = () => lovedLoad || (lovedLoad = B.prefs().then((p) => { Object.keys(loadJsonStr((p.CustomPrefs || {})["benflix.loved"])).forEach((id) => lovedIds.add(id)); }).catch(() => {}));
 B.rateLabel = (it) => { const l = (it.UserData || {}).Likes; return l === false ? "Not for me" : l === true ? (lovedIds.has(it.Id) ? "Loved" : "Liked") : "Rate"; };
 // Easier to use 16 (Ben 2026-12-26): "Not for me" shows a thumbs down, everything else a thumbs up
