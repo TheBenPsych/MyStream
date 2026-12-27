@@ -53,6 +53,7 @@ js/search.js
 js/server.js
 js/devicecheck.js
 js/signin.js
+js/welcome.js
 js/start.js
 js/title.js
 manifest.webmanifest
@@ -102,6 +103,7 @@ img/light/shows.webp
 img/light/switch.webp
 img/light/update.webp
 img/light/who.webp
+img/light/words.webp
 img/pic/astronaut.jpg
 img/pic/wizard.jpg
 img/pic/racer.jpg

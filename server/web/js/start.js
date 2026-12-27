@@ -91,6 +91,9 @@ B.askPin = (title, line, check, onStay) => new Promise((done) => {
 B.route(/^\/home(?:\?v=(\w+))?$/, async (m, nav) => {
   // Someone has the Lobby open: a tap on the shoulder to join (lobby.js)
   if (B.lobby) B.lobby.homeNudge(nav);
+  // Someone new gets the welcome first, once (js/welcome.js)
+  if (await B.welcomeFirst()) return B.go("#/welcome", { replace: true });
+  if (!B.alive(nav)) return;
   const grow = B.doorsGrow; B.doorsGrow = false;
   if (!B.me.kids) {
     // Light Trails (Ben 2026-12-23): three words along the top, Home | What fits tonight | Choose your rows (js/home.js)

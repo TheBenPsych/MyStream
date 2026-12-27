@@ -14,9 +14,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +55,8 @@ internal fun QuietPage(
     lines: Boolean = false,
     logoModifier: Modifier = Modifier,
     markModifier: Modifier = Modifier,
+    /** Words at the top right instead of the clock, such as "1 of 3" */
+    corner: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isTv = rememberIsTv()
@@ -69,7 +76,15 @@ internal fun QuietPage(
                         .then(logoModifier),
             )
             // (the lines run where the clock would stand; phones show the time themselves)
-            if (isTv && !lines) QuietClock(Modifier.align(Alignment.TopEnd).padding(end = QUIET_SIDE, top = 26.dp))
+            val topRight =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = if (isTv) QUIET_SIDE else QUIET_PHONE_SIDE, top = if (isTv) 26.dp else 17.dp)
+            if (corner != null) {
+                QuietLine(corner, topRight)
+            } else if (isTv && !lines) {
+                QuietClock(topRight)
+            }
             content()
         }
     }
@@ -132,7 +147,10 @@ internal fun QuietButton(
     onClick: () -> Unit,
 ) {
     val isTv = rememberIsTv()
-    val white = main && !isTv
+    // Asked here, not left to the Surface: a page with one button gets the remote the moment the last page is gone,
+    // before the Surface listens, and the button then stayed dark with the remote on it
+    var lit by remember { mutableStateOf(false) }
+    val white = (main && !isTv) || (lit && isTv)
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -149,7 +167,10 @@ internal fun QuietButton(
                 disabledContentColor = QuietLook.Quiet,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 1f),
-        modifier = (if (isTv) modifier else modifier.fillMaxWidth()).height(if (isTv) 44.dp else 56.dp),
+        modifier =
+            (if (isTv) modifier else modifier.fillMaxWidth())
+                .onFocusChanged { lit = it.hasFocus }
+                .height(if (isTv) 44.dp else 56.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,

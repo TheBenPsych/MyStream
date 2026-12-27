@@ -1062,10 +1062,19 @@ class DoorViewModel
                     val found =
                         data.because(userId, BaseItemKind.MOVIE, dislikes)
                             ?: data.because(userId, BaseItemKind.SERIES, dislikes)
-                    if (found == null) {
-                        remove(BECAUSE)
-                    } else {
+                    // Nothing watched yet: something they love instead (picked in the welcome)
+                    val loved =
+                        if (found != null) {
+                            null
+                        } else {
+                            data.loved(userId, BaseItemKind.MOVIE, dislikes) ?: data.loved(userId, BaseItemKind.SERIES, dislikes)
+                        }
+                    if (found != null) {
                         putOrRemove(order, likeRow(BECAUSE, "Because you watched", found))
+                    } else if (loved != null) {
+                        putOrRemove(order, likeRow(BECAUSE, "Because you loved", loved))
+                    } else {
+                        remove(BECAUSE)
                     }
                 }
 

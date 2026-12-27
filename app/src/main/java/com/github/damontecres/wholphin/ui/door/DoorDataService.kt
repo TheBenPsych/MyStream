@@ -5,6 +5,7 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.services.LovedTitles
 import com.github.damontecres.wholphin.services.NextEpisode
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.SharedAnimeScores
@@ -67,6 +68,7 @@ class DoorDataService
         private val seerrService: SeerrService,
         private val towerAnime: SharedAnimeScores,
         private val tower: com.github.damontecres.wholphin.services.GameLibraryClient,
+        private val lovedTitles: LovedTitles,
     ) {
         private val dislikeLock = Mutex()
         private var dislikes: Triple<UUID, Long, Set<UUID>>? = null
@@ -447,7 +449,7 @@ class DoorDataService
 
         /**
          * "Because you loved X" (Ben 2026-11-21): titles like one this person pressed "Love it" on
-         * (liked and in My List). A different loved title each time the page loads. Returns its name and the row.
+         * or picked in the welcome. A different loved title each time the page loads. Returns its name and the row.
          */
         suspend fun loved(
             userId: UUID,
@@ -472,10 +474,20 @@ class DoorDataService
                             ),
                         ).content.items
                 }
+            lovedTitles.load()
+            val marked =
+                byIds(
+                    userId,
+                    LovedTitles.ids.value
+                        .mapNotNull { it.toUUIDOrNull() }
+                        .takeLast(LOVED_ASKED),
+                )
             val sources =
-                favourites
-                    .filter { it.userData?.likes == true && (within == null || within(it.id)) }
+                (favourites.filter { it.userData?.likes == true } + marked.map { it.data })
+                    .filter { it.type == type && (within == null || within(it.id)) }
+                    .distinctBy { it.id }
                     .mapNotNull { dto -> dto.name?.let { dto.id to it } }
+                    .shuffled()
                     .take(BECAUSE_TRIES)
             for ((id, name) in sources) {
                 val similar = unfinishedLike(userId, id, type, exclude, within)
@@ -1531,6 +1543,9 @@ class DoorDataService
             /** How long a big grid's list is shown from memory before it must be asked for again */
             private const val KEEP_MS = 10 * 60_000L
             private const val BECAUSE_TRIES = 4
+
+            /** The newest titles they love, looked up for the row */
+            private const val LOVED_ASKED = 40
             private const val SIMILAR_KEEP_MS = 6 * 60 * 60_000L
             private const val HISTORY_MAX = 120
             private const val BECAUSE_MIN = 5

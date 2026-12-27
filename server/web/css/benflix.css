@@ -5266,6 +5266,60 @@ label.spl { justify-content: space-between; } .spsw:focus-visible { outline: 3px
   .spchecks > div { flex-wrap: wrap; } .spchecks .a { padding-left: 38px; flex-basis: 100%; } .spchecks small { display: block; }
 }
 
+/* ---------- The welcome for someone new (Ben 2026-12-27, js/welcome.js): the words at the left, the picking at the right ---------- */
+.quiet .qstep { font-size: clamp(16px, 1.6vw, 28px); color: var(--qs); }
+.welcome main { flex-direction: row; gap: clamp(40px, 6vw, 120px); padding-bottom: 0; min-height: 0; }
+.welcome { height: 100vh; height: 100dvh; }
+.wside { flex: 0 0 clamp(270px, 27vw, 520px); }
+.wside .qbtns { margin-top: clamp(28px, 6vh, 64px); }
+.wbig, .wbig .pic, .wbig .drawn { width: clamp(120px, 15.6vw, 300px); height: clamp(120px, 15.6vw, 300px); border-radius: 50%; }
+.wbig { margin-top: 24px; }
+.wmain { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; padding: 10px 10px 40px; }
+.wgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(14px, 1.7vw, 30px); }
+.wgrid button, .wcovers button { position: relative; padding: 0; border: 0; background: none; cursor: pointer; transition: transform var(--t-in) ease; }
+.wgrid button, .wgrid img { width: 100%; border-radius: 50%; display: block; }
+.wgrid button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--qw); }
+.wgrid button:focus-visible, .wcovers button:focus-visible { outline: 3px solid var(--qw); outline-offset: 2px; transform: scale(1.06); }
+.wcovers { display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(10px, 1.45vw, 26px); }
+.wcovers button, .wcovers img, .wrow img { aspect-ratio: 2 / 3; border-radius: var(--r-p); }
+.wcovers img { width: 100%; height: 100%; object-fit: cover; display: block; background: var(--qr); }
+.wcovers button[aria-pressed="true"]::after { content: ""; position: absolute; right: 7%; bottom: 5%; width: 32%; aspect-ratio: 1; border-radius: 50%;
+  background: var(--aqua) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2311131a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 56% no-repeat; }
+@media (hover: hover) { .wgrid button:hover, .wcovers button:hover { transform: scale(1.06); } }
+.wkinds { display: grid; gap: 12px; margin-top: 28px; }
+.wkinds button { padding: clamp(12px, 1.2vw, 22px) clamp(18px, 1.9vw, 34px); border: 0; border-radius: var(--r-c); background: var(--qr); color: var(--qw); text-align: left; cursor: pointer; }
+.wkinds b, .wkinds span { display: block; }
+.wkinds b { font-size: clamp(18px, 1.8vw, 32px); font-weight: 500; }
+.wkinds span { margin-top: 2px; font-size: clamp(15px, 1.5vw, 26px); opacity: .8; }
+.wkinds button:focus-visible { background: var(--qw); color: var(--qi); outline: none; }
+@media (hover: hover) { .wkinds button:hover { background: var(--qw); color: var(--qi); } }
+.wwords .wmain { padding: 10px 0 30px; margin-right: calc(var(--qside) * -1); overflow: hidden; }
+.wscene { position: relative; aspect-ratio: 16 / 9; max-height: 62vh; border-radius: var(--r-p) 0 0 var(--r-p); overflow: hidden; }
+.wscene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wscene p { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font-family: "Benflix Subtitles", sans-serif; font-size: clamp(18px, 2.6vw, 46px); font-weight: 700; color: #fff; text-shadow: 0 0 4px #000, 0 2px 3px #000, 0 0 2px #000; }
+.wscene.off p { visibility: hidden; }
+.wdone main { flex-direction: column; gap: 0; }
+.whead { display: flex; align-items: center; gap: clamp(18px, 2.9vw, 56px); }
+.whead .pic, .whead .pic img { width: clamp(76px, 10.8vw, 200px); height: clamp(76px, 10.8vw, 200px); border-radius: 50%; }
+.wrow { display: grid; grid-template-columns: repeat(7, 1fr); gap: clamp(10px, 1.7vw, 30px); margin-top: clamp(28px, 6vh, 60px); min-height: 40px; }
+.wrow img { width: 100%; object-fit: cover; background: var(--qr); }
+.wdone .qbtns { margin-top: clamp(26px, 5vh, 50px); }
+@media (max-width: 760px) {
+  .welcome main { flex-direction: column; gap: 18px; padding-bottom: 104px; }
+  .wside { flex: none; }
+  .welcome .qbtns { position: absolute; left: var(--qside); right: var(--qside); bottom: 24px; margin: 0; padding: 0; flex-direction: row-reverse; }
+  .welcome .qbtn { flex: 1; }
+  .welcome #next { flex: 2.4; }
+  .wpic h1 { padding-right: 110px; }
+  .wbig { position: absolute; right: var(--qside); top: 66px; margin: 0; }
+  .wbig, .wbig .pic, .wbig .drawn { width: 92px; height: 92px; }
+  .wgrid { grid-template-columns: repeat(4, 1fr); }
+  .wcovers { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .wwords .wmain { flex: none; }
+  .wrow { grid-template-columns: repeat(3, 1fr); }
+  .wrow img:nth-child(n + 7) { display: none; }
+}
+
 /* ---------- Requests > Your asks and Manage (Ben 2026-12-26, js/asks.js) ---------- */
 /* Your asks: one row on one line of light, a dot where each group starts */
 .myasks { display: flex; padding: 4px var(--gutter) 28px; overflow-x: auto; scrollbar-width: none; --cover: clamp(150px, 27vh, 250px); }

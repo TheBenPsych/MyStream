@@ -735,8 +735,8 @@ def sign_in():
         if find(root, HOME_RE) is not None or (SHELF and find(root, DOORS_RE) is not None):
             log("signed in")
             break
-        if find(root, r"^Step 1 of \d+$") is not None:
-            log("signed in (first-time setup is showing)")
+        if welcome_page(root) is not None:
+            log("signed in (the welcome is showing)")
             break
         # "Glowfin got better" (an update is waiting): not now, the robot tests this build
         if find(root, r"got better$") is not None:
@@ -905,93 +905,49 @@ def sign_in():
         time.sleep(2)
 
 
+# The welcome for someone new (2026-12-27): each page's sentence, and what the robot presses on it
+WELCOME = [
+    ("picture", r"^Pick your picture$", r"^Next$"),
+    ("love", r"^Pick a few you love$", r"^Next$|^Skip$"),
+    ("words", r"^Words on the screen\?$", r"^Only when needed$|^Skip$"),
+    ("done", r"^You're all set, ", r"^Open Home$"),
+]
+
+
+def welcome_page(root):
+    return next((page for page in WELCOME if find(root, page[1]) is not None), None)
+
+
 def welcome_setup():
-    """The first-time welcome setup opens over Home for an account that hasn't done it: go through every step"""
-    if wait_for(r"^Step 1 of \d+$", 25) is None:
-        log("welcome setup: didn't open (this account already did it)")
+    """The welcome opens over Home for an account that has never watched anything: go through its pages"""
+    if wait_for("|".join(page[1] for page in WELCOME), 15) is None:
+        log("welcome: didn't open (this account isn't new)")
         REPORT["welcome"] = "not shown"
         return
-    REPORT["welcome"] = "started"
-    # what to press on each step, in order of preference. There's no Skip any more, and Back (on every
-    # step after the first) is never pressed; the search box on the favourites step is left alone.
-    # Hello: Let's go. Device check, picture, subtitles, a TV that already has a PIN, favourites: Next.
-    # Easy read: Looks good. Parent PIN: No thanks. Hide genres (last): Done. Then the finish screen: Go to Home.
-    # Redesign 2: the Parent PIN step's main button sets a PIN, so the robot uses "Skip for now" there.
-    buttons = [r"^Let's go$", r"^Next", r"^Looks good$", r"^No thanks$", r"^Done$", r"^Skip for now$"]
     seen = []
-    tries = {}
-    finished = False
-    for _ in range(40):
+    for _ in range(16):
         root = dump()
-        step = find(root, r"^Step \d+ of \d+$")
-        # TV: moving down scrolls the step dots off the top; still the same step while its buttons show
-        if step is None and seen and find(root, r"^Next$|^Back$|^Skip for now$|^Looks good$|^No thanks$") is not None:
-            step = ET.Element("node", {"text": seen[-1]})
-        if step is None:
-            # the "You're all set" screen has no step dots
-            n = find(root, r"^Go to Home$")
-            if n is not None:
-                shot("welcome-finish")
-                tap(n)
-                finished = True
-            elif find(root, r"^All set") is not None or find(root, HOME_RE) is not None:
-                # the redesign's "All set" opens Home by itself
-                shot("welcome-finish")
-                finished = True
-            break
-        label = step.get("content-desc") or step.get("text") or ""
-        if label not in seen:
-            seen.append(label)
-            shot("welcome-" + label.split()[1])
-        tries[label] = tries.get(label, 0) + 1
-        # stuck on a step (a choice the robot doesn't understand): use its small "Skip for now"
-        if tries[label] > 4:
-            n = find(root, r"^Skip for now$")
-            if n is not None:
-                log(f"welcome setup: skipping {label}")
-                tap(n)
-                time.sleep(2)
-                continue
-        # subtitles: pick a mode first (Next stays off until one is picked)
-        # (once picked it shows a tick; on TV the explanation underneath can also read just
-        # "Only for other languages", so don't keep pressing it)
-        n = find(root, r"^Only for other languages$")
-        if n is not None and find(root, r"^✓ ") is None and tries[label] <= 1:
-            tap(n)
+        page = welcome_page(root)
+        if page is None:
+            if find(root, HOME_RE) is not None:
+                break
             time.sleep(1.5)
             continue
-        # favourites: pick 3 posters before Next turns on
-        if find(root, r"^Pick a few things you love$") is not None:
-            unpicked = [p for p in nodes(root) if re.match(r"^Poster: (?!.*\(picked\)$)", p.get("content-desc") or "")]
-            picked = [p for p in nodes(root) if re.match(r"^Poster: .*\(picked\)$", p.get("content-desc") or "")]
-            if len(picked) < 3 and unpicked:
-                tap(unpicked[0])
-                time.sleep(1.5)
-                continue
-        for b in buttons:
-            n = find(root, b)
-            if n is not None:
-                log(f"welcome {label}: pressing '{n.get('text') or n.get('content-desc')}' (try {tries[label]})")
-                tap(n)
-                time.sleep(2)
-                if tries[label] in (2, 5):
-                    shot(f"welcome-{label.split()[1]}-try{tries[label]}")
-                break
-        else:
-            # TV: the button can sit below the bottom of the screen until the remote moves down to it
-            if MODE == "tv" and tries[label] <= 3:
-                key("DPAD_DOWN", 3, wait=0.5)
-                continue
-            REPORT["problems"].append({"type": "welcome setup: no button to go on", "text": label})
-            break
+        name, _sentence, button = page
+        if name not in seen:
+            seen.append(name)
+            time.sleep(4)
+            shot(f"welcome-{name}")
+        n = find(root, button)
+        if n is not None:
+            tap(n)
+        time.sleep(2)
     REPORT["welcome_steps"] = seen
-    if not finished:
-        REPORT["problems"].append({"type": "welcome setup: never reached Go to Home"})
-    if wait_for(HOME_RE, 30) is None:
-        REPORT["problems"].append({"type": "welcome setup didn't end on Home"})
+    if wait_for(HOME_RE, 20) is None or welcome_page(dump()) is not None:
+        REPORT["problems"].append({"type": "the welcome didn't end on Home", "text": ", ".join(seen)})
     else:
         REPORT["welcome"] = "finished"
-        log(f"welcome setup done: {len(seen)} steps")
+        log(f"welcome done: {len(seen)} pages")
 
 
 # Benflix redesign: Home shows a greeting and the four doors

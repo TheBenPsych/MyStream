@@ -50,13 +50,16 @@
     <linearGradient id="qfade-${cls}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".4" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <mask id="qmask-${cls}" maskUnits="userSpaceOnUse" x="0" y="-10" width="960" height="175"><rect y="-10" width="960" height="175" fill="url(#qfade-${cls})"/></mask></defs>
     <g mask="url(#qmask-${cls})">${[0, 1, 2, 3, 4].map((i) => `<path pathLength="1" style="--i:${i}" d="M-10 ${(139.5 + i * 2.8).toFixed(1)} C384 ${(133.3 + i * 1.55).toFixed(1)} 662 ${(72.9 + i * 11.8).toFixed(1)} 980 ${(i * 24.8).toFixed(1)}"/>`).join("")}</g></svg>`;
-  const shell = (cls, inner, look) => {
-    B.page().innerHTML = `<div class="quiet ${cls}"><header>${B.logo()}<span class="qclock">${esc(B.clock(new Date()))}</span></header>${inner}</div>`;
+  const shell = (cls, inner, look, step) => {
+    B.page().innerHTML = `<div class="quiet ${cls}"><header>${B.logo()}<span class="${step ? "qstep" : "qclock"}">${esc(step || B.clock(new Date()))}</span></header>${inner}</div>`;
     const el = $(".quiet");
     paint(el, look);
     B.every(20000, () => { const c = $(".qclock"); if (c) c.textContent = B.clock(new Date()); });
     return el;
   };
+
+  // The welcome (js/welcome.js) looks the same
+  B.quiet = { shell, paint, looks, looksOf };
 
   // ---------- a square for a phone's camera ----------
   // A small QR code maker: up to 230 letters, always the lightest error check (screens have no scratches)

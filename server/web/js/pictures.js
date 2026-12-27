@@ -88,6 +88,22 @@
   B.picNumber = (key) => ALL.get(key).number;
   B.drawnSrc = (key) => `web/img/pic/${key}.jpg`;
   B.drawnPic = (key) => `<img class="drawn" src="${B.drawnSrc(key)}" alt="" draggable="false" style="background-color:${ALL.get(key).back}">`;
+  B.picBack = (key) => ALL.get(key).back;
+  // Saves one of ours as this person's picture, on every TV, phone and browser
+  B.savePicture = async (key) => {
+    const failed = "Couldn't save that picture. Try again in a moment.";
+    const pic = await fetch(B.drawnSrc(key));
+    if (!pic.ok) throw new Error(failed);
+    const blob = await pic.blob();
+    // Jellyfin takes the picture as base64 text
+    const b64 = await new Promise((done, bad) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
+    const res = await fetch(`api/web/jf/Users/${B.uid()}/Images/Primary`, { method: "POST", headers: { "X-Benflix-Token": B.me.token, "X-Benflix-Device": B.me.device, "Content-Type": "image/jpeg" }, body: b64 });
+    if (!res.ok) throw new Error(failed);
+    // The TV and phone app shows the picture by its number
+    await B.savePrefs((c) => { c["benflix.avatar"] = String(B.picNumber(key)); }).catch(() => {});
+    const me = await B.get(`/Users/${B.uid()}`);
+    B.me.image = me.PrimaryImageTag; B.addProfile(B.me);
+  };
   // Nobody picked one yet: always the same one for the same name, and the hot air balloon for Kids
   B.autoPic = (name, kids) => {
     if (kids) return "balloon";

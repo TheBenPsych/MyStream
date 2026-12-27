@@ -14,6 +14,9 @@ GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": 
 GET  /api/requests/foryou/no  {"items": [{"key", "title", "at"}]}: everything this person hid, newest first
 POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back;
                               "asked": true instead says everything missing from that set was just asked for)
+GET  /api/requests/foryou/start  {"titles": [Jellyfin ids]}: well-known titles that are here, for "Pick a few you love"
+                                 in the welcome a new person gets (Ben 2026-12-27)
+POST /api/requests/foryou/fresh  works this person's page out again (they just picked what they love)
 
 Saved beside the skip times (/skips/foryou). Only uses the Python standard library.
 """
@@ -38,6 +41,9 @@ REST = 60  # seconds between tries when a page couldn't be worked out
 PICKS = 24
 SETS = 16
 PER_SEED = 3
+LOVED = 6  # this many of the titles they love count
+START = 18  # covers on the welcome's "Pick a few you love"
+START_PAGES = 12  # of Seerr's list, best known first
 FAMOUS_SHARE = 0.35  # a Famous list shows once this much of it is here
 ASKED = (2, 3, 4, 5)  # Seerr: waiting, coming, partly here, here
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
@@ -225,6 +231,24 @@ def _today():
 # ---------------------------------------------------------------- what this person watches
 
 
+def _loved(token, user):
+    """What they pressed "Love it" on, or picked in the welcome: kept with their Glowfin settings by the app and the
+    browser. The newest are at the end."""
+    q = urllib.parse.urlencode({"userId": user, "client": "Wholphin"})
+    status, data, _ = _jf("GET", f"/DisplayPreferences/default?{q}", token=token, device_id="benflix-helper")
+    if status != 200:
+        return []
+    try:
+        ids = list(json.loads((json.loads(data or b"{}").get("CustomPrefs") or {}).get("benflix.loved") or "{}"))[-LOVED:]
+    except (ValueError, TypeError):
+        return []
+    if not ids:
+        return []
+    kinds = {"Movie": "movie", "Series": "tv"}
+    return [{"id": _tmdb(it), "kind": kinds[it["Type"]], "name": it.get("Name"), "at": "", "why": f"Because you loved {it.get('Name')}", "strong": True}
+            for it in _items(token, user, Ids=",".join(ids), Fields="ProviderIds") if it.get("Type") in kinds and _tmdb(it)]
+
+
 def _night(stamp):
     """The evening something was watched: up to 9 in the morning in Tower's (UTC) clock still counts as the night before"""
     try:
@@ -291,11 +315,13 @@ def _good(card, have, nos, used):
     return k not in used and k not in have and k not in nos and card["mediaInfo"]["status"] not in ASKED and "" < _date(card) <= _today()
 
 
-def _picks(link, films, shows, have, nos, dice):
+def _picks(link, films, shows, loved, have, nos, dice):
     # What they did last counts most, but a favorite or a show finished in a few nights says more than one evening
     recent = [x for x in films[:14] + shows[:14] if not x.get("started")]
     recent.sort(key=lambda s: (s["strong"], s["at"]), reverse=True)
-    seeds = recent[:14]
+    known = {(s["kind"], s["id"]) for s in recent[:8]}
+    seeds = recent[:8] + [x for x in loved if (x["kind"], x["id"]) not in known] + recent[8:]
+    seeds = seeds[:14]
 
     def ask(seed):
         try:
@@ -360,6 +386,37 @@ def _popular(link, have, nos):
         cards = [_card(r, kind) for r in got.get("results") or [] if not r.get("adult")]
         lists.append([dict(c, reason="A lot of people are watching this right now") for c in cards if _good(c, have, nos, set())][:10])
     return [c for pair in zip(*lists) for c in pair] if all(lists) else lists[0] + lists[1]
+
+
+def _start(user):
+    """Titles nearly everyone has heard of that are here, movies and shows in turn, never many of one kind"""
+    token, _who = _admin()
+    link = _seerr_link(token) if token else None
+    if not link:
+        return []
+    have = (_have(token, user) or {}).get("tmdb") or {}
+
+    def best_known(path, number):
+        def fetch():
+            got = _seerr(link, "GET", f"/discover/{path}?page={number}&sortBy=vote_count.desc") or {}
+            return [{"id": r["id"], "genre": (r.get("genreIds") or [0])[0]} for r in got.get("results") or [] if r.get("id") and not r.get("adult")]
+
+        return _kept(f"start:{path}:{number}", DETAILS_KEEP, fetch) or []
+
+    lists = []
+    for path, kind in (("movies", "movie"), ("tv", "tv")):
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            pages = list(pool.map(lambda n, path=path: best_known(path, n), range(1, START_PAGES + 1)))
+        here = [(r["genre"], have[f"{kind}:{r['id']}"]) for page in pages for r in page if have.get(f"{kind}:{r['id']}")]
+        count, mixed, rest = {}, [], []
+        for genre, item in here:
+            count[genre] = count.get(genre, 0) + 1
+            (mixed if count[genre] <= 2 else rest).append(item)
+        lists.append((mixed + rest)[:START])
+    films, shows = lists
+    out = [x for pair in zip(films, shows) for x in pair]
+    short = min(len(films), len(shows))
+    return list(dict.fromkeys(out + films[short:] + shows[short:]))[:START]
 
 
 # ---------------------------------------------------------------- Finish what you started
@@ -514,9 +571,10 @@ def build(user):
         # One part that goes wrong never takes the others with it: the picks fall back to popular titles
         trouble = []
         films, shows = _part_of("what they watched", lambda: _taste(token, user), ([], []), trouble)
-        new = len(films) + sum(1 for s in shows if not s["started"]) < 3
+        loved = _part_of("what they love", lambda: _loved(token, user), [], trouble)
+        new = len(films) + sum(1 for s in shows if not s["started"]) < 3 and len(loved) < 2
         dice = random.Random(f"{user}{_today()}")
-        picks = [] if new else _part_of("the picks", lambda: _picks(link, films, shows, have, nos, dice), [], trouble)
+        picks = [] if new else _part_of("the picks", lambda: _picks(link, films, shows, loved, have, nos, dice), [], trouble)
         if not picks:
             new, picks = True, _popular(link, have, nos)
         page = {"v": PAGE, "at": int(time.time()), "new": new, "picks": picks, "sets": _part_of("the sets", lambda: _sets(token, user, link, films, shows, have, nos), [], trouble)}
@@ -600,6 +658,15 @@ def route(method, path, token, user_id, is_kids, read_json):
         if not page:
             return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
         return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), building=False)
+    if path == "/api/requests/foryou/start" and method == "GET":
+        try:
+            return 200, {"titles": _start(user_id)}
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            log(f"couldn't work out the welcome's titles: {e}")
+            return 200, {"titles": []}
+    if path == "/api/requests/foryou/fresh" and method == "POST":
+        threading.Thread(target=build, args=(user_id,), daemon=True, name="foryou").start()
+        return 200, {"ok": True}
     if path == "/api/requests/foryou/no" and method == "GET":
         with _lock:
             mine = [{"key": k, "title": v.get("title") or "", "at": v.get("at") or 0} for k, v in (_nos.get(user_id) or {}).items()]
