@@ -43,6 +43,11 @@ internal fun gameCover(key: String): Int? =
         "TABLE_CRAZY_EIGHTS" -> R.drawable.game_cover_table_crazy_eights
         "TABLE_GO_FISH" -> R.drawable.game_cover_table_go_fish
         "TABLE_BLACKJACK" -> R.drawable.game_cover_table_blackjack
+        "TABLE_ONE_MORE_ROLL" -> R.drawable.game_cover_table_one_more_roll
+        "TABLE_BEAR" -> R.drawable.game_cover_table_bear
+        "TABLE_BACK_TO_TV" -> R.drawable.game_cover_table_back_to_tv
+        "TABLE_ISLAND" -> R.drawable.game_cover_table_island
+        "TABLE_GOING_DOWN" -> R.drawable.game_cover_table_going_down
         "SURPRISE" -> R.drawable.game_cover_surprise
         else -> null
     }

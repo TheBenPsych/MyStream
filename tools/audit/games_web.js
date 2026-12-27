@@ -21,7 +21,7 @@ const PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER"];
 const PARTY = ["QUIZ", "DRAW", "CLOSEST", "NAME_INTRO"];
 const ONLY = (process.env.GAMES_ONLY || "").split(",").filter(Boolean);
 const want = (k) => !ONLY.length || ONLY.includes(k);
-const TABLES = ["CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "CRAZY_EIGHTS", "GO_FISH", "BLACKJACK", "SOLITAIRE"];
+const TABLES = ["CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "CRAZY_EIGHTS", "GO_FISH", "BLACKJACK", "SOLITAIRE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"];
 const report = { started: new Date().toISOString(), games: [], problems: [] };
 let shots = 0;
 let cur = null;
@@ -127,6 +127,12 @@ async function playTable(page, vp, key, isPhone) {
   await page.waitForTimeout(2000);
   await shot(page, vp, "setup", isPhone);
   const go = page.locator('#bgStage [data-a="go"]');
+  // These games need two people, and this profile is alone: type a name like a guest would
+  if (await go.count() && await go.isDisabled()) {
+    await page.locator('#bgStage [data-a="add"]').click().catch(() => {});
+    await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
+    await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
+  }
   if (await go.count()) await go.click().catch(() => {});
   else await page.locator("#bgStage button", { hasText: /^(Start|Play|Deal)/ }).first().click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(1500);
