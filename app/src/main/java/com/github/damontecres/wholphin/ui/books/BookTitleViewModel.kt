@@ -2,10 +2,12 @@ package com.github.damontecres.wholphin.ui.books
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.damontecres.wholphin.services.AudiobookService
 import com.github.damontecres.wholphin.services.BenflixBooks
+import com.github.damontecres.wholphin.services.BookLeaf
 import com.github.damontecres.wholphin.services.BookPage
+import com.github.damontecres.wholphin.services.BookTile
 import com.github.damontecres.wholphin.services.CoverChoice
+import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -22,7 +24,7 @@ class BookTitleViewModel
     @Inject
     constructor(
         val books: BenflixBooks,
-        val audiobooks: AudiobookService,
+        private val opener: BookOpener,
         val navigationManager: NavigationManager,
         private val aniListSync: com.github.damontecres.wholphin.services.AniListSync,
         val mangaOffline: com.github.damontecres.wholphin.services.MangaOffline,
@@ -37,6 +39,8 @@ class BookTitleViewModel
         /** Send to Kindle: non-null while the Kindle address box is open (holds the address so far) */
         val kindleAsk = MutableStateFlow<String?>(null)
         private var id: String? = null
+
+        val isKids: Boolean get() = KidsMode.isActive
 
         fun load(id: String) {
             // (another book than the last one: what went wrong with that one is not about this one)
@@ -73,41 +77,31 @@ class BookTitleViewModel
             id?.let { load(it) }
         }
 
+        /** The page the book is open on */
+        suspend fun leaf(tile: BookTile): BookLeaf = opener.leaf(tile)
+
+        fun openPage(tile: BookTile) = opener.openPage(tile)
+
         /** The main button: read (or keep reading), or listen */
-        fun start(p: BookPage) {
-            val t = p.tile
-            when {
-                t.isManga -> {
-                    p.next?.let { navigationManager.navigateTo(Destination.PageReader(it)) }
-                }
-
-                t.isAudio -> {
-                    listen(p, null)
-                }
-
-                p.file == ".pdf" -> {
-                    navigationManager.navigateTo(Destination.PageReader(t.id, book = true))
-                }
-
-                else -> {
-                    navigationManager.navigateTo(Destination.BookReader(t.id))
-                }
-            }
-        }
+        fun start(p: BookPage) = saying("Couldn't open it.") { opener.start(p) }
 
         fun listen(
             p: BookPage,
             chapter: Int?,
+        ) = saying("Couldn't start the audiobook.") { opener.listen(p, chapter) }
+
+        private fun saying(
+            problem: String,
+            block: suspend () -> Unit,
         ) {
             viewModelScope.launchIO {
                 try {
-                    audiobooks.play(p, chapter)
-                    navigationManager.navigateTo(Destination.AudiobookPlayer)
+                    block()
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    Timber.w(ex, "Audiobook")
-                    note.value = "Couldn't start the audiobook."
+                    Timber.w(ex, "Book")
+                    note.value = problem
                 }
             }
         }
@@ -149,23 +143,7 @@ class BookTitleViewModel
             p: BookPage,
             fromHere: Boolean = false,
         ) {
-            val other = p.otherId ?: return
-            viewModelScope.launchIO {
-                try {
-                    // Idea Box 29: Listen from here / Read from here carries this book's place over first
-                    if (fromHere) books.handoff(p.tile.id)
-                    val o = books.title(other)
-                    if (o.tile.isAudio) {
-                        listen(o, null)
-                    } else {
-                        start(o)
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    note.value = "Couldn't open it."
-                }
-            }
+            saying("Couldn't open it.") { opener.other(p, fromHere) }
         }
 
         fun toggleWant(p: BookPage) {

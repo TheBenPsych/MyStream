@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -108,13 +109,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
- * Glowfin Books (Ben's B1 pick, Nov 2026): the same word tabs as Movies and Music along the top: For you, Books,
- * Audiobooks, Series, Want to read. For you: on TV and wide screens a top area about the book you're on ("Keep
- * reading · 64%", its name big, the author and series), its cover fading in on the right; then Keep going (books
- * and audiobooks together), New for you, the top book lists and a few more rows. The other tabs are grids with
- * Not started / In progress / Finished chips and a sort. Phones: the same tabs and rows. Manga is back (Ben
- * 2026-11-21): its own tab between Audiobooks and Series, with Keep reading and New chapters rows over the grid.
- * Kids profiles never get the Manga tab.
+ * Books (Ben 2026-12-27, "Build it"): Your books, Find a book, Series, Manga and My List along the top. On a TV the top
+ * half is the page the book is open on (OpenPage.kt) and the rows under it change it; phones, tablets and the browser on
+ * a phone have only the rows. A Kids profile keeps its own simple page (BooksForKids.kt).
  */
 @Composable
 fun BooksDoorPage(
@@ -143,7 +140,12 @@ fun BooksDoorPage(
         viewModel.place.value = BooksPlace.entries.firstOrNull { placeKey(it) == frame.section } ?: BooksPlace.HOME
     }
     // Picking a tab (even the one you're on) closes an open series
-    LaunchedEffect(frame.picks) { if (frame.picks > 0) viewModel.group.value = null }
+    LaunchedEffect(frame.picks) {
+        if (frame.picks > 0) {
+            viewModel.group.value = null
+            viewModel.leftSeries = null
+        }
+    }
     DisposableEffect(Unit) { onDispose { DoorMemory.keep(BenflixDoor.BOOKS, DoorMemory.Spot(section = frame.section)) } }
     // Back closes an open series first; the frame then goes back to For you, then leaves
     BackHandler(group != null) { viewModel.group.value = null }
@@ -199,16 +201,23 @@ fun BooksDoorPage(
                 EmptyBooks(home.folders, home.canAsk && !viewModel.isKids, viewModel, inner.padding(top = top, start = edge))
             }
 
+            !viewModel.isKids -> {
+                val list = rememberSaveableStateHolder()
+                list.SaveableStateProvider(place.name + group?.name.orEmpty()) {
+                    BookShelvesPage(viewModel, state, place, group, frame, inner)
+                }
+            }
+
             group != null -> {
-                GroupPage(group!!, wide, onTile, onBack = { viewModel.group.value = null }, modifier = inner.padding(top = top))
+                KidsOneSeries(group!!, wide, onTile, onBack = { viewModel.group.value = null }, modifier = inner.padding(top = top))
             }
 
             place == BooksPlace.HOME -> {
-                BooksForYou(home.rows, wide, home.canAsk && !viewModel.isKids, viewModel, frame, onTile, inner)
+                KidsBooks(home.rows, wide, viewModel, frame, onTile, inner)
             }
 
             place == BooksPlace.SERIES -> {
-                GroupGrid(
+                KidsSeries(
                     state.series,
                     wide,
                     missed = state.missed,
@@ -219,7 +228,7 @@ fun BooksDoorPage(
             }
 
             else -> {
-                SectionGrid(viewModel, place, wide, onTile, inner.padding(top = top))
+                KidsSection(viewModel, place, wide, onTile, inner.padding(top = top))
             }
         }
     }
@@ -230,14 +239,14 @@ private fun bookSections(
     counts: Map<String, Int>?,
     isKids: Boolean,
 ): List<DoorSection> =
-    BooksPlace.entries.filter { it != BooksPlace.MANGA || !isKids }.map { p ->
+    BooksPlace.entries.filter { if (isKids) it.onKids else it.onPage }.map { p ->
         DoorSection(
             key = placeKey(p),
-            label = p.label,
+            label = if (isKids && p == BooksPlace.HOME) "For you" else p.label,
             icon = placeIcon(p),
             count = p.kind?.let { counts?.get(it) },
-            // New UI 4: For you, All and My List are the tabs; the rest are filters inside All
-            inAll = p != BooksPlace.HOME && p != BooksPlace.WANT,
+            // Kids: For you, All and My List are the tabs and the rest are filters inside All
+            inAll = isKids && p != BooksPlace.HOME && p != BooksPlace.WANT,
         )
     }
 
@@ -247,6 +256,7 @@ private fun placeKey(place: BooksPlace): String = if (place == BooksPlace.HOME) 
 private fun placeIcon(place: BooksPlace): BenflixIcon =
     when (place) {
         BooksPlace.HOME -> BenflixIcon.HOME
+        BooksPlace.FIND -> BenflixIcon.SEARCH
         BooksPlace.BOOKS -> BenflixIcon.BOOK
         BooksPlace.AUDIOBOOKS -> BenflixIcon.HEADPHONES
         BooksPlace.MANGA -> BenflixIcon.BOOK
@@ -254,547 +264,14 @@ private fun placeIcon(place: BooksPlace): BenflixIcon =
         BooksPlace.WANT -> BenflixIcon.STAR
     }
 
-private fun side(wide: Boolean): Dp = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
-
-/**
- * For you's rows (B1): Keep going first (books and audiobooks together), then New for you, then the top book
- * lists and the rest in Tower's order. Want to read has its own tab, so it isn't a row here.
- */
-fun forYouRows(rows: List<BookRow>): List<BookRow> {
-    val kept =
-        rows
-            .filter { it.key != "want" && it.tiles.isNotEmpty() }
-            .map { if (it.key == "deck") it.copy(title = "Keep reading") else it }
-    return kept.sortedBy {
-        when (it.key) {
-            "deck" -> 0
-            "new" -> 1
-            else -> 2
-        }
-    }
-}
-
-/** How wide a card is: TV and tablets fit about 7 across, phones 3 */
-private fun cardWidth(wide: Boolean): Dp = if (wide) 140.dp else 108.dp
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BooksForYou(
-    rows: List<BookRow>,
-    wide: Boolean,
-    canAsk: Boolean,
-    viewModel: BooksViewModel,
-    frame: DoorFrameState,
-    onTile: (BookTile) -> Unit,
-    modifier: Modifier,
-) {
-    val edge = side(wide)
-    val isTv = rememberIsTv()
-    // Ben 2026-11-18 (approved games-books-top-1): 160 tall on TV, so the first row shows whole under the top area
-    // Ben 2026-11-20: smaller TVs have less room, so there the books get only as big as the room under the top
-    // area allows (the row you're on always shows whole, and the next one peeks in). Big TVs stay at 106 wide.
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val overlap = LocalTopBarOverlap.current
-    val w =
-        if (isTv) {
-            val fit =
-                tvRowCardFit(
-                    rowsHeight = screenHeight - booksTopHeight(overlap, screenHeight) - 4.dp,
-                    rowName = BenflixType.lead,
-                    around = 8.dp,
-                )
-            ((if (GlowfinTheme.calm) CALM_BOOK_WIDTH else 106.dp) / BOOK_RATIO).fitTo(fit) * BOOK_RATIO
-        } else {
-            cardWidth(wide)
-        }
-    val shownRows = remember(rows) { forYouRows(rows) }
-    val listState = rememberLazyListState()
-    val first = remember { FocusRequester() }
-    // The book the remote is on: only the top area reads it, so moving along a row doesn't rebuild the page
-    val lit = remember { mutableStateOf<BookTile?>(null) }
-    var focusedRow by remember { mutableIntStateOf(0) }
-    var topRequest by remember { mutableIntStateOf(0) }
-    // True while focus is somewhere in the rows (not the tabs or the menu)
-    var rowsFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(shownRows.isNotEmpty(), topRequest) {
-        if (shownRows.isEmpty()) return@LaunchedEffect
-        if (topRequest > 0) listState.scrollToItem(0)
-        // TV: Books opens on the first book of Keep going. The cards can take a moment to appear (and the menu
-        // may grab focus first), so keep asking for a little while until a card has it.
-        if (!isTv) return@LaunchedEffect
-        // Back from a book: the remote goes back to that book
-        if (topRequest == 0 && ReturnSpot.settle()) return@LaunchedEffect
-        var steady = 0
-        repeat(40) {
-            delay(60)
-            if (rowsFocused) {
-                if (++steady >= 4) return@LaunchedEffect
-            } else {
-                steady = 0
-                first.tryRequestFocus()
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        snapshotFlow { listState.firstVisibleItemIndex == 0 && focusedRow == 0 }.collect { frame.atTop = it }
-    }
-    // New UI 4 (Ben 2026-12-21): on phones and tablets a book opens right here (BookHere.kt)
-    val here = rememberHere()
-    HereBack(here)
-    val hereCardOf: (BookRow, BookTile) -> HereCard? = { row, tile ->
-        if (isTv || KidsLook.on || tile.notHere) null else HereCard(row.key, tile.id, line = tile.hasLine)
-    }
-    val hereOpen: @Composable (HereCard) -> HereOpen? = { card ->
-        shownRows.firstOrNull { it.key == card.row }?.tiles?.firstOrNull { it.id == card.key }?.let { tile ->
-            bookHere(tile, onFullPage = { onTile(tile) })
-        }
-    }
-    LaunchedEffect(here.isOpen, here.at) {
-        // The row goes to the top, so the panel under it has the screen
-        if (!here.isOpen) return@LaunchedEffect
-        val at = shownRows.indexOfFirst { it.key == here.at?.row }
-        if (at >= 0) listState.animateScrollToItem(at)
-    }
-    frame.toTop = {
-        here.close()
-        focusedRow = 0
-        topRequest++
-    }
-    Column(modifier.fillMaxSize().onFocusChanged { rowsFocused = it.hasFocus }) {
-        if (isTv) {
-            BooksTopArea(lit, shownRows.firstOrNull()?.tiles?.firstOrNull(), overlap)
-        } else if (wide) {
-            // Glowfin new look: tablets and sideways phones have no top either, the rows start right under the
-            // header and tabs (which sit over the page there)
-            Spacer(Modifier.height(overlap))
-        }
-        // Ben 2026-11-18: like Movies and Shows on TV, the row you move to jumps up whole (name and all) right
-        // under the top area, and rows sit the same distance apart. The rows inside still slide sideways as before.
-        val defaultSpec = LocalBringIntoViewSpec.current
-        val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
-        CompositionLocalProvider(
-            LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec,
-            // Glowfin new look: cover art only in the rows (the top says what the book is)
-            LocalCardNamesOff provides true,
-        ) {
-            LazyColumn(
-                state = listState,
-                verticalArrangement =
-                    Arrangement.spacedBy(
-                        if (isTv) {
-                            14.dp
-                        } else if (wide) {
-                            26.dp
-                        } else {
-                            20.dp
-                        },
-                    ),
-                contentPadding = PaddingValues(top = if (wide) 4.dp else 10.dp, bottom = 48.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                itemsIndexed(shownRows, key = { _, row -> row.key }) { rowIndex, row ->
-                    // Jellyfin feel J1: the highlight stays on the row's left line
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, edge)) {
-                        // TV: the row name always comes into view with the books
-                        Column(Modifier.scrollAsOneBlock()) {
-                            MusicRowName(row.title, Modifier.padding(start = edge, bottom = 8.dp))
-                            val rowState = rememberLazyListState()
-                            if (rowIndex == 0) {
-                                LaunchedEffect(topRequest) { if (topRequest > 0) rowState.scrollToItem(0) }
-                            }
-                            LazyRow(
-                                state = rowState,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                contentPadding = PaddingValues(horizontal = edge),
-                            ) {
-                                itemsIndexed(row.tiles, key = { _, it -> row.key + it.id }) { i, tile ->
-                                    BookCard(
-                                        tile,
-                                        w,
-                                        onClick = {
-                                            val card = hereCardOf(row, tile)
-                                            when {
-                                                card != null -> {
-                                                    here.pick(card)
-                                                }
-
-                                                else -> {
-                                                    // Back from its page puts the remote on this book again
-                                                    if (isTv && !tile.notHere) {
-                                                        ReturnSpot.focusedKey = "book-" + tile.id
-                                                        ReturnSpot.focusedY = null
-                                                    }
-                                                    onTile(tile)
-                                                }
-                                            }
-                                        },
-                                        onFocus = {
-                                            lit.value = tile
-                                            focusedRow = rowIndex
-                                        },
-                                        modifier =
-                                            Modifier
-                                                .then(if (rowIndex == 0 && i == 0) Modifier.focusRequester(first) else Modifier),
-                                    )
-                                }
-                            }
-                            if (!isTv) HerePanel(here, row.key, edge, hereOpen)
-                        }
-                    }
-                }
-                // Phones and tablets: books opened from the phone itself, and the button to open one
-                if (!isTv) {
-                    item(key = "phone") { PhoneBooksSection(viewModel, edge, w) }
-                }
-                if (canAsk) {
-                    item(key = "ask") {
-                        MusicButton(
-                            label = "Ask for a book",
-                            icon = BenflixIcon.PLUS,
-                            onClick = {
-                                RequestsJump.books = true
-                                viewModel.navigationManager.navigateTo(Destination.Requests)
-                            },
-                            modifier = Modifier.padding(start = edge),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * TV: the words on the left say what the book you're on is (name, author, facts, two lines about it), like Home and
- * Movies. Light Trails part 3 (Ben 2026-12-26): the page takes the cover's colours, and a line on the right shows how far
- * you are. It waits half a second after you stop moving, so passing along a row stays smooth on older TVs. Phones have
- * no top: the rows start under the tabs.
- */
-@Composable
-private fun BooksTopArea(
-    lit: State<BookTile?>,
-    first: BookTile?,
-    overlap: Dp,
-) {
-    var shown by remember { mutableStateOf<BookTile?>(null) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { lit.value }.collectLatest { tile ->
-            if (tile == null) return@collectLatest
-            if (shown != null) delay(TOP_AREA_WAIT_MS)
-            shown = tile
-        }
-    }
-    val tile = shown ?: first ?: return
-    val glow = rememberCoverGlow(tile.cover.takeIf { !GlowfinTheme.calm }, BenflixColors.Books)
-    val light = coverLight(tile.cover)
-    val words = remember(tile) { bookTopWords(tile) }
-    val far = tile.progress.takeIf { tile.status == "reading" && it > 0.005f }
-    CoverDoorTop(
-        // (the line on the right says how far you are, so the words don't say it again)
-        words = if (far == null) words else words.copy(tag = null, progress = null),
-        glow = glow,
-        height = booksTopHeight(overlap, LocalConfiguration.current.screenHeightDp.dp),
-        overlap = overlap,
-        edge = side(true),
-        storyLines = 2,
-        side = if (far == null) null else ({ ReadingLine(words.tag.orEmpty(), far, light) }),
-    )
-}
-
-private const val TOP_AREA_WAIT_MS = 500L
-
-/** How tall the Books top area is on TV and wide screens, counting the header it sits under */
-private fun booksTopHeight(
-    overlap: Dp,
-    screenHeight: Dp,
-): Dp =
-    // Calm U7 round 2 (Ben 2026-12-02): a short 3-line top (name, author and facts, how far you are), so the books
-    // below can be bigger
-    if (GlowfinTheme.calm) {
-        overlap + CALM_TOP_WORDS
-    } else {
-        coverTopHeight(screenHeight, overlap)
-    }
-
-/** Calm U7: the short top's words (name box, author, facts, progress line) + 2 lines about the book (Ben 2026-12-14) */
-internal val CALM_TOP_WORDS = 184.dp
-
-/** Calm U7: Keep going books are 150 wide on TV (as big as the room under the short top allows) */
-private val CALM_BOOK_WIDTH = 150.dp
-
-/** Name, author, "Book · 2019 · Book 2 of The Drift · ebook and audiobook", and how far you are in the tag */
-internal fun bookTopWords(t: BookTile): CoverTopWords =
-    CoverTopWords(
-        title = t.name,
-        by = t.author.takeIf { it.isNotBlank() },
-        facts =
-            listOfNotNull(
-                when {
-                    t.isManga -> "Manga"
-                    t.isAudio -> "Audiobook"
-                    else -> "Book"
-                },
-                t.year?.takeIf { it > 0 }?.toString(),
-                t.series.takeIf { it.isNotBlank() }?.let { s ->
-                    t.seriesIndex?.let { "Book " + it.toString().removeSuffix(".0") + " of " + s } ?: s
-                },
-                t.genres.firstOrNull(),
-                if (t.linked != null) "ebook and audiobook" else null,
-            ).joinToString(" · "),
-        tag = bookTag(t),
-        progress = t.progress.takeIf { t.status == "reading" && it > 0.005f && !t.isManga },
-        story = t.about.takeIf { it.isNotBlank() },
-    )
-
-/** "64% read" (or listened), "Finished", "+2 new", "New for you" */
-private fun bookTag(t: BookTile): String? {
-    val pct = (t.progress * 100).toInt()
-    return when {
-        t.notHere -> "Not on Glowfin yet"
-        t.newCount > 0 -> "+${t.newCount} new"
-        t.status == "reading" && t.isManga -> listOfNotNull(t.line.takeIf { it.isNotBlank() }, "Keep reading").joinToString(" · ")
-        t.status == "reading" && pct > 0 -> if (t.isAudio) "$pct% listened" else "$pct% read"
-        t.status == "reading" -> if (t.isAudio) "Keep listening" else "Keep reading"
-        t.status == "done" -> "Finished"
-        t.isNew -> "New for you"
-        else -> null
-    }
-}
-
-@Composable
-private fun SectionGrid(
-    viewModel: BooksViewModel,
-    place: BooksPlace,
-    wide: Boolean,
-    onTile: (BookTile) -> Unit,
-    modifier: Modifier,
-) {
-    val state by viewModel.state.collectAsState()
-    val filter by viewModel.filter.collectAsState()
-    val sort by viewModel.sort.collectAsState()
-    val lib = state.library
-    val tiles = remember(lib, place, filter, sort) { lib?.let { viewModel.sectionTiles(it, place, filter, sort) }.orEmpty() }
-    val edge = side(wide)
-    val w = cardWidth(wide)
-    var pickSort by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val gridState = rememberLazyGridState()
-    if (pickSort) {
-        BenflixChoiceDialog(
-            title = "Sort by",
-            choices =
-                BookSort.entries.map { option ->
-                    BenflixChoice(
-                        label = option.label,
-                        selected = option == sort,
-                        onClick = {
-                            viewModel.sort.value = option
-                            scope.launch { gridState.scrollToItem(0) }
-                        },
-                    )
-                },
-            onDismissRequest = { pickSort = false },
-        )
-    }
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Adaptive(w),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = edge, end = edge, top = 12.dp, bottom = 48.dp),
-        modifier = modifier,
-    ) {
-        item(key = "chips", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(BookFilter.entries, key = { it.name }) { f ->
-                    BookChip(f.label, f == filter, onClick = { viewModel.filter.value = f })
-                }
-                item(key = "sort") {
-                    // Easier to use 13 (Ben 2026-12-26): it opens its choices, like Movies and Shows
-                    BookChip("Sort: ${sort.label} \u25BE", false, onClick = { pickSort = true })
-                }
-            }
-        }
-        // Manga: Keep reading and New chapters sit above the grid of every series
-        if (place == BooksPlace.MANGA && filter == BookFilter.ALL && lib != null) {
-            val keep = tiles.filter { it.status == "reading" || (it.status != "done" && it.lastAt > 0) }.sortedByDescending { it.lastAt }
-            val fresh = tiles.filter { it.newCount > 0 }.sortedByDescending { it.added }
-            listOf("Keep reading" to keep, "New chapters" to fresh).filter { it.second.isNotEmpty() }.forEach { (name, row) ->
-                item(key = "row-$name", span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        MusicRowName(name, Modifier.padding(bottom = 8.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(row.take(30), key = { name + it.id }) { tile ->
-                                BookCard(tile, w, onClick = { onTile(tile) })
-                            }
-                        }
-                    }
-                }
-            }
-            if (keep.isNotEmpty() || fresh.isNotEmpty()) {
-                item(key = "all-name", span = { GridItemSpan(maxLineSpan) }) { MusicRowName("All manga") }
-            }
-        }
-        if (lib == null && !state.missed) {
-            coverShapes(w)
-        } else if (lib == null) {
-            item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { BooksMissed(viewModel::retry) }
-        } else if (tiles.isEmpty()) {
-            item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    text =
-                        if (place == BooksPlace.MANGA && filter == BookFilter.ALL) {
-                            "No manga on Glowfin yet. Manga that Angler downloads shows up here within 10 minutes."
-                        } else if (place == BooksPlace.WANT && filter == BookFilter.ALL) {
-                            "Nothing on your list yet. Press My List on any book's page."
-                        } else {
-                            when (filter) {
-                                BookFilter.READING -> "Nothing in progress. A book you start shows up here."
-                                BookFilter.DONE -> "Nothing finished yet."
-                                else -> "Nothing here."
-                            }
-                        },
-                    color = BenflixColors.Muted,
-                    fontSize = BenflixType.body,
-                )
-            }
-        }
-        items(tiles, key = { it.id }) { tile ->
-            BookCard(tile, w, onClick = { onTile(tile) })
-        }
-    }
-}
-
-/** While a tab's books are on their way: cover shapes where the books will be (Easier to use 11) */
-private fun LazyGridScope.coverShapes(width: Dp) {
-    items(WAITING_COVERS, key = { "waiting-$it" }) {
-        Box(Modifier.size(width, width / BOOK_RATIO).background(BenflixColors.Raised, BenflixShapes.Card))
-    }
-}
-
-private const val WAITING_COVERS = 12
+internal fun side(wide: Boolean): Dp = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
 
 /** Try again when Tower didn't send a tab's books */
 @Composable
-private fun BooksMissed(onRetry: () -> Unit) {
+internal fun BooksMissed(onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Your books didn't load. Tower may be busy.", color = BenflixColors.Text, fontSize = BenflixType.body)
         MusicButton("Try again", BenflixIcon.REFRESH, onClick = onRetry)
-    }
-}
-
-/** Series: one card each (the first book's cover), opening a grid of its books */
-@Composable
-private fun GroupGrid(
-    groups: List<BookGroup>?,
-    wide: Boolean,
-    missed: Boolean,
-    onRetry: () -> Unit,
-    onGroup: (BookGroup) -> Unit,
-    modifier: Modifier,
-) {
-    val edge = side(wide)
-    val w = cardWidth(wide)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(w),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = edge, end = edge, top = 12.dp, bottom = 48.dp),
-        modifier = modifier,
-    ) {
-        when {
-            groups == null && !missed -> {
-                coverShapes(w)
-            }
-
-            groups == null -> {
-                item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { BooksMissed(onRetry) }
-            }
-
-            groups.isEmpty() -> {
-                item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        text = "Books in a series show up here.",
-                        color = BenflixColors.Muted,
-                        fontSize = BenflixType.body,
-                    )
-                }
-            }
-
-            else -> {
-                items(groups, key = { "series" + it.name + it.kind }) { g ->
-                    BookCard(
-                        tile =
-                            BookTile(
-                                id = g.name,
-                                kind = g.kind,
-                                name = g.name,
-                                author = "",
-                                series = "",
-                                seriesIndex = null,
-                                year = null,
-                                cover = g.cover,
-                                added = 0,
-                                status = "not",
-                                progress = 0f,
-                                line = g.line,
-                                isNew = false,
-                                newCount = 0,
-                                want = false,
-                                linked = null,
-                                readable = true,
-                                genres = emptyList(),
-                                lastAt = 0,
-                            ),
-                        width = w,
-                        onClick = { onGroup(g) },
-                        // The cover is only the first book's, so a series says its name (phones)
-                        nameUnder = true,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** One series: its books in order */
-@Composable
-private fun GroupPage(
-    group: BookGroup,
-    wide: Boolean,
-    onTile: (BookTile) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier,
-) {
-    val edge = side(wide)
-    val w = cardWidth(wide)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(w),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = edge, end = edge, top = 12.dp, bottom = 48.dp),
-        modifier = modifier,
-    ) {
-        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                MusicButton(label = null, icon = BenflixIcon.BACK_ARROW, onClick = onBack)
-                Column {
-                    Text(
-                        text = group.name,
-                        color = BenflixColors.Text,
-                        fontFamily = GlowfinDisplayFont,
-                        fontSize = BenflixType.pageTitle,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (group.line.isNotBlank()) Text(group.line, color = BenflixColors.Muted, fontSize = BenflixType.small)
-                }
-            }
-        }
-        items(group.titles, key = { it.id }) { tile ->
-            BookCard(tile, w, onClick = { onTile(tile) })
-        }
     }
 }
 

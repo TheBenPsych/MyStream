@@ -44,6 +44,18 @@ data class BookTile(
     val unit: String = "",
     /** The start of the book's description (Ben 2026-12-14: two lines of it in the For you top, in place of a cover) */
     val about: String = "",
+    /** Where you are, on Keep reading: "Chapter 12" and "about 3 h left" */
+    val where: String = "",
+    val left: String = "",
+    /** Next for you: why it is there, like "You finished book 1 on Sunday" */
+    val why: String = "",
+    /** Not on Glowfin and you can ask for it ([id] is then its key in the book lists) */
+    val ask: Boolean = false,
+    /** What its ask is doing, blank when nobody asked for it */
+    val asked: String = "",
+    val pages: Int = 0,
+    /** The words of Find a book it is under */
+    val words: List<String> = emptyList(),
 ) {
     val isAudio: Boolean get() = kind == "audiobook"
     val isManga: Boolean get() = kind == "manga" || kind == "comic"
@@ -89,6 +101,38 @@ data class BookLibrary(
     /** Want to read books you asked for that aren't on Tower yet */
     val asked: List<BookTile> = emptyList(),
     val counts: Map<String, Int>,
+    /** The words of Find a book that have books behind them */
+    val words: List<BookWord> = emptyList(),
+)
+
+/** One of Find a book's plain words: Funny, Short, To listen to */
+data class BookWord(
+    val key: String,
+    val label: String,
+)
+
+/** What the open page of a book shows (Ben 2026-12-27) */
+data class BookLeaf(
+    /** text = its words, chapters = an audiobook, page = a manga's page as a picture, about = the words on its back */
+    val kind: String,
+    /** Small, at the top of the page: "Where you stopped" */
+    val head: String,
+    val number: String = "",
+    /** The chapter that starts on this page */
+    val title: String = "",
+    /** The end of what you read already, and what comes after it */
+    val read: String = "",
+    val text: String = "",
+    val lines: List<BookLeafLine> = emptyList(),
+    val picture: String? = null,
+)
+
+data class BookLeafLine(
+    val number: String,
+    val title: String,
+    val time: String,
+    /** done, now or next */
+    val state: String,
 )
 
 data class BookChapter(
@@ -150,6 +194,10 @@ data class BookPage(
     /** Manga: the highest whole chapter read with nothing unread before it (for AniList and MyAnimeList) */
     val readTo: Int = 0,
     val readAll: Boolean = false,
+    /** Its whole series in order, this one and the ones to ask for included */
+    val seriesOrder: List<BookTile> = emptyList(),
+    val where: String = "",
+    val left: String = "",
 )
 
 /** A series or an author, with its books */
@@ -159,6 +207,11 @@ data class BookGroup(
     val cover: String?,
     val line: String,
     val titles: List<BookTile>,
+    /** Every book of the series in order, with the ones to ask for in their places */
+    val order: List<BookTile> = emptyList(),
+    val started: Boolean = false,
+    val lastAt: Long = 0,
+    val read: Int = 0,
 )
 
 /** One PDF to read in the page reader */
@@ -392,7 +445,7 @@ class BenflixBooks
         suspend fun home(): BooksHome = homeOf(homeJson())
 
         /** Books' Home as Tower sends it (speed batch 7, G4: kept on disk so the page shows at once next time) */
-        suspend fun homeJson(): JSONObject = helper.getJson("/api/books/home")
+        suspend fun homeJson(): JSONObject = helper.getJson(if (KidsMode.isActive) "/api/books/home" else "/api/books/home?v=2")
 
         fun homeOf(j: JSONObject): BooksHome =
             BooksHome(
@@ -419,6 +472,25 @@ class BenflixBooks
                 titles = j.optJSONArray("titles").objects().map(::tile),
                 asked = j.optJSONArray("asked").objects().map(::tile),
                 counts = counts(j.optJSONObject("counts")),
+                words = j.optJSONArray("words").objects().map { BookWord(it.optString("key"), it.optString("label")) },
+            )
+        }
+
+        /** The page [id] is open on */
+        suspend fun leaf(id: String): BookLeaf {
+            val j = helper.getJson("/api/books/leaf/" + Uri.encode(id))
+            return BookLeaf(
+                kind = j.optString("kind"),
+                head = j.optString("head"),
+                number = j.optString("number"),
+                title = j.optString("title"),
+                read = j.optString("read"),
+                text = j.optString("text"),
+                lines =
+                    j.optJSONArray("lines").objects().map {
+                        BookLeafLine(it.optString("number"), it.optString("title"), it.optString("time"), it.optString("state"))
+                    },
+                picture = url(j.text("picture")),
             )
         }
 
@@ -475,6 +547,9 @@ class BenflixBooks
                 moreBy = j.optJSONArray("moreBy").objects().map(::tile),
                 moreLike = j.optJSONArray("moreLike").objects().map(::tile),
                 canPickCover = j.optBoolean("canPickCover"),
+                seriesOrder = j.optJSONArray("seriesOrder").objects().map(::tile),
+                where = j.optString("where"),
+                left = j.optString("left"),
                 rtl = j.optBoolean("rtl"),
                 totalVols = j.optInt("totalVols"),
                 placePct = place?.optDouble("pct", 0.0)?.toFloat() ?: 0f,
@@ -886,6 +961,13 @@ class BenflixBooks
                 sent = j.optBoolean("sent"),
                 unit = j.optString("unit"),
                 about = j.optString("about"),
+                where = j.optString("where"),
+                left = j.optString("left"),
+                why = j.optString("why"),
+                ask = j.optBoolean("ask"),
+                asked = j.optString("asked"),
+                pages = j.optInt("pages"),
+                words = j.optJSONArray("words").strings(),
             )
 
         private fun group(j: JSONObject) =
@@ -895,6 +977,10 @@ class BenflixBooks
                 cover = url(j.text("cover")),
                 line = j.optString("line"),
                 titles = j.optJSONArray("titles").objects().map(::tile),
+                order = j.optJSONArray("order").objects().map(::tile),
+                started = j.optBoolean("started"),
+                lastAt = j.optLong("lastAt"),
+                read = j.optInt("read"),
             )
 
         private fun found(j: JSONObject) =

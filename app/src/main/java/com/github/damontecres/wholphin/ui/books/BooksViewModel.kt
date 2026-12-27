@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.books
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.services.BenflixBooks
+import com.github.damontecres.wholphin.services.BookFound
 import com.github.damontecres.wholphin.services.BookGroup
 import com.github.damontecres.wholphin.services.BookLibrary
 import com.github.damontecres.wholphin.services.BookTile
@@ -20,17 +21,21 @@ import kotlinx.coroutines.flow.update
 import timber.log.Timber
 import javax.inject.Inject
 
-/** Glowfin B1 (Ben 2026-11-18): the Books tabs, the same on TV, phones and the browser */
+/** The words along the top of Books, the same on TV, phones and the browser */
 enum class BooksPlace(
     val label: String,
+    /** Only a Kids profile still has a tab for each kind of book */
+    val onPage: Boolean = true,
+    val onKids: Boolean = true,
 ) {
-    HOME("For you"),
-    BOOKS("Books"),
-    AUDIOBOOKS("Audiobooks"),
-
-    /** Manga is back (Ben 2026-11-21), between Audiobooks and Series; never on Kids */
-    MANGA("Manga"),
+    HOME("Your books"),
+    FIND("Find a book", onKids = false),
+    BOOKS("Books", onPage = false),
+    AUDIOBOOKS("Audiobooks", onPage = false),
     SERIES("Series"),
+
+    /** Never on Kids */
+    MANGA("Manga", onKids = false),
 
     /** New UI 4: called My List like on every page (the books you marked Want to read) */
     WANT("My List"),
@@ -50,11 +55,13 @@ enum class BooksPlace(
 /** The chips at the top of a section page */
 enum class BookFilter(
     val label: String,
+    /** The same in a book's own words */
+    val status: String = "",
 ) {
     ALL("All"),
-    NOT("Not started"),
-    READING("In progress"),
-    DONE("Finished"),
+    NOT("Not started", "not"),
+    READING("In progress", "reading"),
+    DONE("Finished", "done"),
 }
 
 enum class BookSort(
@@ -86,6 +93,7 @@ class BooksViewModel
         val navigationManager: NavigationManager,
         private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
         val phoneBooks: com.github.damontecres.wholphin.services.PhoneBooks,
+        val opener: BookOpener,
     ) : ViewModel() {
         private val _state = MutableStateFlow(BooksState())
         val state: StateFlow<BooksState> = _state
@@ -98,6 +106,50 @@ class BooksViewModel
         /** The group (a series or an author) open on the Series / Authors page, if any */
         val group = MutableStateFlow<BookGroup?>(null)
         var lastKey: String? = null
+
+        /** The series that was open a moment ago: the remote goes back to it */
+        var leftSeries: String? = null
+
+        /** Find a book: the word it is on (null = everything) */
+        val word = MutableStateFlow<String?>(null)
+
+        /** What came of asking for a book, or why one didn't open */
+        val note = MutableStateFlow<String?>(null)
+
+        /** OK on a book you are in: the book itself, at your spot */
+        fun openNow(tile: BookTile) = saying { opener.openNow(tile) }
+
+        fun openOtherWay(tile: BookTile) = saying { opener.openOtherWay(tile) }
+
+        /** Hold OK on a book that isn't on Glowfin: asks for it, to read and to listen to */
+        fun ask(tile: BookTile) {
+            if (tile.asked.isNotBlank()) return opener.openPage(tile)
+            viewModelScope.launchIO {
+                note.value =
+                    try {
+                        val found = BookFound(tile.id, tile.name, tile.author, tile.year, tile.cover, null, null, null, null)
+                        "${tile.name}: " + books.ask(found, listOf("ebook", "audiobook"))
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        ex.message ?: "Couldn't ask for it."
+                    }
+                loadAll()
+            }
+        }
+
+        private fun saying(block: suspend () -> Unit) {
+            viewModelScope.launchIO {
+                try {
+                    block()
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Opening a book")
+                    note.value = "Couldn't open it. Tower may be busy."
+                }
+            }
+        }
 
         private var loadedAt = 0L
 
@@ -114,8 +166,8 @@ class BooksViewModel
                 }
             }
             if (_state.value.loaded && System.currentTimeMillis() - loadedAt < RELOAD_MS) {
-                // Places change as soon as you read, so Home's rows are always looked at again
-                viewModelScope.launchIO { loadHome() }
+                // Places change as soon as you read, so what says where you are is always looked at again
+                viewModelScope.launchIO { if (isKids) loadHome() else loadAll() }
                 return
             }
             viewModelScope.launchIO {
@@ -124,7 +176,7 @@ class BooksViewModel
             }
         }
 
-        private fun diskKey() = memoryKey()?.let { "books-home-$it" }
+        private fun diskKey() = memoryKey()?.let { "books-open-$it" }
 
         /** Speed batch 7 (G4): after a restart, last time's Books Home from disk shows while Tower is asked again */
         private fun showSaved() {
@@ -205,14 +257,14 @@ class BooksViewModel
                     BooksPlace.WANT -> lib.titles.filter { it.want } + lib.asked
                     else -> p.kind?.let { k -> lib.titles.filter { it.kind == k } } ?: lib.titles
                 }
-            val chipped =
-                when (f) {
-                    BookFilter.ALL -> base
-                    BookFilter.NOT -> base.filter { it.status == "not" }
-                    BookFilter.READING -> base.filter { it.status == "reading" }
-                    BookFilter.DONE -> base.filter { it.status == "done" }
-                }
-            return when (s) {
+            return sorted(base.filter { f == BookFilter.ALL || it.status == f.status }, s)
+        }
+
+        fun sorted(
+            chipped: List<BookTile>,
+            s: BookSort,
+        ): List<BookTile> =
+            when (s) {
                 BookSort.ADDED -> {
                     chipped.sortedByDescending { it.added }
                 }
@@ -231,7 +283,6 @@ class BooksViewModel
                     chipped.sortedByDescending { it.lastAt }
                 }
             }
-        }
 
         /** Books on this phone: EPUBs in the reader, PDFs in the page reader */
         fun openPhoneBook(b: com.github.damontecres.wholphin.services.PhoneBook) {
@@ -260,6 +311,10 @@ class BooksViewModel
         }
 
         fun open(tile: BookTile) {
+            if (tile.ask) {
+                opener.openPage(tile)
+                return
+            }
             // A book you asked for that isn't on Tower yet: Requests > Books, where its progress is
             if (tile.notHere) {
                 com.github.damontecres.wholphin.ui.discover.RequestsJump.books = true

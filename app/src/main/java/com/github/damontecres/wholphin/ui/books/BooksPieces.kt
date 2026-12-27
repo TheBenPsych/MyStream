@@ -36,7 +36,10 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.services.BookTile
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.discover.RqLabel
 import com.github.damontecres.wholphin.ui.nav.returnHere
+import com.github.damontecres.wholphin.ui.search.ASK_LABEL
+import com.github.damontecres.wholphin.ui.search.CoverWord
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -136,7 +139,7 @@ fun BookCard(
         ) {
             Box(Modifier.fillMaxSize()) {
                 BookCoverImage(tile.cover, tile.name, Modifier.fillMaxSize(), audio = tile.isAudio)
-                if (tile.notHere) {
+                if (tile.notHere && !tile.ask) {
                     Box(Modifier.fillMaxSize().background(BenflixColors.Dim))
                 }
                 Row(
@@ -146,7 +149,7 @@ fun BookCard(
                     when {
                         tile.newCount > 0 -> BookTag("+${tile.newCount}", BenflixColors.Books, BenflixColors.OnBooks)
                         tile.isNew -> BookTag("NEW", BenflixColors.Text, BenflixColors.Tray)
-                        tile.notHere -> BookTag("ASKED", BenflixColors.Text, BenflixColors.Tray)
+                        tile.notHere && !tile.ask -> BookTag("ASKED", BenflixColors.Text, BenflixColors.Tray)
                     }
                     if (tile.sent) BookTag("ON PHONE", BenflixColors.Books, BenflixColors.OnBooks)
                 }
@@ -163,19 +166,7 @@ fun BookCard(
                         BenflixIconImage(BenflixIcon.HEADPHONES, color = BenflixColors.Text, size = 14.dp)
                     }
                 }
-                if (tile.status == "done") {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .background(BenflixColors.Books, BenflixShapes.Pill)
-                                .padding(4.dp),
-                    ) {
-                        BenflixIconImage(BenflixIcon.CHECK, color = BenflixColors.OnBooks, size = 14.dp)
-                    }
-                }
+                bookWord(tile)?.let { CoverWord(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
                 if (tile.status == "reading" && tile.progress > 0.005f) {
                     ProgressStrip(tile.progress, Modifier.align(Alignment.BottomCenter))
                 }
@@ -193,6 +184,14 @@ fun BookCard(
         }
     }
 }
+
+/** The word on a cover: Ask, where its ask has got to, or Finished */
+internal fun bookWord(tile: BookTile): RqLabel? =
+    when {
+        tile.ask -> if (tile.asked.isBlank()) ASK_LABEL else RqLabel("Asked", Color.White)
+        tile.status == "done" -> RqLabel("Finished", Color.White)
+        else -> null
+    }
 
 /** The thin aqua bar along the bottom of a cover */
 @Composable
