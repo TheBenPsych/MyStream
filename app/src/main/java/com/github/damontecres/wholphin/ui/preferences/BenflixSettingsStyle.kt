@@ -2,40 +2,36 @@ package com.github.damontecres.wholphin.ui.preferences
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixPlayFilled
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.components.BoardFoot
+import com.github.damontecres.wholphin.ui.components.GroupWord
+import com.github.damontecres.wholphin.ui.components.ListBoard
+import com.github.damontecres.wholphin.ui.components.toTheRight
+import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 /*
  * Benflix: the shared look for every settings page, so the pages you open from Settings
- * (Advanced, player options, screensaver, profile settings...) match the main Settings page:
- * a dark page, big Benflix-font title, each setting on its own rounded card, small grey
- * headings between groups, and on TV a "where you are" panel on the left.
+ * (Advanced, player options, screensaver, profile settings...) match the main Settings page.
  */
 
 /** Glowfin (S1): settings sit straight on the page (the row you're on lifts itself), so this is only spacing */
@@ -147,8 +143,8 @@ val BenflixProfileSettingsInfo =
     )
 
 /**
- * A full settings page in the Benflix look. TV: a panel on the left says where you are (like the
- * menu on the main Settings page), the settings fill the rest. Phone: the settings fill the screen.
+ * A full settings page in the Benflix look. TV: its name on the left (like the groups on
+ * the main Settings page), the settings beside it, and what the lit one does at the bottom. Phone: the settings fill the screen.
  */
 @Composable
 fun BenflixSettingsFrame(
@@ -158,26 +154,30 @@ fun BenflixSettingsFrame(
 ) {
     val isTv = rememberIsTv()
     if (isTv) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .benflixLookABackground()
-                    .padding(end = 32.dp),
+        // Light Trails (Ben approved 2026-12-23): the same list as Settings, with this page's name where the groups are
+        val foot = remember { BoardFoot() }
+        val list = remember { FocusRequester() }
+        ListBoard(
+            foot = foot,
+            modifier = modifier.fillMaxSize().benflixLookABackground(),
+            groups = {
+                GroupWord(
+                    name = stringResource(info.title),
+                    count = null,
+                    hot = false,
+                    here = true,
+                    onClick = { list.tryRequestFocus() },
+                    modifier = Modifier.toTheRight { list.tryRequestFocus() },
+                )
+                Text(
+                    text = stringResource(info.hint),
+                    fontSize = BenflixType.small,
+                    color = BenflixColors.Muted,
+                    modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 8.dp),
+                )
+            },
         ) {
-            WhereYouArePanel(
-                info = info,
-                modifier =
-                    Modifier
-                        .width(300.dp)
-                        .fillMaxHeight(),
-            )
-            content(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
+            content(Modifier.fillMaxSize().focusRequester(list))
         }
     } else {
         Box(
@@ -188,62 +188,5 @@ fun BenflixSettingsFrame(
         ) {
             content(Modifier.fillMaxSize())
         }
-    }
-}
-
-@Composable
-private fun WhereYouArePanel(
-    info: BenflixSettingsPageInfo,
-    modifier: Modifier = Modifier,
-) {
-    // Glowfin (S1): the same left list as Settings, showing the page you're on lit
-    Column(
-        modifier =
-            modifier
-                .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Deep)
-                .padding(start = SIDE_LIST_START, end = 14.dp, top = 20.dp),
-    ) {
-        // Polish round 4 L6: on the same left line as the Settings list this page came from
-        GlowfinPageHeading(stringResource(R.string.settings), Modifier.sideListHeading())
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(BenflixShapes.Card)
-                    .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Raise)
-                    .padding(start = 0.dp),
-        ) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(44.dp)
-                    .background(com.github.damontecres.wholphin.ui.theme.Glowfin.Aqua),
-            )
-            Text(
-                text = stringResource(info.title),
-                fontSize = BenflixType.body,
-                fontWeight = FontWeight.Medium,
-                color = com.github.damontecres.wholphin.ui.theme.Glowfin.Text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 11.dp, end = 12.dp),
-            )
-        }
-        Text(
-            text = stringResource(info.hint),
-            fontSize = BenflixType.small,
-            color = com.github.damontecres.wholphin.ui.theme.Glowfin.Dim,
-            modifier = Modifier.padding(start = SIDE_LIST_WORDS, top = 12.dp, end = 8.dp),
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = stringResource(R.string.benflix_settings_back_hint),
-            fontSize = BenflixType.small,
-            color =
-                com.github.damontecres.wholphin.ui.theme.Glowfin.Dim
-                    .copy(alpha = 0.8f),
-            modifier = Modifier.padding(start = SIDE_LIST_WORDS, end = 8.dp),
-        )
     }
 }

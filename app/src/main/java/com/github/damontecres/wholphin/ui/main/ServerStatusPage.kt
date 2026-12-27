@@ -67,6 +67,8 @@ import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.door.DOOR_HOME
 import com.github.damontecres.wholphin.ui.door.DoorSection
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
+import com.github.damontecres.wholphin.ui.nav.MeFrame
+import com.github.damontecres.wholphin.ui.nav.MeSpot
 import com.github.damontecres.wholphin.ui.preferences.FindBox
 import com.github.damontecres.wholphin.ui.preferences.GlowfinPageHeading
 import com.github.damontecres.wholphin.ui.preferences.StringInput
@@ -1194,6 +1196,22 @@ fun ServerStatusPage(
         if (found.isNotEmpty()) item(key = "found-lines") { lineRows(found, true) }
     }
 
+    val needs = healthNeeds + signinNeeds + requestNeeds
+    val mostRows: @Composable (FocusRequester) -> Unit = { first ->
+        ServerMostRows(
+            watching = watching?.map { it.who }?.distinct(),
+            streams = watching?.size ?: 0,
+            onScan = { viewModel.scan(null) },
+            onOpen = { line ->
+                openLineNow(line)
+                lastKey = MOST + line.key
+            },
+            onRestart = { askRestart = true },
+            firstFocus = first,
+            focusOf = focusOf,
+        )
+    }
+
     val content: LazyListScope.() -> Unit = content@{
         if (!isAdmin) {
             item(key = "server-header") {
@@ -1217,7 +1235,6 @@ fun ServerStatusPage(
             partPage(part)
             return@content
         }
-        if (isTv) item(key = "page-name") { GlowfinPageHeading("Server", Modifier.offset(x = (-8).dp)) }
         // D4 "Find a tool": what it found, and nothing else until you press Back
         val find: LazyListScope.() -> Unit = {
             item(key = "find") { FindBox(query = query, onClick = { showFind = true }, hint = "Find a tool") }
@@ -1228,26 +1245,11 @@ fun ServerStatusPage(
             return@content
         }
         // New UI 5: one big line, what needs you, the things you do most, then every page under its heading
-        val needs = healthNeeds + signinNeeds + requestNeeds
         item(key = "server-top") { ServerStatusLine(bannerLight, bannerReason, statusWords, refreshAll, needs.size) }
         hb?.let { harborAlertItem(it.alerts) }
         setupNeed?.let { need -> item(key = "setup-card") { ServerSetupCard(need) } }
         needsYouItems(needs)
-        item(key = "most") {
-            ServerMostRows(
-                watching = watching?.map { it.who }?.distinct(),
-                streams = watching?.size ?: 0,
-                onScan = { viewModel.scan(null) },
-                onOpen = { line ->
-                    openLineNow(line)
-                    lastKey = MOST + line.key
-                },
-                onRestart = { askRestart = true },
-                firstFocus = listFocus,
-                focusOf = focusOf,
-            )
-        }
-        if (isTv) item(key = "glance") { ServerGlanceTiles(glance, short = true) }
+        item(key = "most") { mostRows(listFocus) }
         hb?.let { harborComingItems(it.coming) }
         item(key = "rest-name") { ServerRowName("Everything else") }
         find()
@@ -1294,21 +1296,59 @@ fun ServerStatusPage(
         if (!listFocus.tryRequestFocus()) contentFocus.tryRequestFocus()
     }
     if (isTv) {
-        // An open tool or part gets the whole width; the list stops before its lines get too long to read across
-        val listing = isAdmin && openKey == null
-        Box(modifier.fillMaxSize().glowfinDimmedPage()) {
-            key(listing) {
-                LazyColumn(
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(if (listing) 4.dp else 10.dp),
-                    contentPadding = PaddingValues(start = BenflixSpace.tvEdge, end = 28.dp, top = top + 8.dp, bottom = 48.dp),
-                    modifier =
-                        (if (listing) Modifier.widthIn(max = LIST_WIDTH) else Modifier)
-                            .fillMaxSize()
-                            .focusRequester(contentFocus)
-                            .focusRestorer(),
-                    content = content,
+        // Light Trails (Ben approved 2026-12-23): the words along the top stay on every page here. The list is
+        // ServerBoard; an open tool or part gets the whole width under the words.
+        MeFrame(
+            here = MeSpot.SERVER,
+            modifier = modifier,
+            findWord = if (isAdmin) "Find a tool" else null,
+            onFind = { showFind = true },
+            ownStart = true,
+        ) {
+            if (isAdmin && openKey == null) {
+                ServerBoard(
+                    now =
+                        DashboardNow(
+                            tiles = glance,
+                            needs = needs,
+                            alerts = hb?.alerts.orEmpty(),
+                            coming = hb?.coming.orEmpty(),
+                            calmWords = if (header == null) "Checking everything…" else "Tower is fine. Nothing needs you",
+                            fresh = statusWords,
+                            setupCard = setupNeed?.let { need -> { ServerSetupCard(need) } },
+                            most = { mostRows(remember { FocusRequester() }) },
+                        ),
+                    query = query,
+                    listState = listState,
+                    status = lineStatus,
+                    onOpen = openLineNow,
+                    onHealth = openHealth,
+                    onDownloads = { openTool(ServerTool.DOWNLOADS) },
+                    onRefresh = refreshAll,
+                    onAll = {
+                        query = ""
+                        backToList++
+                    },
+                    firstFocus = listFocus,
+                    focusOf = focusOf,
+                    modifier = Modifier.background(com.github.damontecres.wholphin.ui.theme.Glowfin.Ink).padding(top = top),
                 )
+            } else {
+                Box(Modifier.fillMaxSize().glowfinDimmedPage()) {
+                    LazyColumn(
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(start = BenflixSpace.tvEdge, end = 28.dp, top = 8.dp, bottom = 48.dp),
+                        // (it starts under the words, so nothing scrolls through them)
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = top)
+                                .focusRequester(contentFocus)
+                                .focusRestorer(),
+                        content = content,
+                    )
+                }
             }
         }
     } else {
@@ -1338,6 +1378,8 @@ fun ServerStatusPage(
                 ),
             onSave = {
                 showFind = false
+                // (Find a tool is also there while a tool is open)
+                openKey = null
                 query = it.trim()
             },
             onDismissRequest = { showFind = false },
@@ -1423,9 +1465,6 @@ fun ServerStatusPage(
         )
     }
 }
-
-/** TV: how wide the list gets, with its edges */
-private val LIST_WIDTH = 820.dp
 
 private const val MANY_PROBLEMS = 3
 private const val FIRST_FOCUS_MS = 200L

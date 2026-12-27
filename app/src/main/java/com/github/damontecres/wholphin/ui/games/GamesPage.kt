@@ -504,6 +504,29 @@ fun GamesPage(
             // Glowfin new look: the big cover top is for the TV remote only; tablets land on the rows too
             val showTop = isTv && withTop
             HereBack(here)
+            // Scores: every game, who leads it and your place, all time
+            val boardGames =
+                remember(board, tab) {
+                    if (tab != TAB_SCORES || KidsMode.isActive) {
+                        emptyList()
+                    } else {
+                        MovieGame.entries.filter { it.boardKey != null && it.visibleNow(false) }.map { g ->
+                            BoardGame(
+                                g.boardKey!!,
+                                g.title,
+                                { viewModel.navigationManager.navigateTo(Destination.GameInfo("movie:${g.name}")) },
+                                viewModel.bestExtra(g.boardKey),
+                                g.name,
+                            )
+                        }
+                    }
+                }
+            val myName = remember { viewModel.myBoardName() }
+            // Light Trails (Ben approved 2026-12-23): on a TV it is one list of its own
+            if (isTv && tab == TAB_SCORES) {
+                ScoresBoard(boardGames, board, myName, focusRequester, inner.padding(top = top))
+                return@DoorFrame
+            }
             Column(modifier = inner.fillMaxSize().padding(top = if (showTop) 0.dp else top).onFirstUserMove { userMoved = true }) {
                 if (showTop) {
                     val first = recent.firstOrNull()?.let { refPreview(it.first, it.second) }
@@ -890,22 +913,6 @@ fun GamesPage(
                             }
                             // Scores: every game, its top 3 and your place, all time
                             if (tab == TAB_SCORES) {
-                                val boardGames =
-                                    remember(board) {
-                                        if (KidsMode.isActive) {
-                                            emptyList()
-                                        } else {
-                                            MovieGame.entries.filter { it.boardKey != null && it.visibleNow(false) }.map { g ->
-                                                BoardGame(
-                                                    g.boardKey!!,
-                                                    g.title,
-                                                    { viewModel.navigationManager.navigateTo(Destination.GameInfo("movie:${g.name}")) },
-                                                    viewModel.bestExtra(g.boardKey),
-                                                )
-                                            }
-                                        }
-                                    }
-                                val myName = remember { viewModel.myBoardName() }
                                 LeaderboardRow(games = boardGames, board = board, myName = myName, isTv = isTv, onFocus = onFocus)
                             }
                             if (tab == TAB_CONSOLES && library != LibraryState.Hidden) {

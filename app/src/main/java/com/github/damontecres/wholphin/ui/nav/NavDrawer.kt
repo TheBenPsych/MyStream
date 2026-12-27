@@ -751,20 +751,27 @@ fun NavDrawer(
                 minutesWatched = minutes,
                 items = it,
                 onSwitchProfile = onSwitchProfile,
+                isAdmin = menuViewModel.isAdmin,
+                serverNeedsYou = serverAlert,
+                updateReady = updateAlert,
+                go = { nav.replaceTop(it) },
             )
         }
     val snapScope = rememberCoroutineScope()
     val openMe: () -> Unit = {
         menuViewModel.load()
         MeFocus.picks++
-        if (destination !is Destination.Me) {
+        // Light Trails: on a TV your picture opens My watching, with the words for Settings, Server, Help and Update above it
+        if (isTv && destination.isMePage()) {
+            if (destination !is Destination.MyBenflix) nav.replaceTop(Destination.MyBenflix)
+        } else if (destination !is Destination.Me) {
             // Report this page (R1 R2, Ben 2026-12-18): the picture and the place are kept before the Me page opens,
             // so Report this page there is about the page you came from
             val from = reportWhere(destination)
             snapScope.launch {
                 com.github.damontecres.wholphin.util.ScreenSnap
                     .hold(where = from)
-                viewModel.navigationManager.navigateTo(Destination.Me)
+                if (isTv) nav.navigateToFromDrawer(Destination.MyBenflix) else nav.navigateTo(Destination.Me)
             }
         }
     }
@@ -913,8 +920,8 @@ fun NavDrawer(
                                     .weight(1f)
                                     .fillMaxWidth()
                                     .padding(
-                                        start = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 16.dp,
-                                        end = if (destination.fullBleed() && destination !is Destination.Requests) 0.dp else 8.dp,
+                                        start = if (destination.ownPhoneEdges()) 0.dp else 16.dp,
+                                        end = if (destination.ownPhoneEdges()) 0.dp else 8.dp,
                                     ),
                         )
                         // Benflix music: a slim bar along the bottom while music plays
@@ -1007,7 +1014,9 @@ fun NavDrawer(
         }
         return
     }
-    val underBar = destination.underTopBar()
+    // (Light Trails, TV: the pages behind your picture have words in the clock's row too)
+    val lightMe = isTv && destination.isMePage()
+    val underBar = destination.underTopBar() || lightMe
     // Benflix remote shortcuts (hold Back for Home, Play plays, Search, page jumps)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val shortcutScope = rememberCoroutineScope()
@@ -1087,7 +1096,7 @@ fun NavDrawer(
             onAnime = { goPlace(BenflixDoor.ANIME, com.github.damontecres.wholphin.ui.door.DOOR_HOME) },
             onMe = openMe,
             updateReady = updateAlert && !kids,
-            onUpdate = { nav.navigateTo(Destination.UpdateApp) },
+            onUpdate = { fromMenu(Destination.UpdateApp) },
             isTop = { nav.backStack.lastOrNull() == destination },
         )
     val pushPx = with(androidx.compose.ui.platform.LocalDensity.current) { railPush(easy).toPx() }
@@ -1173,6 +1182,7 @@ fun NavDrawer(
             CompositionLocalProvider(
                 LocalRailBleed provides if (alwaysOpen) 0.dp else railWidth,
                 LocalRailPush provides railPushNow,
+                LocalMeModel provides meModel,
             ) {
                 if (downloadsOpen) {
                     com.github.damontecres.wholphin.ui.downloads.DownloadsPage(
@@ -1197,7 +1207,7 @@ fun NavDrawer(
                                             .focusRequester(pageEntry)
                                             .padding(
                                                 start = pageStart(destination, isTv),
-                                                end = if (destination.fullBleed()) 0.dp else 16.dp,
+                                                end = if (destination.fullBleed() || lightMe) 0.dp else 16.dp,
                                             ),
                                 )
                             }
@@ -1318,7 +1328,7 @@ internal fun reportWhere(destination: Destination): String {
                 "Server"
             }
 
-            is Destination.UpdateApp -> {
+            is Destination.UpdateApp, is Destination.Help -> {
                 "Help and updates"
             }
 
@@ -1356,7 +1366,7 @@ private fun pageStart(
     destination: Destination,
     isTv: Boolean,
 ) = when {
-    destination.fullBleed() || destination is Destination.Requests -> 0.dp
+    destination.fullBleed() || destination is Destination.Requests || (isTv && destination.isMePage()) -> 0.dp
 
     // Seen on the robot's TV pictures (2026-12-15): Settings, Help and Me set their own left edge, and with
     // [PAGE_START] on top their words sat 24 to 40 dp right of the left line every other page keeps
@@ -1364,6 +1374,9 @@ private fun pageStart(
 
     else -> PAGE_START
 }
+
+/** Phones: the pages that keep their own room at the sides */
+private fun Destination.ownPhoneEdges() = (fullBleed() && this !is Destination.Requests) || this is Destination.UpdateApp
 
 internal fun Destination.setsOwnLeftLine() =
     this is Destination.Me ||

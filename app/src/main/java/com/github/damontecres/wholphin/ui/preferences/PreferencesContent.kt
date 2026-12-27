@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,9 +68,13 @@ import com.github.damontecres.wholphin.services.SeerrConnectionStatus
 import com.github.damontecres.wholphin.services.SpeedStats
 import com.github.damontecres.wholphin.services.UpdateChecker
 import com.github.damontecres.wholphin.services.isUpdateFor
+import com.github.damontecres.wholphin.ui.components.BoardAct
+import com.github.damontecres.wholphin.ui.components.BoardHead
+import com.github.damontecres.wholphin.ui.components.BoardRow
 import com.github.damontecres.wholphin.ui.components.ConfirmDialog
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingSpinner
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import com.github.damontecres.wholphin.ui.components.ScrollableDialog
 import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.indexOfFirstOrNull
@@ -116,6 +121,8 @@ fun PreferencesContent(
     // then every group folded; or, while something is typed in "Find a setting", the settings that match
     hostedFolds: List<SettingsFold>? = null,
     hostedQuery: String? = null,
+    /** Light Trails, TV: every group is open in one list, and this tells the page around it which one the remote is in */
+    board: SettingsBoard? = null,
 ) {
     val hosted = hostedFolds != null || hostedQuery != null
     // The groups that are open (by their name), so they are still open when you come back from a setting's own page
@@ -128,7 +135,7 @@ fun PreferencesContent(
     val lastFocusRequester = remember { FocusRequester() }
 
     var focusedIndex by rememberSaveable { mutableStateOf(Pair(0, 0)) }
-    val state = rememberLazyListState()
+    val state = board?.list ?: rememberLazyListState()
     var preferences by remember { mutableStateOf(initialPreferences) }
     val currentUser by viewModel.currentUser.collectAsState()
     var showPinFlow by remember { mutableStateOf(false) }
@@ -248,19 +255,50 @@ fun PreferencesContent(
                 }
             }
         }
+    // The other way round: each of the list's groups' fold, and the last group of each fold
+    val foldOf = remember(folds) { folds.orEmpty().flatMap { fold -> fold.groups.map { fold } } }
+    val foldEnd = remember(foldOf) { foldOf.withIndex().associate { (i, fold) -> fold.title to i } }
     val prefList =
         when (preferenceScreenOption) {
-            PreferenceScreenOption.BASIC -> searchResults ?: folds?.flatMap { it.shownGroups(it.title in openFolds) } ?: basicPreferences
-            PreferenceScreenOption.ADVANCED -> advancedPreferences
-            PreferenceScreenOption.EXO_PLAYER -> ExoPlayerPreferences
-            PreferenceScreenOption.MPV -> MpvPreferences
-            PreferenceScreenOption.SCREENSAVER -> screensaverPreferences
-            PreferenceScreenOption.SKIP_SEGMENTS -> SkipSegmentPreferences
-            PreferenceScreenOption.EXPERIMENTAL -> experimentalPreferences
-            PreferenceScreenOption.HDR_FORMATS -> HdrFormatPreferences
+            PreferenceScreenOption.BASIC -> {
+                searchResults ?: folds?.flatMap { it.shownGroups(board != null || it.title in openFolds) }
+                    ?: basicPreferences
+            }
+
+            PreferenceScreenOption.ADVANCED -> {
+                advancedPreferences
+            }
+
+            PreferenceScreenOption.EXO_PLAYER -> {
+                ExoPlayerPreferences
+            }
+
+            PreferenceScreenOption.MPV -> {
+                MpvPreferences
+            }
+
+            PreferenceScreenOption.SCREENSAVER -> {
+                screensaverPreferences
+            }
+
+            PreferenceScreenOption.SKIP_SEGMENTS -> {
+                SkipSegmentPreferences
+            }
+
+            PreferenceScreenOption.EXPERIMENTAL -> {
+                experimentalPreferences
+            }
+
+            PreferenceScreenOption.HDR_FORMATS -> {
+                HdrFormatPreferences
+            }
         }
     // Behind the scenes holds several groups, which keep their small grey names
     val severalGroups = folds.orEmpty().filter { it.groups.size > 1 }.flatMap { it.groups }
+
+    if (board != null && folds != null) {
+        SideEffect { board.counts = folds.associate { it.title to it.count(preferences, ::isShown) } }
+    }
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -305,7 +343,7 @@ fun PreferencesContent(
         }
         Column {
             // Benflix: big Benflix-font title on every settings page
-            if (folds == null) {
+            if (folds == null && LocalBoardFoot.current == null) {
                 BenflixSettingsTitle(
                     text =
                         if (hosted) {
@@ -319,11 +357,21 @@ fun PreferencesContent(
                 state = state,
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = if (LocalBoardFoot.current != null) PaddingValues(bottom = 8.dp) else PaddingValues(16.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                // (counted, so a group on the left knows which line it starts at)
+                var at = 0
+
+                fun line(
+                    key: Any? = null,
+                    content: @Composable () -> Unit,
+                ) {
+                    at++
+                    item(key = key) { content() }
+                }
                 serverVersionMessage?.let { message ->
-                    item {
+                    line {
                         ListItem(
                             selected = false,
                             enabled = true,
@@ -337,7 +385,7 @@ fun PreferencesContent(
                     }
                 }
                 if (showUpdate) {
-                    item {
+                    line {
                         val interactionSource = remember { MutableInteractionSource() }
                         val focused = interactionSource.collectIsFocusedAsState().value
                         val updateFocusRequester = remember { FocusRequester() }
@@ -375,7 +423,7 @@ fun PreferencesContent(
                 }
 
                 if (showSearchBox) {
-                    item {
+                    line {
                         ClickPreference(
                             title = stringResource(R.string.benflix_settings_search),
                             onClick = { showSettingsSearch = true },
@@ -384,7 +432,7 @@ fun PreferencesContent(
                         )
                     }
                     if (searchResults != null && searchResults.first().preferences.isEmpty()) {
-                        item {
+                        line {
                             Text(
                                 text = stringResource(R.string.benflix_settings_no_results),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -395,15 +443,20 @@ fun PreferencesContent(
                 }
                 prefList.forEachIndexed { groupIndex, group ->
                     foldAt[groupIndex]?.let { fold ->
+                        if (board != null) {
+                            board.startOf[fold.title] = at
+                            line("fold-${fold.title}") { BoardHead(stringResource(fold.title)) }
+                            return@let
+                        }
                         // The first one is always open and has a heading; the next ones are lines that fold
                         if (fold.hint == null) {
-                            item(key = "fold-${fold.title}") { SettingsBigHeading(stringResource(fold.title)) }
+                            line("fold-${fold.title}") { SettingsBigHeading(stringResource(fold.title)) }
                             return@let
                         }
                         if (groupIndex == foldAt.keys.first { foldAt.getValue(it).hint != null }) {
-                            item(key = "fold-rest") { SettingsBigHeading(stringResource(R.string.benflix_settings_rest)) }
+                            line("fold-rest") { SettingsBigHeading(stringResource(R.string.benflix_settings_rest)) }
                         }
-                        item(key = "fold-${fold.title}") {
+                        line("fold-${fold.title}") {
                             val open = fold.title in openFolds
                             GlowfinListRow(
                                 label = stringResource(fold.title),
@@ -428,7 +481,7 @@ fun PreferencesContent(
                         ).filter { isShown(it) }
                     if (groupPreferences.isEmpty()) {
                         if (hosted && searchResults != null) {
-                            item {
+                            line {
                                 Text(
                                     text = stringResource(R.string.benflix_settings_no_results),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -441,26 +494,52 @@ fun PreferencesContent(
                     // Benflix: a small grey heading between groups, only when a page has more than one
                     val named = if (folds == null) !hosted && prefList.size > 1 else group in severalGroups
                     if (named) {
-                        item {
-                            BenflixSettingsHeading(stringResource(group.title))
+                        line {
+                            if (LocalBoardFoot.current != null) {
+                                BoardHead(stringResource(group.title))
+                            } else {
+                                BenflixSettingsHeading(stringResource(group.title))
+                            }
                         }
                     }
                     groupPreferences.forEachIndexed { prefIndex, pref ->
                         pref as AppPreference<AppPreferences, Any>
                         // The soundbar switch lives in the player too; here it sits with the settings changed most
                         if (isTv && folds != null && groupIndex == 0 && pref == AppPreference.AutoPlayNextUp) {
-                            item(key = "surround") { SurroundRow(benflixSettingCard()) }
+                            line("surround") {
+                                SurroundRow(
+                                    benflixSettingCard().then(
+                                        board?.let { Modifier.goesLeftTo(it.wordOf(folds.first().title)) } ?: Modifier,
+                                    ),
+                                )
+                            }
                         }
                         // (the Settings page has "Find a setting" above its first line, so Up doesn't jump to the end there)
                         val isFirst = !hosted && groupIndex == 0 && prefIndex == 0 && !showUpdate && !showSearchBox
                         val isLast =
                             !hosted && groupIndex == prefList.lastIndex && prefIndex == groupPreferences.lastIndex
-                        item(key = "set-$groupIndex-$prefIndex") {
+                        line("set-$groupIndex-$prefIndex") {
                             val interactionSource = remember { MutableInteractionSource() }
                             val focused = interactionSource.collectIsFocusedAsState().value
+                            val fold = foldOf.getOrNull(groupIndex)
                             val focusModifier =
                                 Modifier
-                                    .ifElse(
+                                    .then(
+                                        when {
+                                            board == null || fold == null -> {
+                                                Modifier
+                                            }
+
+                                            // (from the left, Right goes to a group's first setting; Left goes back to its name)
+                                            prefIndex == 0 && foldAt[groupIndex] === fold -> {
+                                                Modifier.focusRequester(board.firstOf(fold.title)).goesLeftTo(board.wordOf(fold.title))
+                                            }
+
+                                            else -> {
+                                                Modifier.goesLeftTo(board.wordOf(fold.title))
+                                            }
+                                        },
+                                    ).ifElse(
                                         groupIndex == focusedIndex.first && prefIndex == focusedIndex.second,
                                         Modifier.focusRequester(focusRequester),
                                     ).lazyListWrapScrolling(
@@ -476,6 +555,7 @@ fun PreferencesContent(
                             LaunchedEffect(focused) {
                                 if (focused) {
                                     focusedIndex = Pair(groupIndex, prefIndex)
+                                    if (fold != null) board?.here = fold.title
                                     if (movementSounds) playOnClickSound(context)
                                     onFocus.invoke(groupIndex, prefIndex)
                                 }
@@ -484,7 +564,7 @@ fun PreferencesContent(
                             val greyWhy = GreyedSettings.why(pref, preferences)
                             if (greyWhy != null) {
                                 Box(modifier = cardModifier) { GreyedSetting(stringResource(pref.title), greyWhy) }
-                                return@item
+                                return@line
                             }
                             Box(modifier = cardModifier) {
                                 when (pref) {
@@ -1005,6 +1085,21 @@ fun PreferencesContent(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                    val ends = foldOf.getOrNull(groupIndex)?.takeIf { groupIndex == foldEnd[it.title] }
+                    if (board != null && ends != null) {
+                        board.moreIn[ends.title].orEmpty().forEach { more ->
+                            line("more-${more.title}") {
+                                BoardRow(
+                                    title = more.title,
+                                    value = null,
+                                    explain = more.explain,
+                                    onClick = more.onClick,
+                                    acts = listOf(BoardAct(more.act, onClick = more.onClick)),
+                                    modifier = Modifier.goesLeftTo(board.wordOf(ends.title)),
+                                )
                             }
                         }
                     }

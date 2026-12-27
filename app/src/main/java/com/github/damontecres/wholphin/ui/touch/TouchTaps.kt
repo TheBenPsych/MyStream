@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.window.DialogProperties
+import com.github.damontecres.wholphin.ui.components.LocalBoardFoot
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.window.Dialog as ComposeDialog
 
@@ -169,7 +171,10 @@ fun Dialog(
         Modifier
             .ignoreOkHeldFromBefore()
             .touchTaps(),
-    ) { content() }
+    ) {
+        // (a list inside a pop-up explains its own rows: the bottom of the page behind it is out of sight)
+        CompositionLocalProvider(LocalBoardFoot provides null) { content() }
+    }
 }
 
 /**
