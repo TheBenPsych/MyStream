@@ -292,7 +292,13 @@ private fun SetupScreen(
                 Act("go", "Set off"),
                 Act("trip", "Trip", tripWords[vm.draftLength].orEmpty()),
                 if (vm.kids) null else Act("level", "Level", levelWords[vm.draftDifficulty].orEmpty()),
-                Act("pet", "Pet", s.names.pets.firstOrNull { it.id == vm.draftPet }?.name ?: "None"),
+                Act(
+                    "pet",
+                    "Pet",
+                    s.names.pets
+                        .firstOrNull { it.id == vm.draftPet }
+                        ?.name ?: "None",
+                ),
                 Act("cart", "Cart", cartWords[vm.draftCart].orEmpty()),
             )
         } else {
@@ -300,7 +306,14 @@ private fun SetupScreen(
                 Act("look", "New look"),
                 Act("folk", "They are", folkName[who.folk].orEmpty()),
                 Act("skill", "Good at", EmberSkills[who.role]?.first.orEmpty()),
-                Act("trait", "Always", who.traits.firstOrNull()?.let { s.trait(it)?.name }.orEmpty()),
+                Act(
+                    "trait",
+                    "Always",
+                    who.traits
+                        .firstOrNull()
+                        ?.let { s.trait(it)?.name }
+                        .orEmpty(),
+                ),
                 if (who.plays || vm.draft.size < 2) null else Act("home", "Leave them home"),
                 Act("ok", "That's them"),
             )

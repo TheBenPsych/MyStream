@@ -753,7 +753,7 @@ private fun StopPicks(
                     e.state.items
                         .distinct()
                         .map { Act("with:$it", (e.story.item(it)?.name ?: it).replaceFirstChar { c -> c.uppercase() }) } +
-                        Act("back", "Never mind")
+                    Act("back", "Never mind")
             }
 
             Step.CAST -> {
@@ -835,7 +835,13 @@ private fun MarketPicks(
         active,
         page = "market",
         columns = 3,
-        onLit = { act -> about = e.story.item(act.id.removePrefix("buy:"))?.desc.orEmpty() },
+        onLit = { act ->
+            about =
+                e.story
+                    .item(act.id.removePrefix("buy:"))
+                    ?.desc
+                    .orEmpty()
+        },
     ) { act ->
         about = ""
         if (act.id.startsWith("sell:")) vm.sell(act.id.removePrefix("sell:")) else vm.doAction(act.id)

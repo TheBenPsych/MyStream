@@ -212,7 +212,9 @@ object EmberSimulator {
                             results.map { it.events }.average(),
                         )} stops ${"%.1f".format(results.map { it.stops }.average())} " +
                         "score ${results.map { it.score }.average().toInt()} party ${"%.1f".format(results.map { it.party }.average())} " +
-                        "someone left ${results.count { it.party < 4 } * 100 / runs}% hatched ${results.count { it.hatched } * 100 / runs}% " +
+                        "someone left ${results.count {
+                            it.party < 4
+                        } * 100 / runs}% hatched ${results.count { it.hatched } * 100 / runs}% " +
                         "quiet ${results.sumOf { it.quietDays } * 100 / results.sumOf { it.roadDays }}% of road days",
                 )
                 sb.appendLine("   " + endings.joinToString { "${it.key} ${it.value * 100 / runs}%" })

@@ -127,13 +127,39 @@ class EmberRoadTest {
     @Test
     fun beingGoodAtSomethingHelps() {
         val e = EmberEngine.newRun(story, RunSetup(four("healer", "bard"), "healer", null, seed = 5))
-        val riddle = story.events.flatMap { it.choices }.mapNotNull { it.roll }.first { (it.bonus["role:bard"] ?: 0) > 0 && it.chance <= 50 }
+        val riddle =
+            story.events
+                .flatMap { it.choices }
+                .mapNotNull { it.roll }
+                .first { (it.bonus["role:bard"] ?: 0) > 0 && it.chance <= 50 }
         val before = e.rollChance(riddle)
         e.camp()
         e.leaveCamp()
         assertEquals("P1", e.decider.name)
         assertTrue(e.deciderHelps(riddle))
         assertTrue(e.rollChance(riddle) > before)
+    }
+
+    @Test
+    fun aTripSavedByTheOldVersionCarriesOn() {
+        // Written before turns, Ember's help and company were saved. Amy had already gone home.
+        val old =
+            """
+            {"setup":{"members":[{"name":"Ben","folk":"human","traits":["brave"],"leader":true}],"role":"healer","pet":"owl","seed":42},
+            "rng":42,"day":6,"food":40,"gold":12,"hatchIn":21,"route":["hearthvale"],"miles":10,
+            "members":[{"name":"Ben","folk":"human","traits":["brave"],"leader":true,"role":"healer"},
+            {"name":"Amy","folk":"elf","traits":["lucky"],"health":0,"gone":true,"goneWhy":"lost hope and went home","role":"bard"},
+            {"name":"Theo","folk":"dwarf","traits":["lucky"],"role":"ranger"}]}
+            """.trimIndent()
+        val e = EmberEngine(story, EmberJson.decodeFromString(RunState.serializer(), old))
+        assertEquals("Ben", e.decider.name)
+        e.camp()
+        e.leaveCamp()
+        assertEquals("Theo", e.decider.name)
+        e.travel()
+        assertTrue(e.state.day > 6)
+        assertTrue(e.state.miles > 10)
+        assertEquals(e.state, EmberJson.decodeFromString(RunState.serializer(), EmberJson.encodeToString(RunState.serializer(), e.state)))
     }
 
     @Test

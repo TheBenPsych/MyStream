@@ -557,7 +557,9 @@ class EmberViewModel
                 when {
                     // The place tells about itself
                     e.state.phase == Phase.STOP -> null
+
                     marks.isEmpty() -> shown
+
                     else -> shown.copy(text = (shown.text + "\n" + marks.joinToString("\n")).trim())
                 }
             changed()
