@@ -29,12 +29,14 @@ import com.github.damontecres.wholphin.ui.detail.discover.str
 import com.github.damontecres.wholphin.ui.formatBytes
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.toLocalDate
+import com.github.damontecres.wholphin.util.WholphinDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -164,6 +166,64 @@ class SeerrService
                     ),
                 )
             }
+
+        /**
+         * One Search (Ben 2026-12-26: porn and hentai stay out "unless they search for it"): the titles the movie
+         * database keeps apart as porn. Angler hands them out only when asked for them; Seerr doesn't know the
+         * question, which is the same as finding nothing. The caller keeps only the very name that was typed.
+         */
+        suspend fun explicitCalled(name: String): List<DiscoverItem> =
+            withContext(WholphinDispatchers.IO) {
+                val words =
+                    java.net.URLEncoder
+                        .encode(name, "UTF-8")
+                        .replace("+", "%20")
+                val text = api.getRaw("/search?query=$words&page=1&includeAdult=true") ?: return@withContext emptyList()
+                (Json.parseToJsonElement(text).jsonObject["results"] as? JsonArray)
+                    .orEmpty()
+                    .mapNotNull { it as? JsonObject }
+                    .filter { it["adult"].str() == "true" }
+                    .mapNotNull { found ->
+                        val type = SeerrItemType.fromString(found["mediaType"].str())
+                        val status = ((found["mediaInfo"] as? JsonObject)?.get("status")).str()?.toIntOrNull()
+                        DiscoverItem(
+                            id = found["id"].str()?.toIntOrNull() ?: return@mapNotNull null,
+                            type = type,
+                            title = found["title"].str() ?: found["name"].str(),
+                            subtitle = null,
+                            overview = found["overview"].str(),
+                            availability = SeerrAvailability.from(status) ?: SeerrAvailability.UNKNOWN,
+                            releaseDate = toLocalDate(found["releaseDate"].str() ?: found["firstAirDate"].str()),
+                            posterUrl = createImageUrl(ImageType.PRIMARY, found["posterPath"].str(), null),
+                            backDropUrl = null,
+                            logoUrl = null,
+                            jellyfinItemId = null,
+                            explicit = true,
+                        )
+                    }
+            }
+
+        /** Titles like one that isn't on Glowfin, for the row under a search for it */
+        suspend fun like(item: DiscoverItem): List<DiscoverItem> =
+            when (item.type) {
+                SeerrItemType.MOVIE -> {
+                    api.moviesApi
+                        .movieMovieIdRecommendationsGet(movieId = item.id, page = 1)
+                        .results
+                        ?.map { createDiscoverItem(it) }
+                }
+
+                SeerrItemType.TV -> {
+                    api.tvApi
+                        .tvTvIdRecommendationsGet(tvId = item.id, page = 1)
+                        .results
+                        ?.map { createDiscoverItem(it) }
+                }
+
+                else -> {
+                    null
+                }
+            }.orEmpty().filter { it.posterUrl != null && it.availability != SeerrAvailability.AVAILABLE }
 
         suspend fun discoverTv(page: Int = 1): List<DiscoverItem> =
             api.searchApi
@@ -732,6 +792,7 @@ class SeerrService
                 popularity = search.popularity?.toString()?.toDoubleOrNull(),
                 country = search.originCountry?.firstOrNull(),
                 english = search.originalLanguage == null || search.originalLanguage == "en",
+                explicit = search.adult == true,
             )
 
         suspend fun createDiscoverItem(credit: CreditCast): DiscoverItem =
