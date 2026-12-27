@@ -4,66 +4,11 @@
 "use strict";
 (() => {
   const css = `
-  .tb-wrap{width:100%;max-height:100%;max-width:1100px;padding:8px 16px 20px;display:flex;gap:28px;align-items:center;align-content:safe center;justify-content:center;flex-wrap:wrap;overflow-y:auto;box-sizing:border-box}
-  .tb-side{flex:1 1 240px;max-width:340px;display:flex;flex-direction:column;gap:10px}
-  .tb-side h2{margin:0;font-size:26px}
-  .tb-tag{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:2px solid transparent}
-  .tb-tag.on{background:rgba(255,255,255,.1);border-color:var(--c)}
-  .tb-tag i{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
-  .tb-tag small{display:block;color:var(--ink2)}
-  .tb-say{font-weight:600}.tb-say.bad{color:#F87171}
-  .tb-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(76vh,100%,760px);aspect-ratio:1;box-sizing:border-box;border:6px solid var(--pg3);border-radius:6px;user-select:none}
-  .tb-sq{position:relative;display:grid;place-items:center;cursor:pointer}
-  .tb-sq.l{background:#C9D3EC}.tb-sq.d{background:#3B5A8C}
-  .tb-sq.last::before{content:"";position:absolute;inset:0;background:rgba(255,216,74,.3)}
-  .tb-sq.pick::before{content:"";position:absolute;inset:0;background:rgba(255,216,74,.6)}
-  .tb-sq.check{background:#E2607A}
-  .tb-sq.cur::after{content:"";position:absolute;inset:0;border:4px solid #fff}
-  .tb-dot{position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.35);z-index:2}
-  .tb-pc{position:relative;width:78%;height:78%;border-radius:50%;border:3px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:min(4vh,5vw,38px);color:#14172B;z-index:1}
-  .tb-cp{position:relative;z-index:1;font-size:min(6.6vh,8vw,66px);line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
-  .tb-cp.w{color:#fff;text-shadow:0 0 4px #000,0 0 2px #000}.tb-cp.b{color:#14172B;text-shadow:0 0 3px rgba(255,255,255,.5)}
-  .tb-four{display:flex;flex-direction:column;gap:6px;user-select:none;width:min(84vh,100%,680px)}
-  .tb-four .fr-top,.tb-four .row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.tb-four .fr-top{padding:0 6px}
-  .tb-four .frame{background:#2346A8;border-radius:16px;padding:6px}
-  .tb-four .cell{aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
-  .tb-four .cell i{width:80%;height:80%;border-radius:50%;background:#0B0D1A}
-  html.calm .tb-four .row .cell i:not(.p1):not(.p2){background:#000}
-  .tb-four .cell i.p1{background:#3FE0E8}.tb-four .cell i.p2{background:#FFC94D}.tb-four .cell i.win{box-shadow:0 0 0 4px #fff}
-  .tb-four .fr-top .cell i{background:transparent}.tb-four .fr-top .cell.cur i{background:var(--c)}
-  .tb-dice{display:flex;gap:min(12px,2.4vw);justify-content:center}
-  .tb-die{width:min(10vh,14vw,76px);aspect-ratio:1;border-radius:18%;background:#fff;box-sizing:border-box;cursor:pointer;position:relative;flex:none}
-  .tb-die b{position:absolute;width:19%;height:19%;border-radius:50%;transform:translate(-50%,-50%);background:#14172B}
-  .tb-die.kept{background:#FFF3C4;box-shadow:0 0 0 4px #FFC94D}.tb-die.blank{opacity:.35}.tb-die.cur{outline:4px solid #3FE0E8;outline-offset:2px}
-  .tb-die.kept::after{content:"Kept";position:absolute;bottom:-22px;left:0;right:0;text-align:center;color:#FFC94D;font-size:13px;font-weight:700}
-  .tb-roll{margin-top:22px}.tb-roll.cur{box-shadow:0 0 0 3px #3FE0E8}
-  .tb-sheet{border-collapse:collapse;background:var(--pg2);border-radius:12px;font-size:clamp(14px,1.9vh,17px)}
-  .tb-sheet td,.tb-sheet th{padding:clamp(4px,.7vh,7px) 12px;text-align:left;white-space:nowrap}
-  .tb-sheet tr.box{cursor:pointer}.tb-sheet tr.box:hover,.tb-sheet tr.cur{background:rgba(255,255,255,.18)}
-  .tb-sheet th.on{color:#3FE0E8}.tb-sheet .pv{color:rgba(255,201,77,.85)}.tb-sheet .dim{color:var(--ink2)}
-  .tb-sol{background:#0F4A56;border-radius:14px;padding:12px;user-select:none;width:min(100%,1040px,max(420px,112vh))}
-  html.calm .tb-sol{background:#0D2A1F}
-  .tb-solbar{display:flex;gap:12px;align-items:center;width:min(100%,1040px,max(420px,112vh))}
-  .tb-sol .tr,.tb-sol .cols{display:grid;grid-template-columns:repeat(7,1fr);gap:min(1.6vw,12px)}
-  .tb-sol .cols{margin-top:14px;min-height:50vh}
-  .tb-sol .col{position:relative;cursor:pointer}
-  .tb-card{container-type:inline-size;width:100%;aspect-ratio:5/7;border-radius:9%;background:#fff;position:relative;box-sizing:border-box;cursor:pointer;font-weight:700;color:#14172B}
-  .tb-card.red{color:#D7263D}.tb-card.back{background:linear-gradient(135deg,#1FA3B5,#233C8C);border:2px solid rgba(255,255,255,.5)}
-  .tb-card.empty{background:transparent;border:2px solid rgba(255,255,255,.28)}
-  .tb-card .r{position:absolute;left:8%;top:3%;font-size:min(2.6vw,20px);font-size:27cqw;line-height:1.15}.tb-card .s{position:absolute;inset:0;display:grid;place-items:center;font-size:min(5vw,38px);font-size:54cqw;padding-top:18%;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif}
-  .tb-card.pick{background:#FFF3C4;box-shadow:0 0 0 3px #FFD84A}.tb-card.cur{box-shadow:0 0 0 4px #3FE0E8}
-  .tb-sol .col .tb-card{position:absolute;left:0;right:0}
   .tb-setup{margin:auto;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;max-width:460px;padding:16px}
   .tb-setup .lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tb-setup h2,.tb-setup p{margin:0}.tb-setup .btn[data-a=go]{margin-top:8px}
   .tb-setup .lv .btn.on:not(:hover):not(:focus-visible){background:var(--raise);color:var(--aqua);box-shadow:inset 0 0 0 2px var(--aqua)}
   .tb-setup [data-a=go]{min-width:200px;justify-content:center}
   .tb-step{display:flex;align-items:center;justify-content:center;gap:12px}.tb-step b{min-width:28px;text-align:center;font-size:20px}
-  /* A finger has no marker to move, so nothing looks picked before you touch it */
-  html.touch .tb-sq.cur::after{content:none}html.touch .tb-card.cur:not(.pick),html.touch .tb-roll.cur{box-shadow:none}html.touch .tb-die.cur{outline:0}
-  @media (max-width:700px){
-    .tb-wrap{gap:14px;padding:4px 12px 14px}.tb-side{max-width:none;flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .tb-side>:not(.tb-tag){grid-column:1/-1}.tb-sheet td,.tb-sheet th{padding:2px 12px}.tb-side .tb-dice{margin-bottom:8px}.tb-side .tb-roll{justify-self:center;margin-top:12px}
-  }
   `;
   let styled = false;
   const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
@@ -467,8 +412,28 @@
 
   // ======================================================= screens
 
-  const tag = (name, color, on, extra) => `<div class="tb-tag${on ? " on" : ""}" style="--c:${color}"><i></i><div><b>${esc(name)}</b>${extra ? `<small>${esc(extra)}</small>` : ""}</div></div>`;
-  const P1 = "#3FE0E8", P2 = "#E2607A", GOLD = "#FFC94D";
+  // How the boards look (the app's BoardLook.kt): every board is one drawing, with something to press over each square
+  const CHESS = [null,
+    '<circle cx="50" cy="30" r="12.5"/><path d="M38 44H62L58 50C59 62 64 68 70 76H30C36 68 41 62 42 50Z"/><rect x="25" y="78" width="50" height="11" rx="4"/>',
+    '<path d="M37 12L45 20C62 20 74 34 74 56C74 65 72 71 71 76H33C33 62 47 57 48 46C42 50 37 50 33 55L25 58L19 50C24 42 27 34 33 27Z"/><rect x="24" y="78" width="52" height="11" rx="4"/>',
+    '<circle cx="50" cy="12.5" r="5"/><path d="M50 18C64 28 67 40 60 50H40C33 40 36 28 50 18Z"/><path d="M37 53H63L59 59C60 67 65 71 70 76H30C35 71 40 67 41 59Z"/><rect x="24" y="78" width="52" height="11" rx="4"/>',
+    '<path d="M28 16H38V24H45V16H55V24H62V16H72V36L64 43V66L71 76H29L36 66V43L28 36Z"/><rect x="24" y="78" width="52" height="11" rx="4"/>',
+    '<circle cx="24" cy="25" r="5"/><circle cx="41" cy="17" r="5"/><circle cx="59" cy="17" r="5"/><circle cx="76" cy="25" r="5"/><path d="M25 30L36 42L41 23L50 41L59 23L64 42L75 30L66 57H34Z"/><path d="M35 60H65L62 66C63 70 67 73 71 76H29C33 73 37 70 38 66Z"/><rect x="23" y="78" width="54" height="11" rx="4"/>',
+    '<path d="M46.5 6H53.5V12H60V19H53.5V27H46.5V19H40V12H46.5Z"/><path d="M50 31C56 24 76 25 75 40C74 49 67 53 66 58H34C33 53 26 49 25 40C24 25 44 24 50 31Z"/><path d="M34 61H66L63 67C64 71 67 73 71 76H29C33 73 36 71 37 67Z"/><rect x="23" y="78" width="54" height="11" rx="4"/>',
+  ];
+  const CHESS_NAMES = ["", "pawn", "knight", "bishop", "rook", "queen", "king"];
+  const LIGHTS = `<defs><linearGradient id="tbw" x2="1"><stop offset="0" stop-color="#d9c4ff"/><stop offset=".45" stop-color="#eef0ff"/><stop offset="1" stop-color="#b9f3f3"/></linearGradient><linearGradient id="tbk" x2="1"><stop offset="0" stop-color="#1a1138"/><stop offset="1" stop-color="#0c1230"/></linearGradient><linearGradient id="tbf" x2="1"><stop offset="0" stop-color="#3d2f9c"/><stop offset="1" stop-color="#27549f"/></linearGradient></defs>`;
+  const chessPiece = (p) => { const w = p > 0, k = Math.abs(p); return `<g transform="translate(5 3) scale(.9)" fill="url(#${w ? "tbw" : "tbk"})" stroke="${w ? "#565fae" : "#c39bff"}" stroke-width="${w ? 2.4 : 5}" stroke-linejoin="round" paint-order="stroke">${CHESS[k]}${k === 2 ? `<circle cx="42" cy="32" r="3" fill="${w ? "#3a3f7d" : "#dfe3ff"}" stroke="none"/>` : ""}</g>`; };
+  const checkersPiece = (p) => { const a = p > 0; return `<circle cx="50" cy="56" r="38.3" fill="${a ? "#1b6f86" : "#4a1d86"}"/><circle cx="50" cy="47.7" r="38.3" fill="${a ? "#58e6e0" : "#a964f5"}"/><circle cx="50" cy="47.7" r="26" fill="none" stroke="${a ? "#249aa6" : "#6c2cc0"}" stroke-width="4.6"/>${Math.abs(p) === 2 ? '<path transform="translate(50 50) scale(1.66)" d="M-9 6L-11 -7L-4.5 -1L0 -10L4.5 -1L11 -7L9 6Z" fill="#fff"/>' : ""}`; };
+  const disc = (who, x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${who === 1 ? "#58e6e0" : "#a964f5"}"/><circle cx="${x}" cy="${y}" r="${(r * 0.61).toFixed(1)}" fill="none" stroke="${who === 1 ? "#249aa6" : "#6c2cc0"}" stroke-width="5.9"/>`;
+  /** An 8 x 8 board. o = { last, goes, picked, cursor, check } */
+  const squares = (board, piece, o, label) => {
+    const xy = (sq) => [(sq & 7) * 100, (sq >> 3) * 100];
+    const ring = (sq, cls) => { const [x, y] = xy(sq); return `<rect class="${cls}" x="${x + 3.4}" y="${y + 3.4}" width="93.2" height="93.2" rx="10"/>`; };
+    return `<svg viewBox="0 0 800 800" role="img" aria-label="${label}">${LIGHTS}<clipPath id="tbc"><rect width="800" height="800" rx="16"/></clipPath><g clip-path="url(#tbc)">${board.map((_, sq) => { const [x, y] = xy(sq); return `<rect x="${x}" y="${y}" width="101" height="101" fill="${sq === o.check ? "#dc2f5b" : o.last.includes(sq) ? "#2f93b8" : ((sq >> 3) + (sq & 7)) % 2 ? "#3a4585" : "#7684c4"}"/>`; }).join("")}</g>${board.map((p, sq) => (p ? `<g transform="translate(${xy(sq).join(" ")})">${piece(p)}</g>` : "")).join("")}${o.goes.map((sq) => { const [x, y] = xy(sq); return `<circle cx="${x + 50}" cy="${y + 50}" r="15" fill="#f4f5f9" opacity=".88"/>`; }).join("")}${o.picked >= 0 ? ring(o.picked, "tb-ring") : ""}${o.cursor >= 0 ? ring(o.cursor, "tb-ring here") : ""}</svg><div class="tb-taps">${board.map((_, sq) => `<i data-sq="${sq}"></i>`).join("")}</div>`;
+  };
+  // Aqua goes first, and purple sits across from it, the same as the pieces
+  const SEAT = [0, 5];
 
   B.bgTable = (ctx) => {
     style();
@@ -476,9 +441,9 @@
     if (B.cardTable && B.cardTable.games.includes(ctx.game.game)) return B.cardTable.play(ctx);
     // One more roll, Don't wake the bear, Back to the TV and Ten days on the island live in js/bremote.js
     if (B.oneRemote && B.oneRemote.games.includes(ctx.game.game)) return B.oneRemote.play(ctx);
+    const { at, words, page, win } = B.glook;
     const g = ctx.game, stage = ctx.stage;
-    const me = (B.me && B.me.name ? String(B.me.name).trim().split(/\s+/)[0] : "") || "Player 1";
-    stage.style.alignItems = "center";
+    stage.style.alignItems = "stretch";
     let keyHandler = null;
     const onKey = (e) => { if (!ctx.alive()) { document.removeEventListener("keydown", onKey, true); return; } if (keyHandler && keyHandler(e)) { e.preventDefault(); e.stopPropagation(); } };
     document.addEventListener("keydown", onKey, true);
@@ -499,67 +464,95 @@
       setTimeout(() => { const b = box.querySelector("button"); if (b) b.focus(); }, 50);
       return close;
     };
-    const restart = () => ctx.again();
-    // The end card waits a moment, so you see the move that won before the card covers the board
-    const finish = (title, lines) => later(() => overlay(title, lines, [["Play again", restart], ["Leave", ctx.quit]]), 1100);
-    const menu = (title, extra) => overlay(title, [], [["Keep playing", () => {}], ...(extra || []), ["New game", restart], ["Leave", ctx.quit]]);
+    // Playing again keeps the same people
+    let again = () => ctx.again();
+    const noMenu = () => { const box = $("#bgScore"); if (box) box.innerHTML = ""; };
+    const change = () => { token = {}; noMenu(); setup(go2); };
+    let go2 = null;
+    const menu = (title, extra) => overlay(title, [], [["Keep playing", () => {}], ...(extra || []), ["New game", () => again()], ...(g.versus ? [["Change players", change]] : []), ["Leave", ctx.quit]]);
+    const small = () => !matchMedia("(orientation: landscape) and (min-height: 520px)").matches;
 
     // ---------- who's playing ----------
     const setup = (start) => {
-      if (!g.versus) return start({ people: 1, glowfin: 0, level: 2 });
-      if (g.game === "FIVE_DICE") {
-        const most = 6;
-        let wanted = 1;
-        keyHandler = null;
-        return B.turns.who(stage, {
-          title: g.title, least: 1, most, leave: ctx.quit,
-          extra: (people) => {
-            const bots = Math.min(wanted, most - people);
-            return {
-              html: `<div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-" aria-label="Fewer">−</button><b>${bots}</b><button class="btn small" data-a="g+" aria-label="More">+</button></div>`,
-              wire: (box, draw) => {
-                box.querySelector('[data-a="g-"]').onclick = () => { wanted = Math.max(0, bots - 1); draw('[data-a="g-"]'); };
-                box.querySelector('[data-a="g+"]').onclick = () => { wanted = Math.min(most - people, bots + 1); draw('[data-a="g+"]'); };
-              },
-            };
+      go2 = start; keyHandler = null;
+      if (!g.versus) return start({ people: 1, glowfin: 0, level: 2, all: [] });
+      const dice = g.game === "FIVE_DICE", most = dice ? 6 : 2;
+      let wanted = 1, level = 2;
+      const bots = (people) => (dice ? Math.min(wanted, most - people) : most - people);
+      B.turns.who(stage, {
+        title: g.title, least: 1, most, leave: ctx.quit,
+        extra: (people) => (dice ? {
+          html: `<div class="tb-step"><span>Glowfin players</span><button class="btn small" data-a="g-" aria-label="Fewer">−</button><b>${bots(people)}</b><button class="btn small" data-a="g+" aria-label="More">+</button></div>`,
+          wire: (box, draw) => {
+            box.querySelector('[data-a="g-"]').onclick = () => { wanted = Math.max(0, bots(people) - 1); draw('[data-a="g-"]'); };
+            box.querySelector('[data-a="g+"]').onclick = () => { wanted = Math.min(most - people, bots(people) + 1); draw('[data-a="g+"]'); };
           },
-        }, (names) => start({ people: names.length, glowfin: Math.min(wanted, most - names.length), level: 2, names }));
-      }
-      let level = 2;
-      const draw = () => {
-        stage.innerHTML = `<div class="tb-setup"><h2>${esc(g.title)}</h2><p class="dim">Who's playing?</p><div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}" aria-pressed="${level === i + 1}">${l}</button>`).join("")}</div>
-          <button class="btn white" data-a="go">Play Glowfin</button><button class="btn" data-a="two">Two people</button><button class="btn" data-a="back">Back</button></div>`;
-        stage.querySelectorAll("[data-a]").forEach((b) => {
-          b.onclick = () => {
-            const a = b.dataset.a;
-            if (a[0] === "l") level = +a[1];
-            else if (a === "go") return start({ people: 1, glowfin: 1, level });
-            else if (a === "two") return start({ people: 2, glowfin: 0, level });
-            else if (a === "back") return ctx.quit();
-            draw();
-            const again = stage.querySelector(`[data-a="${a}"]`); if (again) again.focus();
-          };
-        });
-        const first = stage.querySelector('[data-a="go"]'); if (first) first.focus();
-      };
-      keyHandler = null;
-      draw();
+        } : {
+          html: people > 1 ? "" : `<p class="dim">You play against Glowfin. How good should it be?</p><div class="lv">${["Easy", "Medium", "Hard"].map((l, i) => `<button class="btn${level === i + 1 ? " on" : ""}" data-a="l${i + 1}" aria-pressed="${level === i + 1}">${l}</button>`).join("")}</div>`,
+          wire: (box, draw) => box.querySelectorAll('[data-a^="l"]').forEach((b) => { if (/^l[123]$/.test(b.dataset.a)) b.onclick = () => { level = +b.dataset.a[1]; draw(`[data-a="${b.dataset.a}"]`); }; }),
+        }),
+      }, (names) => {
+        const n = bots(names.length);
+        start({ people: names.length, glowfin: n, level, all: [...names, ...Array.from({ length: n }, (_, i) => ({ key: `glowfin:${i}`, name: n === 1 ? "Glowfin" : `Glowfin ${i + 1}`, pic: "robot" }))] });
+      });
     };
 
     // Timers from a finished game never touch a newer one
-    const token = {};
-    stage.tbToken = token;
-    const later = (fn, ms) => setTimeout(() => { if (ctx.alive() && stage.isConnected && stage.tbToken === token) fn(); }, ms);
+    let token = {}, ended = false;
+    const later = (fn, ms) => {
+      const mine = token;
+      // The game waits while the menu is open
+      const go = () => { if (!ctx.alive() || !stage.isConnected || token !== mine) return; if (stage.querySelector(".bg-over")) setTimeout(go, 400); else fn(); };
+      setTimeout(go, ms);
+    };
+
+    // ---------- a board for two (the app's BoardPage.kt) ----------
+    /** v = { title, all, turn, vs, notes, say, left, top, w, h, board, cls } */
+    const boardPage = (v) => {
+      const seat = (i, y) => at(48, y, v.left - 68, 0, `<div class="gl-who tb-who${v.turn === i ? "" : " off"}">${B.turns.face(v.all[i], SEAT[i], 60)}<div>${words(v.turn !== i ? v.all[i].name : i && v.vs ? `${v.all[i].name} is thinking` : `${v.all[i].name}, it's your turn`, 20, "b one")}${words(v.notes[i], 15, "dim one")}</div></div>`);
+      let light = "";
+      if (v.turn >= 0) {
+        const up = v.turn ? -308 : 0, end = v.left + 2, c = B.turns.colour(SEAT[v.turn]), p = (x, y) => [x, y + up];
+        light = `<svg class="gl-fan" viewBox="0 0 960 540" aria-hidden="true"><defs><linearGradient id="tbl" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="${end}" y2="0"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><path fill="url(#tbl)" d="${B.glook.ribbon(p(104, 452), p(190, 506), p(end - 102, 500), p(end, 402), 26)}"/></svg>`;
+      }
+      return page(stage, light + at(48, 28, 300, 0, words(v.title, 18, "b one")) + seat(1, 96) + at(48, 236, 300, 0, words(v.say, 16, "soft"), "tb-say")
+        + at(v.left, v.top, v.w, v.h, v.board, `tb-bd ${v.cls || ""}`) + seat(0, 404), "tbl");
+    };
+    /** The last move stays a moment, then who won. winner: 0, 1 or -1 for a draw */
+    const finish = (title, all, winner, notes) => {
+      if (ended) return;
+      ended = true;
+      later(() => {
+        noMenu(); keyHandler = null;
+        win(stage, title, all.map((p, i) => ({ p, seat: SEAT[i], score: winner < 0 || winner === i ? 2 : 1, note: notes[i] })), [["bgAgain", "Play again", () => again()], ["bgPlayers", "Change players", change], ["bgLeave", "Leave", ctx.quit]], winner < 0 ? "It's a draw" : `${all[winner].name} wins!`);
+      }, 2400);
+    };
+    const endNotes = (winner, draw, won) => [0, 1].map((i) => (winner < 0 ? draw : winner === i ? won : "Good game"));
+    const squareKeys = (o) => (e) => {
+      const d = dir(e);
+      if (d) { const c = o.cursor(); o.move(Math.min(7, Math.max(0, (c >> 3) + d[1])) * 8 + Math.min(7, Math.max(0, (c & 7) + d[0]))); return true; }
+      if (ok(e)) { o.act(o.cursor()); return true; }
+      if (e.key === "Escape") { o.menu(); return true; }
+      return false;
+    };
+    const wire = (act) => stage.querySelectorAll("[data-sq]").forEach((el) => { el.onclick = () => act(+el.dataset.sq); });
+    // Glowfin's move comes after a short pause, so there is time to see your own
+    const think = (go) => later(go, 900);
 
     // ---------- Checkers ----------
+    const pieces = (n) => (n === 1 ? "1 piece left" : `${n} pieces left`);
     const checkers = (seats) => {
-      const game = new Checkers(), history = [];
-      const vs = seats.glowfin > 0, names = [me, vs ? "Glowfin" : "Player 2"];
-      let cursor = 40, picked = -1, last = null, thinking = false, over = false;
+      const game = new Checkers(), history = [], all = seats.all, vs = seats.glowfin > 0;
+      let cursor = 40, picked = -1, last = [], thinking = false, said = `${all[0].name} goes first.`;
       const glowfinTurn = () => vs && game.turn === 2 && !game.result();
-      const play = (m) => { history.push(game.copy()); game.play(m); last = m; picked = -1; draw(); };
+      const play = (m) => {
+        const name = all[game.turn - 1].name, to = m.path[m.path.length - 1], before = game.copy();
+        history.push(before); game.play(m); last = m.path; picked = -1;
+        said = Math.abs(game.board[to]) === 2 && Math.abs(before.board[m.path[0]]) !== 2 ? `${name} has a king. It moves both ways.` : m.jumped.length === 1 ? `${name} jumped a piece.` : m.jumped.length ? `${name} jumped ${m.jumped.length} pieces!` : `${name} moved.`;
+        draw();
+      };
       const act = (sq) => {
-        if (thinking || over || glowfinTurn()) return;
+        if (thinking || ended || glowfinTurn()) return;
         cursor = sq;
         const moves = game.moves();
         if (moves.some((m) => m.path[0] === sq)) picked = picked === sq ? -1 : sq;
@@ -567,41 +560,37 @@
         draw();
       };
       const draw = () => {
-        const moves = game.moves(), res = game.result();
-        const targets = new Set(picked >= 0 ? moves.filter((m) => m.path[0] === picked).map((m) => m.path[m.path.length - 1]) : []);
-        const jumps = moves.some((m) => m.jumped.length);
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[0], P1, game.turn === 1 && !res, `${game.count(1)} pieces`)}${tag(names[1], P2, game.turn === 2 && !res, `${game.count(2)} pieces`)}
-          <div class="tb-say">${res ? (res === 3 ? "It's a draw" : `${esc(names[res - 1])} wins!`) : glowfinTurn() ? "Glowfin is thinking…" : picked >= 0 ? "Now pick where it goes." : jumps ? `${esc(names[game.turn - 1])}: you must jump.` : `${esc(names[game.turn - 1])}'s move. Pick a piece.`}</div>
-          <div class="dim keysonly">Esc opens the menu.</div></div>
-          <div class="tb-board">${game.board.map((p, sq) => `<div class="tb-sq ${Checkers.dark(sq) ? "d" : "l"}${picked === sq ? " pick" : ""}${last && last.path.includes(sq) ? " last" : ""}${cursor === sq ? " cur" : ""}" data-sq="${sq}">${p ? `<div class="tb-pc" style="background:${p > 0 ? P1 : P2}">${Math.abs(p) === 2 ? "♚" : ""}</div>` : ""}${targets.has(sq) ? '<i class="tb-dot"></i>' : ""}</div>`).join("")}</div></div>`;
-        stage.querySelectorAll("[data-sq]").forEach((el) => { el.onclick = () => act(+el.dataset.sq); });
-        ctx.setMenu(openMenu);
-        if (res && !over) {
-          over = true;
-          finish(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "Too many moves with no jumps." : `No moves left for ${names[2 - res]}.`]);
-        } else if (glowfinTurn() && !thinking) {
-          thinking = true;
-          later(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m) play(m); }, 450);
-        }
+        const moves = game.moves(), res = game.result(), left = [pieces(game.count(1)), pieces(game.count(2))];
+        const must = !res && !glowfinTurn() && moves.some((m) => m.jumped.length);
+        boardPage({
+          title: "Checkers", all, vs, turn: res ? -1 : game.turn - 1, notes: left, left: 432, top: 30, w: 480, h: 480,
+          say: !res && picked >= 0 ? "Pick where it goes. The dots show you." : must ? `${said} ${all[game.turn - 1].name} can jump, so that's the move.` : said,
+          board: squares(game.board, checkersPiece, { last, picked, check: -1, cursor: res ? -1 : cursor, goes: picked >= 0 ? moves.filter((m) => m.path[0] === picked).map((m) => m.path[m.path.length - 1]) : [] }, "Checkers board"),
+        });
+        wire(act); ctx.setMenu(openMenu);
+        if (res) finish("Checkers", all, res === 3 ? -1 : res - 1, res === 3 ? ["No jumps for a long time", "No jumps for a long time"] : left);
+        else if (glowfinTurn() && !thinking) { thinking = true; think(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m) play(m); }); }
       };
-      const openMenu = () => menu("Checkers", history.length ? [["Take back a move", () => {
-        const back = vs && history.length >= 2 ? 2 : 1;
-        for (let i = 0; i < back; i++) { const s = history.pop(); if (s) { game.board = s.board; game.turn = s.turn; game.quiet = s.quiet; } }
-        last = null; picked = -1; draw();
+      const openMenu = () => menu("Checkers", history.length && !glowfinTurn() && !ended ? [["Take back a move", () => {
+        for (let i = vs && history.length >= 2 ? 2 : 1; i > 0; i--) { const was = history.pop(); if (was) { game.board = was.board; game.turn = was.turn; game.quiet = was.quiet; } }
+        last = []; picked = -1; said = "Took a move back."; draw();
       }]] : []);
-      keyHandler = (e) => { const d = dir(e); if (d) { cursor = Math.min(7, Math.max(0, (cursor >> 3) + d[1])) * 8 + Math.min(7, Math.max(0, (cursor & 7) + d[0])); draw(); return true; } if (ok(e)) { act(cursor); return true; } if (e.key === "Escape") { openMenu(); return true; } return false; };
+      keyHandler = squareKeys({ cursor: () => cursor, move: (sq) => { cursor = sq; draw(); }, act, menu: openMenu });
       draw();
     };
 
     // ---------- Chess ----------
-    const GLYPH = " ♟♞♝♜♛♚";
     const chess = (seats) => {
-      const game = new Chess(), vs = seats.glowfin > 0, names = [me, vs ? "Glowfin" : "Player 2"];
-      let cursor = 52, picked = -1, thinking = false, over = false;
+      const game = new Chess(), all = seats.all, vs = seats.glowfin > 0;
+      let cursor = 52, picked = -1, thinking = false, said = `${all[0].name} plays white and goes first.`;
       const glowfinTurn = () => vs && game.side === -1 && game.state() === "PLAYING";
-      const play = (m) => { game.play(m); picked = -1; draw(); };
+      const play = (m) => {
+        const name = all[game.side === 1 ? 0 : 1].name, k = Math.abs(game.board[from(m)]), taken = Math.abs(game.board[to(m)]);
+        said = k === 6 && Math.abs(from(m) - to(m)) === 2 ? `${name} castled.` : promo(m) ? `${name} turned a pawn into a queen.` : taken ? `${name} took a ${CHESS_NAMES[taken]} with a ${CHESS_NAMES[k]}.` : `${name} moved ${k > 4 ? "the" : "a"} ${CHESS_NAMES[k]} to ${sqName(to(m))}.`;
+        game.play(m); picked = -1; draw();
+      };
       const act = (sq) => {
-        if (thinking || over || glowfinTurn()) return;
+        if (thinking || ended || glowfinTurn()) return;
         cursor = sq;
         const moves = game.legalMoves();
         if (moves.some((m) => from(m) === sq)) picked = picked === sq ? -1 : sq;
@@ -613,56 +602,56 @@
         draw();
       };
       const draw = () => {
-        const moves = game.legalMoves(), state = game.state(), check = game.inCheck(), turn = game.side === 1 ? 0 : 1;
-        const targets = new Set(picked >= 0 ? moves.filter((m) => from(m) === picked).map(to) : []);
-        const lm = game.played[game.played.length - 1], lastSq = lm != null ? [from(lm), to(lm)] : [];
-        const king = check ? game.kingOf(game.side) : -1;
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[1], "#1E2238", turn === 1 && state === "PLAYING", "Black")}${tag(names[0], "#FFFFFF", turn === 0 && state === "PLAYING", "White")}
-          <div class="tb-say${check ? " bad" : ""}">${state === "CHECKMATE" ? `Checkmate! ${esc(names[1 - turn])} wins` : state !== "PLAYING" ? "It's a draw" : glowfinTurn() ? "Glowfin is thinking…" : check ? `${esc(names[turn])}: your king is in check!` : picked >= 0 ? "Now pick where it goes." : `${esc(names[turn])}'s move.`}</div>
-          ${lm != null ? `<div class="dim">Last move: ${sqName(from(lm))} → ${sqName(to(lm))}</div>` : ""}<div class="dim keysonly">Esc opens the menu.</div></div>
-          <div class="tb-board" style="border-color:#1E2238">${game.board.map((p, sq) => `<div class="tb-sq ${sq === king ? "check" : ((sq >> 3) + (sq & 7)) % 2 ? "d" : "l"}${picked === sq ? " pick" : ""}${lastSq.includes(sq) ? " last" : ""}${cursor === sq ? " cur" : ""}" data-sq="${sq}">${p ? `<span class="tb-cp ${p > 0 ? "w" : "b"}">${GLYPH[Math.abs(p)]}&#xFE0E;</span>` : ""}${targets.has(sq) ? '<i class="tb-dot"></i>' : ""}</div>`).join("")}</div></div>`;
-        stage.querySelectorAll("[data-sq]").forEach((el) => { el.onclick = () => act(+el.dataset.sq); });
-        ctx.setMenu(openMenu);
-        if (state !== "PLAYING" && !over) {
-          over = true;
-          const why = { STALEMATE: "No legal moves, but no check: stalemate.", FIFTY: "50 moves each with no capture or pawn move.", REPEAT: "The same position came up three times.", MATERIAL: "Not enough pieces left to checkmate." }[state] || "Well played.";
-          finish(state === "CHECKMATE" ? `Checkmate! ${names[1 - turn]} wins` : "It's a draw", [why]);
-        } else if (glowfinTurn() && !thinking) {
-          thinking = true;
-          later(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m != null) play(m); }, 450);
-        }
+        const moves = game.legalMoves(), state = game.state(), playing = state === "PLAYING", check = game.inCheck(), turn = game.side === 1 ? 0 : 1;
+        const lm = game.played[game.played.length - 1];
+        boardPage({
+          title: "Chess", all, vs, turn: playing ? turn : -1, notes: ["Playing white", "Playing black"], left: 432, top: 30, w: 480, h: 480,
+          say: state === "CHECKMATE" ? "Checkmate!" : playing && picked >= 0 ? `Pick where the ${CHESS_NAMES[Math.abs(game.board[picked])]} goes. The dots show you.` : check ? `${said} ${all[turn].name}, your king is in check!` : said,
+          board: squares(game.board, chessPiece, { last: lm != null ? [from(lm), to(lm)] : [], picked, cursor: playing ? cursor : -1, check: check ? game.kingOf(game.side) : -1, goes: picked >= 0 ? [...new Set(moves.filter((m) => from(m) === picked).map(to))] : [] }, "Chess board"),
+        });
+        wire(act); ctx.setMenu(openMenu);
+        if (!playing) {
+          const winner = state === "CHECKMATE" ? 1 - turn : -1;
+          const why = { STALEMATE: "No move left to make", FIFTY: "50 moves with nothing taken", REPEAT: "The same board three times" }[state] || "Too few pieces left to win";
+          finish("Chess", all, winner, endNotes(winner, why, "Checkmate"));
+        } else if (glowfinTurn() && !thinking) { thinking = true; think(() => { const m = game.copy().bestMove(seats.level); thinking = false; if (m != null) play(m); }); }
       };
-      const openMenu = () => menu("Chess", game.played.length ? [["Take back a move", () => { game.takeBack(); if (vs && game.side === -1) game.takeBack(); picked = -1; draw(); }]] : []);
-      keyHandler = (e) => { const d = dir(e); if (d) { const r = Math.min(7, Math.max(0, (cursor >> 3) + d[1])), c = Math.min(7, Math.max(0, (cursor & 7) + d[0])); cursor = r * 8 + c; draw(); return true; } if (ok(e)) { act(cursor); return true; } if (e.key === "Escape") { openMenu(); return true; } return false; };
+      const openMenu = () => menu("Chess", game.played.length && !glowfinTurn() && !ended ? [["Take back a move", () => { game.takeBack(); if (vs && game.side === -1) game.takeBack(); picked = -1; said = "Took a move back."; draw(); }]] : []);
+      keyHandler = squareKeys({ cursor: () => cursor, move: (sq) => { cursor = sq; draw(); }, act, menu: openMenu });
       draw();
     };
 
     // ---------- Four in a Row ----------
     const four = (seats) => {
-      const game = new FourRow(), history = [], vs = seats.glowfin > 0, names = [me, vs ? "Glowfin" : "Player 2"], colors = [P1, GOLD];
-      let column = 3, thinking = false, over = false;
+      const game = new FourRow(), history = [], all = seats.all, vs = seats.glowfin > 0;
+      let column = 3, thinking = false;
       const glowfinTurn = () => vs && game.turn === 2 && !game.result();
       const drop = (c) => { if (!game.canDrop(c)) return; history.push(game.copy()); game.drop(c); draw(); };
-      const act = (c) => { if (thinking || over || glowfinTurn()) return; column = c; drop(c); };
-      const draw = () => {
-        const res = game.result(), line = new Set(game.winLine() || []);
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side">${tag(names[0], colors[0], game.turn === 1 && !res)}${tag(names[1], colors[1], game.turn === 2 && !res)}
-          <div class="tb-say">${res ? (res === 3 ? "It's a draw" : `${esc(names[res - 1])} wins!`) : glowfinTurn() ? "Glowfin is thinking…" : `${esc(names[game.turn - 1])}: pick a column.`}</div><div class="dim keysonly">Esc opens the menu.</div></div>
-          <div class="tb-four" style="--c:${colors[game.turn - 1]}"><div class="fr-top">${[0, 1, 2, 3, 4, 5, 6].map((c) => `<div class="cell${c === column && !res && !glowfinTurn() ? " cur" : ""}" data-c="${c}"><i></i></div>`).join("")}</div>
-          <div class="frame">${[0, 1, 2, 3, 4, 5].map((r) => `<div class="row">${[0, 1, 2, 3, 4, 5, 6].map((c) => { const v = game.cells[r * 7 + c]; return `<div class="cell" data-c="${c}"><i class="${v ? "p" + v : ""}${line.has(r * 7 + c) ? " win" : ""}"></i></div>`; }).join("")}</div>`).join("")}</div></div></div>`;
-        stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = () => act(+el.dataset.c); el.onmouseenter = () => { if (column !== +el.dataset.c && !glowfinTurn() && !over) { column = +el.dataset.c; stage.querySelectorAll(".fr-top .cell").forEach((t, i) => t.classList.toggle("cur", i === column)); } }; });
-        ctx.setMenu(openMenu);
-        if (res && !over) {
-          over = true;
-          finish(res === 3 ? "It's a draw" : `${names[res - 1]} wins!`, [res === 3 ? "The frame is full." : "Four in a row."]);
-        } else if (glowfinTurn() && !thinking) {
-          thinking = true;
-          later(() => { const c = game.copy().bestColumn(seats.level); thinking = false; if (c >= 0) drop(c); }, 450);
-        }
+      const act = (c) => { if (thinking || ended || glowfinTurn()) return; column = c; drop(c); };
+      // The frame: a column is 100 wide, its edge 11.8, and the next disc waits in the 84 over it
+      const X = (c) => 61.8 + c * 100, Y = (r) => 143 + r * 100;
+      const next = () => {
+        if (game.result() || glowfinTurn()) return "";
+        let lands = -1;
+        for (let r = 5; r >= 0 && lands < 0; r--) if (!game.cells[r * 7 + column]) lands = r;
+        return disc(game.turn, X(column), 39, 38) + (lands >= 0 ? `<circle cx="${X(column)}" cy="${Y(lands)}" r="38" fill="none" stroke="${game.turn === 1 ? "#58e6e0" : "#a964f5"}" stroke-width="4.4" stroke-dasharray="8.8 8.8"/>` : "");
       };
-      const openMenu = () => menu("Four in a Row", history.length ? [["Take back a move", () => {
-        const back = vs && history.length >= 2 ? 2 : 1;
-        for (let i = 0; i < back; i++) { const s = history.pop(); if (s) { game.cells = s.cells; game.turn = s.turn; } }
+      const draw = () => {
+        const res = game.result(), line = game.winLine() || [];
+        const spots = game.cells.map((v, i) => [v, X(i % 7), Y(Math.floor(i / 7)), i]);
+        const frame = `M26 84H697.6A26 26 0 0 1 723.6 110V676A26 26 0 0 1 697.6 702H26A26 26 0 0 1 0 676V110A26 26 0 0 1 26 84Z` + spots.map(([, x, y]) => `M${x - 40} ${y}a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z`).join("");
+        boardPage({
+          title: "Four in a Row", all, vs, turn: res ? -1 : game.turn - 1, notes: ["Aqua", "Purple"], left: 416, top: 15, w: 496, h: 481.2, cls: "four",
+          say: res === 3 ? "The board is full." : res ? "Four in a row!" : glowfinTurn() || history.length > 1 ? "" : `${B.touchScreen() ? "Tap" : "Click"} a column to drop a disc.`,
+          board: `<svg viewBox="0 0 723.6 702" role="img" aria-label="Four in a Row board">${LIGHTS}${spots.map(([v, x, y]) => (v ? disc(v, x, y, 41) : "")).join("")}<path fill="url(#tbf)" fill-rule="evenodd" d="${frame}"/>${spots.map(([, x, y, i]) => (line.includes(i) ? `<circle cx="${x}" cy="${y}" r="41" fill="none" stroke="#f4f5f9" stroke-width="7"/>` : "")).join("")}<g class="tb-next">${next()}</g></svg><div class="tb-taps">${[0, 1, 2, 3, 4, 5, 6].map((c) => `<i data-c="${c}"></i>`).join("")}</div>`,
+        });
+        stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = () => act(+el.dataset.c); el.onmouseenter = () => { if (column !== +el.dataset.c) { column = +el.dataset.c; stage.querySelector(".tb-next").innerHTML = next(); } }; });
+        ctx.setMenu(openMenu);
+        if (res) { const w = res === 3 ? -1 : res - 1; finish("Four in a Row", all, w, endNotes(w, "The board is full", "Four in a row")); }
+        else if (glowfinTurn() && !thinking) { thinking = true; think(() => { const c = game.copy().bestColumn(seats.level); thinking = false; if (c >= 0) drop(c); }); }
+      };
+      const openMenu = () => menu("Four in a Row", history.length && !glowfinTurn() && !ended ? [["Take back a move", () => {
+        for (let i = vs && history.length >= 2 ? 2 : 1; i > 0; i--) { const was = history.pop(); if (was) { game.cells = was.cells; game.turn = was.turn; } }
         draw();
       }]] : []);
       keyHandler = (e) => { const d = dir(e); if (d && d[0]) { column = Math.min(6, Math.max(0, column + d[0])); draw(); return true; } if (ok(e) || (d && d[1] > 0)) { act(column); return true; } if (e.key === "Escape") { openMenu(); return true; } return false; };
@@ -670,24 +659,24 @@
     };
 
     // ---------- Five Dice ----------
-    const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+    const PIPS = [[], [[50, 50]], [[27, 27], [73, 73]], [[25, 25], [50, 50], [75, 75]], [[27, 27], [73, 27], [27, 73], [73, 73]], [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], [[27, 23], [27, 50], [27, 77], [73, 23], [73, 50], [73, 77]]];
+    const die = (n) => `<svg viewBox="0 0 100 108" aria-hidden="true">${LIGHTS}<rect y="8" width="100" height="100" rx="20" fill="#5c54b8"/><rect width="100" height="100" rx="20" fill="url(#tbw)"/>${PIPS[n].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="9" fill="${["#7c3aed", "#2f6fe0", "#0f9fae"][i % 3]}"/>`).join("")}</svg>`;
+    const points = (n) => (n === 1 ? "1 point" : `${n} points`);
     const fiveDice = (seats) => {
-      const players = [...seats.names.map((x) => ({ name: x.name, glowfin: false })),
-        ...Array.from({ length: seats.glowfin }, (_, i) => ({ name: seats.glowfin === 1 ? "Glowfin" : `Glowfin ${i + 1}`, glowfin: true }))];
-      const game = new FiveDice(players);
-      let zone = "roll", spot = 0, busy = false, over = false;
+      const all = seats.all, game = new FiveDice(all.map((p, i) => ({ name: p.name, glowfin: i >= seats.people })));
+      let zone = "roll", spot = 0, busy = false;
       const glowfinTurn = () => !game.over && game.player.glowfin;
+      const firstFree = () => Math.max(0, [...Array(13).keys()].findIndex((i) => game.canScore(i)));
       const act = () => {
-        if (over || glowfinTurn()) return;
+        if (game.over || glowfinTurn()) return;
         if (zone === "dice") game.toggle(spot);
-        else if (zone === "roll") { game.roll(); if (!game.canRoll()) { zone = "sheet"; spot = Math.max(0, [...Array(13).keys()].find((i) => game.canScore(i)) ?? 0); } }
+        else if (zone === "roll") { game.roll(); if (!game.canRoll()) { zone = "sheet"; spot = firstFree(); } }
         else if (game.score(spot)) zone = "roll";
         draw();
       };
       const glowfinPlay = () => {
         busy = true;
         const step = () => {
-          if (!ctx.alive()) return;
           if (game.rolls === 0) { game.roll(); draw(); return later(step, 900); }
           if (game.canRoll()) { const keep = game.glowfinHolds(); if (!keep.every(Boolean)) { game.held = keep; draw(); return later(() => { game.roll(); draw(); later(step, 900); }, 700); } }
           game.score(game.glowfinBox()); busy = false; draw();
@@ -695,33 +684,43 @@
         later(step, 600);
       };
       const draw = () => {
-        const p = game.player, gt = glowfinTurn(), canRoll = game.canRoll() && !gt;
-        stage.innerHTML = `<div class="tb-wrap"><div class="tb-side" style="align-items:center;text-align:center;max-width:420px">
-          <div class="tb-say">${game.over ? "Game over" : gt ? `${esc(p.name)} is playing…` : B.turns.badge(seats.names[game.current], game.current)}</div>
-          <div class="tb-dice">${game.dice.map((d, i) => `<div class="tb-die${game.held[i] && game.rolls ? " kept" : ""}${!game.rolls ? " blank" : ""}${zone === "dice" && spot === i ? " cur" : ""}" data-d="${i}">${game.rolls ? PIPS[d].map((k) => `<b style="left:${24 + (k % 3) * 26}%;top:${24 + Math.floor(k / 3) * 26}%"></b>`).join("") : ""}</div>`).join("")}</div>
-          <button class="btn ${canRoll ? "white" : ""} tb-roll${zone === "roll" ? " cur" : ""}" id="tbRoll" ${canRoll ? "" : "disabled"}>${gt ? "Glowfin is rolling" : game.rolls === 0 ? "Roll" : game.canRoll() ? `Roll again (${3 - game.rolls} left)` : "Pick a box"}</button>
-          <div class="dim">${gt ? "Watch Glowfin pick its dice." : game.rolls === 0 ? "Roll up to 3 times. Keep the dice you like." : `${B.touchScreen() ? "Tap" : "Click"} a die to keep it. Then pick a box on the sheet.`}</div>
-          </div>
-          <table class="tb-sheet"><tr><th></th>${game.players.map((x, i) => `<th class="${i === game.current && !game.over ? "on" : ""}">${esc(x.name)}</th>`).join("")}</tr>
-          ${BOXES.map(([label], bi) => `<tr class="box${zone === "sheet" && spot === bi ? " cur" : ""}" data-b="${bi}"><td>${label}</td>${game.players.map((x, pi) => { const f = x.sheet[bi]; const pv = pi === game.current && !game.over && !gt && f === null && game.rolls > 0; return `<td class="${f === null ? "pv" : ""}">${f !== null ? f : pv ? boxScore(bi, game.dice) : ""}</td>`; }).join("")}</tr>${bi === 5 ? `<tr><td class="dim">Bonus (63+)</td>${game.players.map((x) => `<td class="dim">${upper(x) >= 63 ? 35 : upper(x) + "/63"}</td>`).join("")}</tr>` : ""}`).join("")}
-          <tr><td><b>Total</b></td>${game.players.map((x) => `<td><b style="color:${GOLD}">${total(x)}</b></td>`).join("")}</tr></table></div>`;
+        if (game.over) {
+          noMenu(); keyHandler = null;
+          return win(stage, "Five Dice", all.map((p, i) => ({ p, seat: i, score: total(game.players[i]), note: points(total(game.players[i])) })), [["bgAgain", "Play again", () => again()], ["bgPlayers", "Change players", change], ["bgLeave", "Leave", ctx.quit]]);
+        }
+        const gt = glowfinTurn(), now = game.current, name = all[now].name, kept = game.rolls ? game.held.filter(Boolean).length : 0;
+        const roll = gt ? "" : game.rolls === 0 ? "Roll" : !game.canRoll() ? "" : kept === 0 ? "Roll again" : kept === 5 ? "Keeping all five" : `Roll the other ${5 - kept}`;
+        const line = gt ? "Watch which dice it keeps." : game.rolls === 0 ? "Roll the dice." : game.canRoll() ? `${B.touchScreen() ? "Tap" : "Click"} a die to keep it.` : "Pick a box for these dice.";
+        const left = gt || !game.rolls ? "" : game.rolls === 1 ? "2 rolls left, or pick a box." : game.rolls === 2 ? "1 roll left, or pick a box." : "";
+        // Everyone's points fit for two. With more players the sheet shows whoever is rolling.
+        const cols = all.length === 2 ? [0, 1] : [now];
+        const num = (html, i, cls) => `<b class="${i === now ? "" : "off"} ${cls || ""}"${cls === "worth" ? ` style="--c:${B.turns.colour(i)}"` : ""}>${html}</b>`;
+        const box = (i) => { const free = game.player.sheet[i] === null; return `<button class="tb-box${free ? "" : " full"}${zone === "sheet" && spot === i ? " cur" : ""}" data-b="${i}"${gt || !free || !game.rolls ? " disabled" : ""}><span>${BOXES[i][0]}</span>${cols.map((c) => { const v = game.players[c].sheet[i]; if (v !== null) return num(v, c); if (c !== now || gt || !game.rolls) return num("", c); const w = boxScore(i, game.dice); return num(w, c, w ? "worth" : "none"); }).join("")}</button>`; };
+        const bonus = `<div class="tb-box full"><span>Bonus at 63</span>${cols.map((c) => num(upper(game.players[c]) >= 63 ? "+35" : upper(game.players[c]), c)).join("")}</div>`;
+        const heads = (x) => (cols.length > 1 ? cols.map((c) => at(x + 141 + c * 44, 56, 32, 32, `<div class="gl-who${c === now ? "" : " off"}">${B.turns.face(all[c], c, 32)}</div>`, "tb-mini")).join("") : "");
+        const pitch = Math.min(180, 864 / all.length);
+        page(stage, at(48, 28, 300, 0, words("Five Dice", 18, "b one"))
+          + at(48, 108, 390, 0, words(gt ? `${name}'s turn` : `${name}, it's your turn`, 28, "b one", 22) + words(line, 16, "dim one"), "tb-turn")
+          + at(48, 204, 384, 70, game.dice.map((d, i) => `<button class="tb-die${kept && game.held[i] ? " kept" : ""}${game.rolls ? "" : " blank"}${zone === "dice" && spot === i ? " cur" : ""}" data-d="${i}" aria-label="${game.rolls ? `${d}${game.held[i] ? ", kept" : ""}` : "Die"}">${die(game.rolls ? d : 0)}</button>`).join(""), "tb-dice")
+          + at(48, 304, 200, 50, `<button class="gl-b${zone === "roll" ? " cur" : ""}${roll ? "" : " none"}" id="tbRoll"${roll ? "" : " disabled"}>${roll || (gt ? `${esc(name)} is rolling` : "Pick a box")}</button>`, "tb-roll")
+          + at(48, 368, 380, 0, words(left, 16, "dim one"), "tb-left")
+          + `<div class="tb-sheets">${heads(456)}${heads(688)}${at(456, 96, 224, 0, [0, 1, 2, 3, 4, 5].map(box).join("") + bonus, "tb-sheet")}${at(688, 96, 224, 0, [6, 7, 8, 9, 10, 11, 12].map(box).join(""), "tb-sheet")}</div>`
+          + `<div class="tb-all">${all.map((p, i) => at(48 + i * pitch, 452, pitch - 8, 0, `<div class="gl-who${i === now ? "" : " off"}">${B.turns.face(p, i, 46)}<div>${words(p.name, 16, "b one")}${words(points(total(game.players[i])), 15, "dim one")}</div></div>`)).join("")}</div>`, "tbl dice");
         stage.querySelectorAll("[data-d]").forEach((el) => { el.onclick = () => { zone = "dice"; spot = +el.dataset.d; act(); }; });
         stage.querySelectorAll("[data-b]").forEach((el) => { el.onclick = () => { zone = "sheet"; spot = +el.dataset.b; act(); }; });
         $("#tbRoll").onclick = () => { zone = "roll"; act(); };
         ctx.setMenu(openMenu);
-        if (game.over && !over) {
-          over = true;
-          const top = Math.max(...game.players.map(total)), win = game.players.filter((x) => total(x) === top);
-          overlay(win.length > 1 ? "It's a tie!" : `${win[0].name} wins!`, game.players.slice().sort((a, b) => total(b) - total(a)).map((x) => `${x.name}: ${total(x)}`), [["Play again", restart], ["Leave", ctx.quit]]);
-        } else if (gt && !busy) glowfinPlay();
+        if (gt && !busy) glowfinPlay();
       };
       const openMenu = () => menu("Five Dice");
       keyHandler = (e) => {
         const d = dir(e);
         if (d) {
           if (zone === "dice") { if (d[1] > 0) zone = "roll"; else if (d[0] > 0 && spot === 4) { zone = "sheet"; spot = 0; } else if (d[0]) spot = Math.min(4, Math.max(0, spot + d[0])); }
-          else if (zone === "roll") { if (d[1] < 0) { zone = "dice"; spot = 0; } else { zone = "sheet"; spot = Math.max(0, [...Array(13).keys()].find((i) => game.canScore(i)) ?? 0); } }
-          else if (d[0] < 0) zone = "roll"; else if (d[1]) spot = Math.min(12, Math.max(0, spot + d[1]));
+          else if (zone === "roll") { if (d[1] < 0) { zone = "dice"; spot = 0; } else if (d[0] >= 0) { zone = "sheet"; spot = firstFree(); } }
+          else if (d[0] < 0) { if (spot < 6) zone = "roll"; else spot = Math.min(5, spot - 6); }
+          else if (d[0] > 0) { if (spot < 6) spot += 6; }
+          else spot = spot < 6 ? Math.min(5, Math.max(0, spot + d[1])) : Math.min(12, Math.max(6, spot + d[1]));
           draw(); return true;
         }
         if (ok(e)) { act(); return true; }
@@ -753,46 +752,46 @@
         if (!moved && !isSame && game.pickUp(here[0], here[1]).length) picked = here;
         draw();
       };
-      const cardHtml = (card, up, cls, data) => !card ? `<div class="tb-card empty ${cls}" ${data}></div>` : !up ? `<div class="tb-card back ${cls}" ${data}></div>` : `<div class="tb-card${isRed(card) ? " red" : ""} ${cls}" ${data}><span class="r">${rankName(card.r)}${SUITS[card.s]}&#xFE0E;</span><span class="s">${SUITS[card.s]}&#xFE0E;</span></div>`;
       const draw = () => {
-        const isCur = (c) => cur.top === c.top && cur.slot === c.slot && (c.top || cur.i === c.i);
-        const top = [0, 1, 2, 3, 4, 5, 6].map((s) => {
-          const c = { top: true, slot: s }, cc = isCur(c) ? " cur" : "", d = `data-t="${s}"`;
-          if (s === 0) return cardHtml(game.stock[game.stock.length - 1], false, cc, d);
-          if (s === 1) return cardHtml(game.waste[game.waste.length - 1], true, cc + (picked && picked[0].k === "w" ? " pick" : ""), d);
-          if (s === 2) return "<div></div>";
-          const h = game.homes[s - 3];
-          return cardHtml(h[h.length - 1], true, cc + (picked && picked[0].k === "h" && picked[0].i === s - 3 ? " pick" : ""), d);
-        }).join("");
-        const cols = game.columns.map((col, ci) => {
-          const hid = game.hidden[ci];
-          const cards = col.map((card, i) => {
-            const up = i >= hid, held = picked && picked[0].k === "c" && picked[0].i === ci && i >= picked[1];
-            return cardHtml(card, up, (held ? " pick" : "") + (!cur.top && cur.slot === ci && cur.i === i ? " cur" : ""), `data-c="${ci}" data-i="${i}" style="top:calc(${col.slice(0, i).reduce((a, _, k) => a + (k >= hid ? 26 : 11), 0)} * var(--u))"`);
-          }).join("");
-          return `<div class="col" data-col="${ci}">${col.length ? "" : cardHtml(null, true, !cur.top && cur.slot === ci ? " cur" : "", "")}${cards}</div>`;
-        }).join("");
-        stage.innerHTML = `<div class="tb-wrap" style="flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:8px"><div class="tb-solbar"><span class="dim" style="flex:1">${finishing ? "Finishing by itself…" : picked ? `Now pick where it goes. ${B.touchScreen() ? "Tap" : "Click"} it again to send it up.` : B.touchScreen() ? "Tap the deck to turn a card." : "Click the deck to turn a card. Esc opens the menu."}</span><span class="dim">Moves: ${game.moves}</span></div>
-          <div class="tb-sol"><div class="tr">${top}</div><div class="cols">${cols}</div></div></div>`;
-        // Squeeze long columns so they fit
-        const sol = stage.querySelector(".tb-sol"), w = sol.querySelector(".tr > *").getBoundingClientRect().width || 80;
-        const maxH = Math.max(w * 1.4, window.innerHeight - sol.getBoundingClientRect().top - w * 1.4 - 60);
-        const longest = Math.max(...game.columns.map((col, ci) => col.slice(0, -1).reduce((a, _, k) => a + (k >= game.hidden[ci] ? 26 : 11), 0)));
-        const u = Math.min(w * 1.4 / 100, longest ? (maxH - w * 1.4) / longest : 9);
-        sol.style.setProperty("--u", `${Math.max(1.2, u)}px`);
-        sol.querySelector(".cols").style.minHeight = `${w * 1.4 + longest * Math.max(1.2, u) + 8}px`;
-        stage.querySelectorAll("[data-t]").forEach((el) => { el.onclick = () => act({ top: true, slot: +el.dataset.t }); el.ondblclick = () => { if (+el.dataset.t === 1 && game.sendHome({ k: "w" })) { picked = null; draw(); } }; });
-        stage.querySelectorAll("[data-c]").forEach((el) => { el.onclick = (e) => { e.stopPropagation(); act({ top: false, slot: +el.dataset.c, i: +el.dataset.i }); }; el.ondblclick = (e) => { e.stopPropagation(); if (game.sendHome({ k: "c", i: +el.dataset.c }, +el.dataset.i)) { picked = null; draw(); } }; });
+        // The cards stand on a table of 708 by 426, or a narrower one with bigger cards on a phone
+        const phone = small(), W = 84, H = 118, gap = phone ? 10 : 20, step = W + gap, wide = W * 7 + gap * 6, top = H + (phone ? 14 : 18), tall = phone ? 640 : 426;
+        const put = (x, y, h, html, data, cls) => `<div class="tb-c ${cls || ""}" style="--l:${x};--t:${y.toFixed(1)};--ch:${h.toFixed(1)}" ${data}>${html}</div>`;
+        const card = (c, up) => (c ? B.cardFace(up ? c : null) : '<i class="tb-none"></i>');
+        const ring = (x, y, h, cls) => `<i class="tb-round ${cls}" style="--l:${x - 5};--t:${(y - 5).toFixed(1)};--ch:${(h + 10).toFixed(1)}"></i>`;
+        let html = "", low = 0;
+        [0, 1, 3, 4, 5, 6].forEach((k) => {
+          const pile = k === 0 ? game.stock : k === 1 ? game.waste : game.homes[k - 3];
+          html += put(k * step, 0, H, card(pile[pile.length - 1], k > 0), `data-t="${k}"`);
+          if (picked && (k === 1 ? picked[0].k === "w" : picked[0].k === "h" && picked[0].i === k - 3)) html += ring(k * step, 0, H, "held");
+          if (cur.top && cur.slot === k) html += ring(k * step, 0, H, "here");
+        });
+        game.columns.forEach((col, c) => {
+          const hid = game.hidden[c], want = 13 * hid + 34 * Math.max(0, col.length - hid - 1), room = tall - top - H, k = want > room ? room / want : 1;
+          const y = (i) => top + (13 * Math.min(i, hid) + 34 * Math.max(0, i - hid)) * k, bottom = y(Math.max(0, col.length - 1)) + H;
+          low = Math.max(low, bottom);
+          html += put(c * step, top, tall - top, col.length ? "" : card(null), `data-col="${c}"`, "col");
+          col.forEach((x, i) => { html += put(c * step, y(i), H, card(x, i >= hid), `data-c="${c}" data-i="${i}"`); });
+          if (picked && picked[0].k === "c" && picked[0].i === c) html += ring(c * step, y(picked[1]), bottom - y(picked[1]), "held");
+          if (!cur.top && cur.slot === c) { const i = Math.min(cur.i, Math.max(0, col.length - 1)); html += ring(c * step, y(i), bottom - y(i), "here"); }
+        });
+        const held = picked && game.pickUp(picked[0], picked[1])[0], tap = B.touchScreen() ? "Tap" : "Click";
+        const names = { 1: "ace", 11: "jack", 12: "queen", 13: "king" };
+        const hint = finishing ? "The rest goes up by itself" : held ? `Pick where the ${names[held.r] || held.r} of ${["clubs", "diamonds", "hearts", "spades"][held.s]} goes` : game.moves === 0 ? `${tap} a card, then where it goes. ${tap} the pile for a new card.` : "";
+        page(stage, at(48, 24, 864, 0, `<b class="gl-w one" style="--f:18">Solitaire</b><span class="gl-w dim one" style="--f:15">${game.moves === 1 ? "1 move" : `${game.moves} moves`}</span>`, "cd-head")
+          + at(126, 64, 708, 426, `<div class="tb-table" style="--wide:${wide};--tall:${phone ? Math.max(low + 8, 400).toFixed(0) : tall}">${html}</div>`, "tb-sol")
+          + at(48, 500, 864, 0, words(hint, 16, "soft"), "cd-hint tb-hint"), "tbl cards sol");
+        stage.querySelectorAll("[data-t]").forEach((el) => { el.onclick = () => act({ top: true, slot: +el.dataset.t }); });
+        stage.querySelectorAll("[data-i]").forEach((el) => { el.onclick = () => act({ top: false, slot: +el.dataset.c, i: +el.dataset.i }); });
         stage.querySelectorAll("[data-col]").forEach((el) => { el.onclick = () => act({ top: false, slot: +el.dataset.col, i: Math.max(0, game.columns[+el.dataset.col].length - 1) }); });
         ctx.setMenu(openMenu);
-        if (game.won() && !over) { over = true; overlay("You won!", [`Every card is home in ${game.moves} moves.`], [["Play again", restart], ["Leave", ctx.quit]]); }
+        if (game.won() && !over) { over = true; overlay("You won!", [`Every card is home in ${game.moves} moves.`], [["Play again", () => again()], ["Leave", ctx.quit]]); }
         else if (game.canFinish() && !finishing) {
           finishing = true; picked = null;
           const step = () => { if (game.finishStep()) { draw(); later(step, 110); } else { finishing = false; draw(); } };
           later(step, 200);
         }
       };
-      const openMenu = () => menu("Solitaire", game.history.length ? [["Undo", () => { game.undo(); picked = null; draw(); }]] : []);
+      const openMenu = () => menu("Solitaire", game.history.length ? [["Take back a move", () => { game.undo(); picked = null; draw(); }]] : []);
       keyHandler = (e) => {
         const d = dir(e);
         if (d) {
@@ -809,13 +808,16 @@
         return false;
       };
       draw();
-      const resize = () => { if (!ctx.alive()) return window.removeEventListener("resize", resize); draw(); };
+      const mine = token;
+      const resize = () => { if (!ctx.alive() || token !== mine) return window.removeEventListener("resize", resize); draw(); };
       window.addEventListener("resize", resize);
     };
 
     const run = { CHECKERS: checkers, CHESS: chess, FOUR_ROW: four, FIVE_DICE: fiveDice, SOLITAIRE: solitaire }[g.game];
     if (!run) throw new Error("That table game isn't here yet.");
-    setup(run);
+    // The same people play again without being asked who they are
+    const go = (seats) => { again = () => go(seats); token = {}; ended = false; noMenu(); run(seats); };
+    setup(go);
   };
 
   // The rules on their own, for tests
