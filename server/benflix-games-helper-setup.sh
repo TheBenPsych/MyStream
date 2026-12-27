@@ -146,6 +146,16 @@ say "Connecting Sonarr and Radarr (for the Server page)"
 TOOLS_ENV=$APP/tools.env
 : >"$TOOLS_ENV"
 chmod 600 "$TOOLS_ENV"
+# Yes when Angler has taken over this app's job (the switch-over page), so the old app is stopped on purpose.
+# Asks Angler itself, so an app that is only broken or turned off still shows as a problem.
+angler_does() { # $1 = sonarr or radarr
+  local dir port
+  dir=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' harbor 2>/dev/null)
+  port=$(docker inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{if eq $p "6262/tcp"}}{{range $b}}{{.HostPort}}{{end}}{{end}}{{end}}' harbor 2>/dev/null)
+  [ -n "$dir" ] && [ -f "$dir/glowfin-key" ] || return 1
+  curl -fs -m 15 -H "X-Api-Key: $(tr -d '[:space:]' <"$dir/glowfin-key")" "http://127.0.0.1:${port:-6262}/api/v1/harbor/link" \
+    | grep -Eq "\"$1\": *\{\"by\": *\"harbor\""
+}
 find_arr() { # $1 = sonarr or radarr, $2 = usual port
   local c cfg key port base ipaddr u
   c=$(docker ps -a --format '{{.Names}}' | grep -i "$1" | head -1)
@@ -165,6 +175,13 @@ find_arr() { # $1 = sonarr or radarr, $2 = usual port
       return
     fi
   done
+  if angler_does "$1"; then
+    # Its address is still saved, so "Put it back" in Angler works without running this again
+    NAME=$(echo "$1" | tr '[:lower:]' '[:upper:]')
+    printf '%s_URL=%s\n%s_KEY=%s\n' "$NAME" "http://127.0.0.1:$port$base" "$NAME" "$key" >>"$TOOLS_ENV"
+    echo "  ok  Angler does this job now, so $c is stopped on purpose"
+    return
+  fi
   echo "  PROBLEM  Found $c but couldn't reach it on port $port. Send this output to Claude."
 }
 find_arr sonarr 8989
@@ -175,7 +192,9 @@ find_prowlarr() {
   local c cfg key port base ipaddr u
   c=$(docker ps -a --format '{{.Names}}' | grep -i prowlarr | head -1)
   if [ -z "$c" ]; then echo "  skip  No Prowlarr app found. Specials still get sorted, just not looked for in packs."; return; fi
-  cfg=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' "$c")/config.xml
+  cfg=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' "$c")
+  # binhex's Prowlarr keeps its settings one folder deeper than its Sonarr and Radarr do
+  if [ -f "$cfg/prowlarr/config.xml" ]; then cfg=$cfg/prowlarr/config.xml; else cfg=$cfg/config.xml; fi
   if [ ! -f "$cfg" ]; then echo "  PROBLEM  Couldn't find Prowlarr's settings file ($cfg)"; return; fi
   key=$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$cfg" | head -1)
   port=$(sed -n 's:.*<Port>\(.*\)</Port>.*:\1:p' "$cfg" | head -1)
@@ -440,13 +459,14 @@ start_helper() {
   mkdir -p /tmp/glowfin-stream
   # 4 GB memory limit (2026-12-04): if the helper ever runs away (its ffmpeg jobs count too), Docker restarts just the
   # helper instead of the whole of Tower running short. It normally uses far less.
+  # Docker warns that Unraid can't limit swap as well. The memory limit still works, so only that line is hidden.
   docker rm -f benflix-games >/dev/null 2>&1
   docker run -d --name benflix-games --restart unless-stopped --network host --memory=4g \
     --env-file "$ENV" --env-file "$TOOLS_ENV" --env-file "$MUSIC_ENV" $TZ_ARGS -e LC_ALL=C.UTF-8 -e ROMM_URL=http://127.0.0.1:8095 -e JELLYFIN_URL="$JF" \
     -v "$APP:/app:ro" -v "$ROMS:/ROMs:ro" -v "$BIOS:/bios:ro" -v "$SAVES:/saves:rw" \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$MEDIA:/media:rw" -v "$TRACKS:/tracks:rw" -v "$LIVETV:/livetv:rw" -v "$SKIPS:/skips:rw" -v "$MUSICDATA:/musicdata:rw" -v "$BOOKSDATA:/booksdata:rw" -v "$SLSK_DL:/slskd:rw" -v /mnt/user/appdata:/appdata:ro -v "$BACKUPS:/backups:rw" -v "$HEALTH:/towerhealth:rw" -v /tmp/glowfin-stream:/streamrun:rw $DOCKERLOGS_ARGS \
     "$HELPER_IMAGE" sh -c "[ -d /usr/share/zoneinfo/America ] && command -v tesseract >/dev/null || apk add --no-cache $HELPER_TOOLS >/dev/null 2>&1 || echo 'Track or skip tools missing (no internet?)'; exec python -u /app/benflix-games-helper.py" \
-    >/dev/null && sleep 5
+    2> >(grep -v '^WARNING: Your kernel does not support swap limit capabilities' >&2) >/dev/null && sleep 5
   # The first start also installs ffmpeg for the skip times, which can take a minute or two
   for _ in $(seq 1 30); do curl -fs -m 5 http://127.0.0.1:8097/health | grep -q local_play && break; sleep 5; done
 }
