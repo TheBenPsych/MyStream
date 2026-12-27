@@ -165,7 +165,8 @@ fun TurnCard(
                         40.dp.toPx() + face.toPx() / 2,
                     )
                 }
-            val start = if (wide) Offset(size.width * .54f, size.height) else Offset(0f, end.y + face.toPx())
+            // On a phone the line stays above the words, which start 32 dp under the picture
+            val start = if (wide) Offset(size.width * .54f, size.height) else Offset(0f, end.y + face.toPx() / 2 + 14.dp.toPx())
             val half = face.toPx() * .09f
             val path =
                 Path().apply {
