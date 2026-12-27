@@ -74,7 +74,7 @@ const val TAB_MORE = "more"
 /**
  * Glowfin (Ben, 2026-11-18): Home, Movies, Shows, Anime and More along the bottom of every phone page.
  * Ben 2026-12-07: Music gets its own spot too, right before More, so it's one tap away (e.g. before driving):
- * Home, Movies, Shows, Anime, Music, More. Kids keep Home, Movies, Shows, Games, More. Everything else
+ * Home, Movies, Shows, Anime, Music, More. Kids keep Home, Movies, Shows, More. Everything else
  * (Search, Live TV, Games, Books, Requests, your profile, Settings) is under More.
  */
 fun phoneTabs(
@@ -82,14 +82,7 @@ fun phoneTabs(
     anime: Boolean = true,
     kids: Boolean = false,
 ): List<PhoneTab> {
-    // Calm C8 (Ben 2026-12-02): the Kids phone bar is Home, Movies, Shows, Games (then More)
-    val wanted =
-        if (kids) {
-            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS, BenflixDoor.GAMES)
-        } else {
-            listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS)
-        }
-    val shown = wanted.filter { it in doors }.take(if (kids) 3 else 2)
+    val shown = listOf(BenflixDoor.MOVIES, BenflixDoor.SHOWS).filter { it in doors }
     val music = !kids && BenflixDoor.MUSIC in doors
     return buildList {
         add(PhoneTab(TAB_HOME, "Home", GlowfinIcon.HOME, BenflixColors.Text))

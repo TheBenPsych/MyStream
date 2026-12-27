@@ -474,6 +474,8 @@
     style();
     // Crazy Eights, Go Fish and Blackjack live in js/bcards.js
     if (B.cardTable && B.cardTable.games.includes(ctx.game.game)) return B.cardTable.play(ctx);
+    // One more roll, Don't wake the bear, Back to the TV and Ten days on the island live in js/bremote.js
+    if (B.oneRemote && B.oneRemote.games.includes(ctx.game.game)) return B.oneRemote.play(ctx);
     const g = ctx.game, stage = ctx.stage;
     const me = (B.me && B.me.name ? String(B.me.name).trim().split(/\s+/)[0] : "") || "Player 1";
     stage.style.alignItems = "center";

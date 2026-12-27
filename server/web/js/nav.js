@@ -3,7 +3,7 @@
      over the page. Aqua is the place you're on, white the line you point at. Rest on another place and its section
      picture stands where the page is (js/light.js).
    - Phone-sized windows: a bottom bar (Home, Movies, Shows, Anime, Music, More). Tap the door you're in again for its places.
-   - Kids: a bigger rail with only Movies, Shows and Games, and no Requests.
+   - Kids: a bigger rail with only Movies and Shows, and no Requests or Games.
    - When Glowfin opens, the rail's icons light up one after another in their door colours (in place of the doors
      growing on Home), with the same door notes.
    Everything sits in one closure: the web scripts share one scope, so nothing here is a top-level name. */
@@ -72,7 +72,7 @@
 
   const doors = () => {
     const D = B.DOORS;
-    if (B.me && B.me.kids) return ["movies", "shows", "games"].filter((k) => D[k]).map((k) => D[k]);
+    if (B.me && B.me.kids) return ["movies", "shows"].filter((k) => D[k]).map((k) => D[k]);
     return ORDER.filter((k) => D[k]).map((k) => D[k]);
   };
   // Which door the page you're on belongs to (title pages count too, so the right icon stays lit)
@@ -146,7 +146,7 @@
     const item = (key, icon, label, href, extra) => `<a class="rl-i ${spot === key ? "on" : ""}" data-k="${key}" href="${href || "#/" + key}" title="${esc(label)}">${G(icon)}<span class="rl-t">${esc(label)}</span>${extra || ""}</a>`;
     // Glowfin menu (ui-2): Search, Home, Movies, Shows, Anime, Live TV, Music, Games, Books, Requests, then your
     // picture at the bottom (Ben 2026-11-18: it opens the Me page, where Settings lives, so no second Settings
-    // spot). Kids (K1, ui-17): Home, Movies, Shows and Games, then the picture.
+    // spot). Kids (K1, ui-17): Home, Movies and Shows, then the picture.
     // Ben 2026-11-18 (approved music-reach-1): while a song plays, its cover sits right under the logo (Now playing)
     const now = nowSong && !kids
       ? `<button type="button" class="rl-i rl-now ${nowSong.playing ? "playing" : ""}" data-k="now" title="Now playing: ${esc(nowSong.name)}"><span class="rl-cov" style="background-image:url('${esc(nowSong.art || "")}')"><i></i><i></i><i></i><i></i></span><span class="rl-t"><b>${esc(nowSong.name)}</b><small>${esc(nowSong.artist || "Now playing")}</small></span></button>`
@@ -296,11 +296,11 @@
   // The rail button a panel belongs to (a door, or your picture)
   const railBtn = (key) => rail && (key === "me" ? $('[data-k="me"]', rail) : $(`[data-door="${key}"]`, rail));
   // ---------- phones: the bottom bar ----------
-  // Glowfin (Ben, 2026-11-18): Home, Movies, Shows, Anime and More (Kids: Games in Anime's place)
+  // Glowfin (Ben, 2026-11-18): Home, Movies, Shows, Anime and More (Kids: no Anime)
   const tabs = () => {
     const kids = !!(B.me && B.me.kids);
     // Ben 2026-12-07: Music gets its own spot right before More (Home, Movies, Shows, Anime, Music, More); Kids unchanged
-    const ds = doors().filter((d) => (kids ? ["movies", "shows", "games"] : ["movies", "shows"]).includes(d.key)).slice(0, kids ? 3 : 2);
+    const ds = doors().filter((d) => ["movies", "shows"].includes(d.key));
     const music = kids ? [] : doors().filter((d) => d.key === "music");
     return [{ key: "home", label: "Home", icon: "home" }]
       .concat(ds.map((d) => ({ key: d.key, label: d.name, icon: d.key, door: true })))

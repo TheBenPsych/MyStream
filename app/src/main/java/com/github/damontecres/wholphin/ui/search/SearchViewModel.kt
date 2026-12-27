@@ -202,7 +202,6 @@ class SearchViewModel
             val power =
                 com.github.damontecres.wholphin.games.DevicePower
                     .get(context)
-            val kids = KidsMode.isActive
             val list =
                 gameLibrary
                     .savedLibrary()
@@ -216,21 +215,16 @@ class SearchViewModel
                         ) {
                             emptyList()
                         } else {
-                            c.games
-                                .filter {
-                                    !kids ||
-                                        com.github.damontecres.wholphin.services.KidsMode
-                                            .allowsGame(it.kids)
-                                }.map { g ->
-                                    SearchGame(
-                                        key = "rom-${g.id}",
-                                        title = g.name,
-                                        kind = c.name,
-                                        coverUrl = g.coverUrl,
-                                        token = gameLibrary.token,
-                                        romId = g.id,
-                                    )
-                                }
+                            c.games.map { g ->
+                                SearchGame(
+                                    key = "rom-${g.id}",
+                                    title = g.name,
+                                    kind = c.name,
+                                    coverUrl = g.coverUrl,
+                                    token = gameLibrary.token,
+                                    romId = g.id,
+                                )
+                            }
                         }
                     }
             romGames = list
@@ -379,15 +373,15 @@ class SearchViewModel
 
         private fun searchGames(query: String?) {
             val q = query?.trim()?.lowercase().orEmpty()
-            if (q.isEmpty()) {
+            // (Kids has no games)
+            if (q.isEmpty() || KidsMode.isActive) {
                 _games.value = emptyList()
                 return
             }
             viewModelScope.launch(WholphinDispatchers.IO) {
-                val kids = KidsMode.isActive
                 val benflix =
                     com.github.damontecres.wholphin.ui.games.MovieGame.entries
-                        .filter { it.visibleNow(kids) }
+                        .filter { it.visibleNow(false) }
                         .map {
                             SearchGame(
                                 key = "movie-${it.name}",
