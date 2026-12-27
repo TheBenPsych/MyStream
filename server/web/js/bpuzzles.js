@@ -65,40 +65,64 @@
   const tip = () => ({ MIXED: "", ONLY: " There isn't enough anime yet. Set the game's page to \"Mixed in\".", NONE: " Set the game's page to \"Mixed in\"." })[mode()];
 
   // ---------- shared screen pieces ----------
-  const screen = (ctx, html) => { ctx.stage.innerHTML = `<div class="bgq">${html}</div>`; return $(".bgq", ctx.stage); };
-  const notEnough = (ctx, text) => {
-    screen(ctx, `<div class="bg-msg"><h2>Not enough to play yet</h2><p class="dim">${esc(text)}</p><button class="btn white" id="bgBack">Back</button></div>`);
+  const { at, words, page, lives: livesHtml, yours, ribbon, win } = B.glook;
+  const message = (ctx, title, text, again) => {
+    ctx.stage.innerHTML = `<div class="bg-msg"><h2>${esc(title)}</h2><p class="dim">${esc(text)}</p>${again ? `<button class="btn white" id="bgRetry">Try again</button> ` : ""}<button class="btn${again ? "" : " white"}" id="bgBack">Back</button></div>`;
+    if (again) $("#bgRetry").onclick = again;
     $("#bgBack").onclick = ctx.quit;
   };
-  const failed = (ctx, e) => {
-    console.warn(e);
-    screen(ctx, `<div class="bg-msg"><h2>Couldn't load from Tower</h2><p class="dim">Try again in a moment.</p><button class="btn white" id="bgRetry">Try again</button> <button class="btn" id="bgBack">Back</button></div>`);
-    $("#bgRetry").onclick = ctx.again; $("#bgBack").onclick = ctx.quit;
-  };
-  // The scoreboard bar (Ben's pick: the new game look): the game's colour square and name, then round, points
-  // and best as chips, and dots for lives left when the game has them
-  const chips = (line) => line.split("·").map((x) => x.trim()).filter((x) => x && !/best 0$/i.test(x)).map((x) => `<i class="${/best/i.test(x) ? "best" : ""}">${esc(x)}</i>`).join("");
-  const dots = (left, of) => `<i class="gs">Lives ${Array.from({ length: of }, (_, k) => `<u class="${k < left ? "on" : ""}"></u>`).join("")}</i>`;
-  const head = (title, line, guesses) => `<div class="bgq-head" aria-label="${esc(title)}"><span id="bgLine">${chips(line)}${guesses ? `<em id="bgGs">${dots(guesses[0], guesses[1])}</em>` : ""}</span></div>`;
+  const notEnough = (ctx, text) => message(ctx, "Not enough to play yet", text);
+  const failed = (ctx, e) => { console.warn(e); message(ctx, "Couldn't load from Tower", "Try again in a moment.", ctx.again); };
+  /** The top of a page: how far it is in the middle, and end (points, seconds or lives) on the right */
+  const head = (note, end) => `<div class="pz-head">${words(note || "", 15, "dim one")}<div class="end">${end || ""}</div></div>`;
+  const points = (n) => `${n.toLocaleString()} points`;
+  const rightNote = (n) => `${n} right`;
   /** Points a run earned, for the end screen's "Your run" posters */
   const runPick = (t, badge) => ({ t, badge });
-  /** Choice buttons; number keys pick them too. Returns a function that turns them off. */
-  const choices = (box, names, onPick) => {
-    box.innerHTML = names.map((n, i) => `<button class="btn bg-choice" data-i="${i}"><span class="n">${i + 1}</span>${esc(n)}</button>`).join("");
-    box.onclick = (e) => { const b = e.target.closest(".bg-choice"); if (b && !b.disabled) onPick(names[+b.dataset.i], b); };
-    const first = $(".bg-choice", box); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+  const poster = (t, cls) => `<div class="pz-p ${cls || ""}">${t.poster ? `<img src="${t.poster}" alt="${esc(t.name)}">` : `<b>${esc(t.name)}</b>`}</div>`;
+  /** Choice buttons; number keys pick them too */
+  const choice = (label, i, number) => `<button class="gl-b bg-choice" data-i="${i}">${number ? `<span class="n">${i + 1}</span>` : ""}<span>${esc(label)}</span></button>`;
+  const choices = (q, names, onPick) => {
+    $$(".bg-choice[data-i]", q).forEach((b) => { b.onclick = () => onPick(names[+b.dataset.i], b); });
+    const first = $(".bg-choice", q); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
   };
+  /** Once an answer is in: the right one turns white, the others step back */
+  const reveal = (q, isRight, mine) => $$(".bg-choice[data-i]", q).forEach((b) => { b.disabled = true; b.classList.add(isRight(+b.dataset.i) ? "right" : "back"); if (b === mine && !isRight(+b.dataset.i)) b.classList.add("mine"); });
+
+  // Who plays, whose turn it is and how everyone does (the app's PuzzleTable). One person alone is a table for one.
+  const MOST = 8;
+  const livesFor = (n) => (n <= 1 ? 3 : 2);
+  const guessRounds = (n) => (n <= 1 ? 10 : Math.max(2, Math.ceil(10 / n)) * n);
+  const table = (players, withLives) => {
+    const t = { players, at: 0, scores: players.map(() => 0), rows: players.map(() => 0), lives: withLives ? players.map(() => livesFor(players.length)) : null, alone: players.length <= 1 };
+    t.player = () => players[t.at];
+    t.score = () => t.scores[t.at];
+    t.left = () => t.lives[t.at];
+    t.done = () => Math.floor(t.scores.reduce((a, b) => a + b, 0) / players.length);
+    t.over = () => !!t.lives && t.lives.every((l) => l <= 0);
+    t.right = (n) => { t.scores[t.at] += n == null ? 1 : n; t.rows[t.at]++; };
+    t.wrong = () => { t.rows[t.at] = 0; if (t.lives) t.lives[t.at]--; };
+    t.next = () => { t.at = B.turns.next(t.at, players.length, (i) => !!t.lives && t.lives[i] <= 0); };
+    t.who = (note) => yours(t.player(), t.at, note);
+    return t;
+  };
+  /** "Who's playing?" and then the game: play(players, change) */
+  const ask = (ctx, play) => {
+    const change = () => { ctx.stage.innerHTML = ""; B.turns.who(ctx.stage, { title: ctx.game.title, least: 1, most: MOST, leave: ctx.quit }, (players) => { keyFn = true; play(players, change); }); };
+    change();
+  };
+  /** How a game with more people ends. more = [words, go] for a button of the game's own */
+  const winners = (ctx, t, note, again, change, more) => win(ctx.stage, ctx.game.title, t.players.map((p, i) => ({ p, seat: i, score: t.scores[i], note: note(t.scores[i]) })), [["bgAgain", "Play again", again], ...(more ? [["bgOther", more[0], more[1]]] : []), ["bgPlayers", "Change players", change]]);
+
   let keyFn = null;
   document.addEventListener("keydown", (e) => {
     if (!keyFn || !/^#\/playb\//.test(location.hash)) return;
-    if (/^[1-9]$/.test(e.key)) { const b = $$(".bgq .bg-choice")[+e.key - 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+    if (/^[1-9]$/.test(e.key)) { const b = $$(".glk .bg-choice")[+e.key - 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); } }
     else if (/^Arrow/.test(e.key)) {
-      const list = $$(".bgq .bg-choice:not([disabled]), .bgq .bg-slot, .bgq .bg-cell:not([disabled])");
+      const list = $$(".glk .bg-choice:not([disabled]), .glk .bg-slot:not([disabled]), .glk.end .gl-b");
       const i = list.indexOf(document.activeElement);
       if (i < 0) { if (list[0]) { e.preventDefault(); list[0].focus(); } return; }
-      const cols = Math.max(1, Math.round(list[0].parentElement.clientWidth / (list[0].offsetWidth || 1)));
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
-      const n = list[i + step]; if (n) { e.preventDefault(); n.focus(); }
+      const n = list[i + (/Left|Up/.test(e.key) ? -1 : 1)]; if (n) { e.preventDefault(); n.focus(); }
     }
   });
   const timers = (ctx) => { const list = []; B.onLeave(() => list.forEach(clearInterval)); return (fn, ms) => { const t = setInterval(() => { if (!ctx.alive()) clearInterval(t); else fn(); }, ms); list.push(t); return t; }; };
@@ -127,14 +151,16 @@
   const fresh = (game, list, id) => { const seen = seenList(game), key = id || ((t) => t.id); const sh = shuffle(list); const nw = sh.filter((t) => !seen.includes(key(t))); return nw.filter((t) => t.watched).concat(nw.filter((t) => !t.watched), sh.filter((t) => seen.includes(key(t))).sort((a, b) => seen.indexOf(key(a)) - seen.indexOf(key(b)))); };
   const YEAR_IN_NAME = /\b(18|19|20)\d{2}\b/;
 
-  // The easier rules (the same as the app's PuzzleRules.kt): three lives, the first ones far apart then closer,
+  // The easier rules (the same as the app's PuzzleRules.kt): the first ones far apart then closer,
   // and a third right answer in a row (and every one after) counts double
-  const LIVES = 3;
   const easing = (start, end, done) => start - Math.trunc((start - end) * Math.min(done, 10) / 10);
   const pickFar = (deck, want, gap) => {
     const gaps = deck.slice(0, 40).map(gap), far = gaps.findIndex((g) => g >= want);
     return deck.splice(far >= 0 ? far : Math.max(0, gaps.indexOf(Math.max(...gaps))), 1)[0];
   };
+
+  // The logo's five lines run together at the moment you are at, which moves to the left
+  const timeLine = (share) => { const x = 864 * share; return LINES.map((c, i) => { const y = 12 + (i - 2) * 4.6; return `<path d="M0 ${y}C${(x * 0.55).toFixed(1)} ${y} ${(x * 0.8).toFixed(1)} 12 ${x.toFixed(1)} 12" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join("") + `<path d="M${x.toFixed(1)} 12H864" stroke="#2b2e3b" stroke-width="2" vector-effect="non-scaling-stroke"/>`; };
 
   const PUZ = {};
 
@@ -142,51 +168,66 @@
   // Scenes are real frames Tower takes from the movie file itself (benflix_scenes.py), spread across the movie,
   // so every scene is different. Without them (older Tower) it falls back to chapter and background pictures.
   const frames = (t) => shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4).map((n) => `api/scenes/${t.id.replace(/-/g, "")}/${n}.jpg?api_key=${encodeURIComponent(B.me.token)}`);
-  // Timeline: slot each poster into a growing line of years; a miss shows where it goes and costs a life (score = placed right)
+  // Timeline: slot each poster into a growing line of years; a miss shows where it goes and costs a life (score = placed
+  // right). More people build one line together, a poster each in turn.
+  const LINES = ["#5EEAD4", "#4DAAF9", "#6B8CFF", "#A56BF5", "#E077D8"];
+  const lightLines = `<svg class="pz-lines" viewBox="0 0 960 30" preserveAspectRatio="none" aria-hidden="true">${LINES.map((c, i) => { const a = 13 + i, b = 15 + (i - 2) * 4.6; return `<path d="M0 ${a}C192 ${a} 499 ${b} 960 ${b}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join("")}</svg>`;
   PUZ.TIMELINE = async (ctx) => {
     // Names with a year in them ("Halloween 2018") would give the answer away
     const pool = (await titles()).filter((t) => t.year && t.poster && !YEAR_IN_NAME.test(t.name));
     if (pool.length < 8) return notEnough(ctx, "Timeline needs at least 8 titles with a year on Tower." + tip());
-    const deck = fresh("TIMELINE", pool);
-    const line = [deck.shift()];
-    let score = 0, lives = LIVES, busy = false;
-    const deal = () => { const t = pickFar(deck, easing(10, 1, score), (x) => Math.min(...line.map((l) => Math.abs(l.year - x.year)))); saw("TIMELINE", t.id); return t; };
-    const end = (title, body, answer) => B.bgOver(ctx, title, body, score, { run: line.map((t) => runPick(t, String(t.year))), answer });
-    const card = (t, year) => `<div class="bg-tl"><img src="${t.poster}" alt=""><b>${esc(t.name)}</b>${year ? `<span>${t.year}</span>` : ""}</div>`;
-    // The line (Ben's pick: the new Timeline look): a real line with a tick and year for each poster, the
-    // posters taking turns above and below it, and a round + spot on the line before, between and after them
-    const placed = (t, i) => `<div class="bg-tlp ${i % 2 ? "down" : "up"}"><div class="bg-tl"><img src="${t.poster}" alt=""><span>${t.year}</span></div><em></em></div>`;
-    const draw = (cur, msg, at) => {
-      const q = screen(ctx, `${head("Timeline", `${score} right · Best ${ctx.best()}`, [lives, LIVES])}<div class="bg-tl-new">${card(cur, false)}<div><div class="bgq-say">${esc(msg || "Where does it go? Pick a + spot on the line. Older on the left.")}</div></div></div><div class="bg-line" id="bgLn">${line.map((t, i) => `<button class="bg-slot" data-s="${i}" aria-label="Here">+</button>${placed(t, i)}`).join("")}<button class="bg-slot" data-s="${line.length}" aria-label="Here">+</button></div>`);
-      const slots = $$(".bg-slot", q);
-      setTimeout(() => { const mid = slots[at == null ? Math.floor(slots.length / 2) : at]; if (mid) { mid.focus({ preventScroll: true }); mid.scrollIntoView({ inline: "center", block: "nearest" }); } }, 30);
-      $("#bgLn", q).onclick = (e) => {
-        const b = e.target.closest(".bg-slot"); if (!b || busy) return;
-        const s = +b.dataset.s;
-        const before = s > 0 ? line[s - 1].year : -1e9, after = s < line.length ? line[s].year : 1e9;
-        if (cur.year >= before && cur.year <= after) {
-          line.splice(s, 0, cur); score++; B.bgSound("point");
-          if (!deck.length) { end("You placed every title!", `Your line has ${line.length} titles.`); return; }
-          draw(deal(), `Right! ${label(cur)}`);
-        } else {
-          B.bgSound("miss");
-          const r = line.findIndex((t) => t.year > cur.year), ri = r < 0 ? line.length : r;
-          const A = line[ri - 1], Bt = line[ri];
-          const where = !A ? `before ${label(Bt)}` : !Bt ? `after ${label(A)}` : `between ${label(A)} and ${label(Bt)}`;
-          line.splice(ri, 0, cur); lives--;
-          if (lives <= 0) { end("Good game!", `${label(cur)} goes ${where}.\nYou placed ${score} right.`, cur); return; }
-          // The missed one goes on the line where it belongs, and stays there
-          busy = true; draw(cur, `Just missed! It goes here: ${label(cur)}. Keep going!`, ri);
-          setTimeout(() => { busy = false; if (!ctx.alive()) return; if (deck.length) draw(deal()); else end("Good game!", `You placed ${score} right.`); }, 2800);
-        }
+    const play = (players, change) => {
+      const deck = fresh("TIMELINE", pool), line = [deck.shift()], tb = table(players, true), again = () => play(players, change);
+      let busy = false;
+      const deal = () => { const t = pickFar(deck, easing(10, 1, tb.done()), (x) => Math.min(...line.map((l) => Math.abs(l.year - x.year)))); saw("TIMELINE", t.id); return t; };
+      const end = (title, body, answer) => {
+        if (tb.alone) B.bgOver(ctx, title, body, tb.score(), { run: line.map((t) => runPick(t, String(t.year))), answer, again, players: change });
+        else winners(ctx, tb, (n) => `${n} placed right`, again, change);
       };
+      // here = where the card just went, once it is on the line
+      const draw = (cur, here, missed) => {
+        const done = here != null, note = `${tb.score()} right${tb.alone && ctx.best() ? `, your best is ${ctx.best()}` : ""}`;
+        const big = missed ? "Just missed! It goes right here" : done ? `Right! It came out in ${cur.year}` : cur.name;
+        const small = missed ? (tb.left() <= 0 ? `${label(cur)} stays on the line. You are out of lives.` : `${cur.name} came out in ${cur.year}. It stays on your line, and you keep going.`) : done ? cur.name : "Where does it go? Older is on the left, newer is on the right.";
+        const x = done ? 48 : 188;
+        const placed = (t, i) => `<div class="pz-tl${i === here ? " here" : ""}"><span>${t.year}</span><em></em>${poster(t)}</div>`;
+        const slot = (i) => `<button class="bg-slot" data-s="${i}" aria-label="Here"${done ? " disabled" : ""}>+</button>`;
+        const q = page(ctx.stage, head(tb.alone ? note : "", livesHtml(tb.left(), livesFor(players.length)))
+          + `<div class="pz-top">${done ? "" : at(48, 66, 118, 0, poster(cur), "pz-new")}${at(x, 76, 912 - x, 0, words(big, big.length > 40 ? 24 : 32, "b two", 22) + words(small, 18, "soft", 16) + (tb.alone ? "" : tb.who(note)), "pz-say")}</div>`
+          + `<div class="pz-year">${lightLines}<div class="bg-line" id="bgLn">${line.map((t, i) => slot(i) + placed(t, i)).join("")}${slot(line.length)}</div></div>`, "timeline");
+        setTimeout(() => { const el = done ? $(".pz-tl.here", q) : $$(".bg-slot", q)[Math.floor((line.length + 1) / 2)]; if (!el) return; if (!done) el.focus({ preventScroll: true }); el.scrollIntoView({ inline: "center", block: "nearest" }); }, 30);
+        if (done) return;
+        $("#bgLn", q).onclick = (e) => {
+          const b = e.target.closest(".bg-slot"); if (!b || busy) return;
+          busy = true;
+          const s = +b.dataset.s;
+          const before = s > 0 ? line[s - 1].year : -1e9, after = s < line.length ? line[s].year : 1e9;
+          const ok = cur.year >= before && cur.year <= after;
+          const later = line.findIndex((t) => t.year > cur.year), to = ok ? s : later < 0 ? line.length : later;
+          const A = line[to - 1], Bt = line[to];
+          const where = !A ? `before ${label(Bt)}` : !Bt ? `after ${label(A)}` : `between ${label(A)} and ${label(Bt)}`;
+          line.splice(to, 0, cur);
+          if (ok) { tb.right(); B.bgSound("point"); } else { tb.wrong(); B.bgSound("miss"); }
+          // A missed one goes on the line where it belongs, and stays there
+          draw(cur, to, !ok);
+          setTimeout(() => {
+            busy = false;
+            if (!ctx.alive()) return;
+            if (!deck.length) end("You placed every title!", `Your line has ${line.length} titles.`);
+            else if (tb.over()) end("Good game!", `${label(cur)} goes ${where}.\nYou placed ${tb.score()} right.`, cur);
+            else { tb.next(); draw(deal()); }
+          }, ok ? 1100 : 2800);
+        };
+      };
+      draw(deal());
     };
-    keyFn = true; draw(deal());
+    ask(ctx, play);
   };
 
   // Guess the movie (Ben 2026-12-07: Guess the movie, Movie riddle, Poster puzzle and Scene by scene folded into
   // one): 10 rounds, each a different kind in turn: a blurry picture that sharpens, clues that get easier, a poster
   // under tiles that flip away, and a real scene from the movie. Up to 1,000 points for speed.
+  // More people take turns, a movie each, and everyone gets the same number.
   const hideIn = (m, text) => {
     const re = (x) => new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
     let out = m.name.length > 2 ? text.replace(re(m.name), "▇▇▇▇") : text;
@@ -202,86 +243,109 @@
     return [first, s.length > 20 ? `“${hideIn(m, s)}”` : null, cast.length ? "Starring " + cast.join(", ") : null].filter(Boolean);
   };
   const KINDS = ["pic", "clues", "poster", "scene"];
-  const KIND_SAY = { pic: "The picture gets sharper", clues: "More clues show as you wait", poster: "Tiles flip off the poster", scene: "A scene from the movie" };
+  const KIND_SAY = { pic: "The picture gets sharper as you wait.", clues: "Another clue comes as you wait.", poster: "More of the poster opens as you wait.", scene: "This is a scene from the movie." };
   PUZ.GUESS = async (ctx) => {
     const [all, real] = await Promise.all([titles(), B.call("GET", "api/scenes/ok").then((r) => !!(r && r.ok)).catch(() => false)]);
     const pool = all.filter((t) => !t.series && t.backdrop);
     if (pool.length < 4) return notEnough(ctx, "Guess the movie needs at least 4 movies with pictures on Tower." + tip());
     const every = timers(ctx);
-    const rounds = fresh("GUESS", pool).slice(0, 10);
-    rounds.forEach((t) => saw("GUESS", t.id));
-    let i = 0, score = 0, correct = 0, row = 0;
     const BLUR = [60, 35, 20, 10, 4, 0];
-    const play = () => {
-      if (i >= rounds.length) { B.bgOver(ctx, "All done!", `You got ${correct} of ${rounds.length} right for ${score.toLocaleString()} points.`, score); return; }
-      const m = rounds[i++];
-      const cl = riddleClues(m);
-      // Each round a different kind in turn; a kind this movie can't do falls back to the blurry picture
-      let kind = KINDS[(i - 1) % KINDS.length];
-      if (kind === "clues" && cl.length < 2) kind = "pic";
-      if (kind === "poster" && !m.poster) kind = "pic";
-      const sceneUrl = kind === "scene" ? (real ? frames(m)[0] : m.stills[0]) : null;
-      if (kind === "scene" && !sceneUrl) kind = "pic";
-      const names = shuffle(otherNames(pool, m, 3).concat(m.name));
-      const base = B.img(m.id, "Backdrop", { w: 1280, tag: m.backdrop.tag, index: 0 });
-      const stage =
-        kind === "pic" ? `<div class="bgq-pic wide"><img id="bgPic" src="${base}&blur=${BLUR[0]}" alt=""></div>`
-        : kind === "scene" ? `<div class="bgq-pic wide"><img id="bgPic" src="${sceneUrl}" alt=""></div>`
-        : kind === "poster" ? `<div class="bgq-pic tall"><img src="${m.poster}" alt=""><div class="bg-tiles">${"<i></i>".repeat(16)}</div></div>`
-        : `<div class="bgq-clue" id="bgClues"></div>`;
-      const q = screen(ctx, `${head("Guess the movie", `Round ${i} of ${rounds.length} · ${score.toLocaleString()} points · Your best ${ctx.best().toLocaleString()}`)}${stage}<div class="bgq-say" id="bgSay">${row >= 2 ? `${row} in a row! This one counts double.` : KIND_SAY[kind]}</div><div class="bgq-choices four" id="bgCh"></div><p style="text-align:center;margin:12px 0 0"><button class="btn bg-choice" id="bgTwo" style="width:auto">Take two away (half the points)</button></p>`);
-      if (kind === "pic") BLUR.slice(1).forEach((b) => { const im = new Image(); im.src = `${base}&blur=${b}`; });
-      // Tower couldn't take a frame from this one: show one of its own pictures instead
-      if (kind === "scene") $("#bgPic", q).onerror = (e) => { if (m.stills[0] && !e.target.src.endsWith(m.stills[0])) e.target.src = m.stills[0]; else if (!e.target.src.startsWith(base)) e.target.src = base; };
-      const tiles = kind === "poster" ? $$(".bg-tiles i", q) : [];
-      const order = shuffle(tiles.map((_, k) => k));
-      const started = Date.now();
-      let step = 0, done = false, two = false;
-      $("#bgTwo", q).onclick = () => {
-        if (done || two) return;
-        two = true;
-        const wrong = pickN(names.filter((n) => n !== m.name), 2);
-        $$("#bgCh .bg-choice", q).forEach((x) => { if (wrong.includes(names[+x.dataset.i])) { x.disabled = true; x.style.visibility = "hidden"; } });
-        $("#bgTwo", q).disabled = true; $("#bgTwo", q).textContent = "Two are gone";
-        const left = $("#bgCh .bg-choice:not([disabled])", q); if (left) left.focus({ preventScroll: true });
-      };
-      const paintClues = () => { const shown = Math.min(cl.length, 1 + Math.floor((Date.now() - started) / 5000)); $("#bgClues", q).innerHTML = cl.slice(0, shown).map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join(""); };
-      if (kind === "clues") paintClues();
-      const t = every(() => {
-        if (done) return;
-        if (kind === "pic" && step < BLUR.length - 1) { step++; $("#bgPic", q).src = `${base}${BLUR[step] ? `&blur=${BLUR[step]}` : ""}`; }
+    const play = (players, change) => {
+      const tb = table(players, false), dealt = fresh("GUESS", pool).slice(0, guessRounds(players.length));
+      // Everyone gets the same number of movies
+      const rounds = dealt.slice(0, dealt.length - (dealt.length % players.length));
+      if (rounds.length < 4) return notEnough(ctx, `You need at least ${Math.max(4, players.length)} movies with pictures to play.` + tip());
+      rounds.forEach((t) => saw("GUESS", t.id));
+      let i = 0, correct = 0;
+      const next = () => {
+        if (i >= rounds.length) {
+          const again = () => play(players, change);
+          if (tb.alone) B.bgOver(ctx, "All done!", `You got ${correct} of ${rounds.length} right for ${points(tb.score())}.`, tb.score(), { again, players: change });
+          else winners(ctx, tb, points, again, change);
+          return;
+        }
+        if (i > 0) tb.next();
+        const m = rounds[i++];
+        const cl = riddleClues(m);
+        // Each round a different kind in turn; a kind this movie can't do falls back to the blurry picture
+        let kind = KINDS[(i - 1) % KINDS.length];
+        if (kind === "clues" && cl.length < 2) kind = "pic";
+        if (kind === "poster" && !m.poster) kind = "pic";
+        const sceneUrl = kind === "scene" ? (real ? frames(m)[0] : m.stills[0]) : null;
+        if (kind === "scene" && !sceneUrl) kind = "pic";
+        const names = shuffle(otherNames(pool, m, 3).concat(m.name));
+        const base = B.img(m.id, "Backdrop", { w: 1280, tag: m.backdrop.tag, index: 0 });
+        const clue =
+          kind === "pic" ? `<div class="pz-pic"><img id="bgPic" src="${base}&blur=${BLUR[0]}" alt=""></div>`
+          : kind === "scene" ? `<div class="pz-pic"><img id="bgPic" src="${sceneUrl}" alt=""></div>`
+          : kind === "poster" ? `<div class="pz-p"><img src="${m.poster}" alt=""><div class="bg-tiles">${"<i></i>".repeat(16)}</div></div>`
+          : `<div class="pz-clue" id="bgClues"></div>`;
+        // A poster is narrow; a scene and the clues need more room
+        const wide = kind === "poster" ? 264 : 440, x = 88 + wide, room = 912 - x;
+        const row = tb.rows[tb.at], best = ctx.best();
+        const q = page(ctx.stage, head(`Movie ${i} of ${rounds.length}`, tb.alone ? words(tb.score().toLocaleString(), 28, "b", 24) : "")
+          + at(48, kind === "poster" ? 96 : 162, wide, 0, clue, `pz-see k-${kind}`)
+          + at(x, 92, room, 0, tb.alone ? words("Which movie is this?", 18, "b one") + words(best ? `Your best is ${points(best)}` : "Faster answers get more points", 15, "dim one") : tb.who(points(tb.score())), "pz-who")
+          + at(x, 162, room, 0, names.map((n, k) => choice(n, k, true)).join(""), "pz-list")
+          + at(x, 446, 180, 46, `<button class="gl-b bg-choice" id="bgTwo">Take two away</button>`, "pz-two")
+          + at(x + 196, 440, room - 196, 58, `<div class="gl-w dim" style="--f:16" id="bgSay">${row >= 2 ? `${row} in a row! This one counts double.` : KIND_SAY[kind]}</div>`, "pz-hint"), "guess");
+        if (kind === "pic") BLUR.slice(1).forEach((b) => { const im = new Image(); im.src = `${base}&blur=${b}`; });
+        // Tower couldn't take a frame from this one: show one of its own pictures instead
+        if (kind === "scene") $("#bgPic", q).onerror = (e) => { if (m.stills[0] && !e.target.src.endsWith(m.stills[0])) e.target.src = m.stills[0]; else if (!e.target.src.startsWith(base)) e.target.src = base; };
+        const tiles = kind === "poster" ? $$(".bg-tiles i", q) : [];
+        const order = shuffle(tiles.map((_, k) => k));
+        const started = Date.now();
+        let step = 0, done = false, two = false;
+        const say = (text) => { const s = $("#bgSay", q); s.textContent = text; s.classList.remove("dim"); s.classList.add("b"); };
+        const clueHtml = (n) => cl.slice(0, n).map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join("");
+        const paintClues = () => { $("#bgClues", q).innerHTML = clueHtml(Math.min(cl.length, 1 + Math.floor((Date.now() - started) / 5000))); };
         if (kind === "clues") paintClues();
-        // At most 10 of the 16 tiles flip: the whole poster never shows
-        if (kind === "poster" && step < 10) { tiles[order[step++]].classList.add("off"); B.bgSound("flip"); }
-      }, kind === "poster" ? 900 : kind === "clues" ? 500 : 2000);
-      choices($("#bgCh", q), names, (n, b) => {
-        if (done) return;
-        done = true; clearInterval(t);
-        $$(".bg-choice", q).forEach((x) => { x.disabled = true; if (x.textContent.slice(1) === m.name) x.classList.add("right"); });
-        if (kind === "pic") $("#bgPic", q).src = base;
-        if (kind === "poster") tiles.forEach((x) => x.classList.add("off"));
-        if (kind === "clues") $("#bgClues", q).innerHTML = cl.map((c) => `<p>${esc(c).replace(/\n/g, "<br>")}</p>`).join("");
-        if (n === m.name) {
-          let pts = Math.max(300, Math.round(1000 - (Date.now() - started) / 25));
-          if (two) pts = Math.floor(pts / 2);
-          if (row++ >= 2) pts *= 2;
-          score += pts; correct++; B.bgSound("point"); $("#bgSay", q).textContent = `Right! +${pts}`;
-        } else { row = 0; b.classList.add("wrong"); B.bgSound("miss"); $("#bgSay", q).textContent = `It was ${label(m)}.`; }
-        setTimeout(() => ctx.alive() && play(), 1600);
-      });
+        const t = every(() => {
+          if (done) return;
+          if (kind === "pic" && step < BLUR.length - 1) { step++; $("#bgPic", q).src = `${base}${BLUR[step] ? `&blur=${BLUR[step]}` : ""}`; }
+          if (kind === "clues") paintClues();
+          // At most 10 of the 16 tiles flip: the whole poster never shows
+          if (kind === "poster" && step < 10) { tiles[order[step++]].classList.add("off"); B.bgSound("flip"); }
+        }, kind === "poster" ? 900 : kind === "clues" ? 500 : 2000);
+        choices(q, names, (n, b) => {
+          if (done) return;
+          done = true; clearInterval(t);
+          reveal(q, (k) => names[k] === m.name, b);
+          $("#bgTwo", q).disabled = true;
+          if (kind === "pic") $("#bgPic", q).src = base;
+          if (kind === "poster") tiles.forEach((c) => c.classList.add("off"));
+          if (kind === "clues") $("#bgClues", q).innerHTML = clueHtml(cl.length);
+          if (n === m.name) {
+            let pts = Math.max(300, Math.round(1000 - (Date.now() - started) / 25));
+            if (two) pts = Math.floor(pts / 2);
+            if (row >= 2) pts *= 2;
+            tb.right(pts); correct++; B.bgSound("point"); say(`Right! +${points(pts)}`);
+          } else { tb.wrong(); B.bgSound("miss"); say(`It was ${label(m)}`); }
+          setTimeout(() => ctx.alive() && next(), 1800);
+        });
+        $("#bgTwo", q).onclick = () => {
+          if (done || two) return;
+          two = true;
+          const wrong = pickN(names.filter((n) => n !== m.name), 2);
+          $$(".bg-choice[data-i]", q).forEach((c) => { if (wrong.includes(names[+c.dataset.i])) { c.disabled = true; c.classList.add("gone"); } });
+          $("#bgTwo", q).disabled = true; $("#bgTwo", q).textContent = "Two are gone"; $("#bgSay", q).textContent = "This one is worth half the points now.";
+          const left = $(".bg-choice[data-i]:not([disabled])", q); if (left) left.focus({ preventScroll: true });
+        };
+      };
+      next();
     };
-    keyFn = true; play();
+    ask(ctx, play);
   };
 
   // Higher or Lower: is the next one's number higher or lower? The first pairs are far apart, then they get
-  // closer; three lives (score = right answers).
+  // closer; three lives (score = right answers). More people take turns, a pair each, with their own lives.
   // Modes (Ben's pick): IMDb rating, release year, running time, Rotten Tomatoes, or a mix. Each keeps its own
   // best; IMDb keeps the old best and is the one on the "Highest scores" board.
   const HL = {
-    IMDB: { title: "IMDb rating", q: "Is the second one rated higher or lower on IMDb?", v: (t) => t.rating || null, show: (t) => `IMDb ${(t.rating / 10).toFixed(1)}`, hide: "IMDb ?", up: "▲ Higher", down: "▼ Lower", far: 15, close: 2 },
-    YEAR: { title: "Release year", q: "Did the second one come out later or earlier?", v: (t) => t.year || null, show: (t) => String(t.year), hide: "?", up: "▲ Later", down: "▼ Earlier", far: 15, close: 2 },
-    LENGTH: { title: "Running time", q: "Is the second one longer or shorter?", v: (t) => (!t.series && t.runtime >= 20 ? t.runtime : null), show: (t) => (t.runtime >= 60 ? `${Math.floor(t.runtime / 60)}h ${t.runtime % 60}m` : `${t.runtime}m`), hide: "?", up: "▲ Longer", down: "▼ Shorter", far: 40, close: 5 },
-    CRITICS: { title: "Rotten Tomatoes", q: "Did critics score the second one higher or lower?", v: (t) => (t.critics > 0 ? t.critics : null), show: (t) => `🍅 ${t.critics}%`, hide: "🍅 ?", up: "▲ Higher", down: "▼ Lower", far: 35, close: 5 },
+    IMDB: { title: "IMDb rating", q: "Is the second one rated higher or lower on IMDb?", ask: (n) => `Is ${n} rated higher or lower on IMDb?`, v: (t) => t.rating || null, show: (t) => (t.rating / 10).toFixed(1), unit: " on IMDb", up: "Higher", down: "Lower", far: 15, close: 2 },
+    YEAR: { title: "Release year", q: "Did the second one come out later or earlier?", ask: (n) => `Did ${n} come out later or earlier?`, v: (t) => t.year || null, show: (t) => String(t.year), unit: "", up: "Later", down: "Earlier", far: 15, close: 2 },
+    LENGTH: { title: "Running time", q: "Is the second one longer or shorter?", ask: (n) => `Is ${n} longer or shorter?`, v: (t) => (!t.series && t.runtime >= 20 ? t.runtime : null), show: (t) => (t.runtime >= 60 ? `${Math.floor(t.runtime / 60)}h ${t.runtime % 60}m` : `${t.runtime}m`), unit: "", up: "Longer", down: "Shorter", far: 40, close: 5 },
+    CRITICS: { title: "Rotten Tomatoes", q: "Did critics score the second one higher or lower?", ask: (n) => `Did critics score ${n} higher or lower?`, v: (t) => (t.critics > 0 ? t.critics : null), show: (t) => `${t.critics}%`, unit: " from critics", up: "Higher", down: "Lower", far: 35, close: 5 },
     MIX: { title: "Mix", q: "A different question every round." },
   };
   const MIXED = ["IMDB", "YEAR", "LENGTH", "CRITICS"];
@@ -291,62 +355,77 @@
     const all = (await titles()).filter((t) => t.poster);
     const playable = (m) => (m === "MIX" ? all.filter((t) => MIXED.filter((k) => HL[k].v(t) != null).length >= 2) : all.filter((t) => HL[m].v(t) != null));
     if (Object.keys(HL).every((m) => playable(m).length < 6)) return notEnough(ctx, "Higher or Lower needs at least 6 titles with an IMDb rating on Tower." + tip());
-    // The mode picker
-    const pick = () => {
-      const q = screen(ctx, `${head("Higher or Lower", "Pick what to compare")}<div class="bg-modes" id="bgModes">${Object.keys(HL).map((m) => { const ok = playable(m).length >= 6; return `<button class="btn bg-choice bg-mode" data-m="${m}" ${ok ? "" : "disabled"}><span><b>${esc(HL[m].title)}</b><small>${esc(ok ? HL[m].q : "Not enough titles with this on Tower yet")}</small></span><em>Best ${hlBest(m, ctx)}</em></button>`; }).join("")}</div>`);
-      const first = $(".bg-mode:not([disabled])", q); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
-      $("#bgModes", q).onclick = (e) => { const b = e.target.closest(".bg-mode"); if (b && !b.disabled) play(b.dataset.m); };
-    };
-    const play = (mode) => {
-      const pool = playable(mode), dk = mode === "IMDB" ? "HIGHER_LOWER" : `HIGHER_LOWER_${mode}`;
-      let deck = fresh(dk, pool), score = 0, lives = LIVES;
-      let a = deck.shift();
-      const statFor = (x, y) => (mode !== "MIX" ? mode : pickN(MIXED.filter((k) => HL[k].v(x) != null && HL[k].v(y) != null), 1)[0] || "YEAR");
-      const extra = { again: () => play(mode), other: ["Change mode", pick] };
-      const over = (b, stat) => {
-        if (mode === "IMDB") { B.bgOver(ctx, "Good game!", `${label(b)}: ${HL[stat].show(b)}.\nYou got ${score} right.`, score, Object.assign({ answer: b }, extra)); return; }
-        let best = hlBest(mode, ctx), newBest = false;
-        if (score > best) { newBest = true; best = score; try { localStorage.setItem(hlBestKey(mode), String(score)); } catch (e) { /* private window */ } }
-        B.bgOver(ctx, newBest ? `New best: ${score}!` : "Good game!", `${label(b)}: ${HL[stat].show(b)}.\nYou got ${score} right. Your best in ${HL[mode].title}: ${best}.`, score, Object.assign({ answer: b, local: { best, newBest } }, extra));
+    // Two lines of light from the number you know, one to each answer; the one you are on is lit
+    const way = (up, on) => ribbon([308, 272], [400, 272], [420, up ? 176 : 368], [476, up ? 151 : 393], on ? 26 : 18);
+    const ways = `<svg class="pz-ways" viewBox="0 0 960 540" aria-hidden="true"><defs>${[["pzOn", "#4fe3d3"], ["pzOff", "#9498a8"]].map(([id, c]) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="308" y1="0" x2="476" y2="0"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset=".55" stop-color="${c}" stop-opacity=".8"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join("")}</defs>${[true, false].map((hi) => `<g class="${hi ? "up" : "down"}"><path d="${way(!hi, false)}" fill="url(#pzOff)"/><path d="${way(hi, true)}" fill="url(#pzOn)"/></g>`).join("")}</svg>`;
+    const start = (players, change) => {
+      const alone = players.length <= 1;
+      // What to compare
+      const pick = () => {
+        const q = page(ctx.stage, head("") + at(48, 56, 864, 0, words("What do you want to compare?", 28, "b", 22))
+          + at(48, 118, 864, 0, Object.keys(HL).map((m) => { const ok = playable(m).length >= 6, best = hlBest(m, ctx); return `<button class="gl-b bg-choice bg-mode" data-m="${m}"${ok ? "" : " disabled"}><span><b>${esc(HL[m].title)}</b><small>${esc(ok ? HL[m].q : "Not enough titles with this on Tower yet")}</small></span>${alone && best ? `<em>Best ${best}</em>` : ""}</button>`; }).join(""), "pz-modes"), "modes");
+        const first = $(".bg-mode:not([disabled])", q); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+        $$(".bg-mode", q).forEach((b) => { b.onclick = () => play(b.dataset.m); });
       };
-      // The face-off (Ben's pick): each movie on its own half with its background picture behind it and a VS badge
-      const side = (t, stat, show, cls) => `<div class="bg-hl ${cls || ""}">${t.backdrop ? `<img class="bk" src="${B.img(t.id, "Backdrop", { w: 960, tag: t.backdrop.tag, index: 0 })}" alt="">` : ""}<img class="p" src="${t.poster}" alt=""><div class="w"><b class="${t.name.length > 38 ? "xl" : t.name.length > 22 ? "l" : ""}" title="${esc(t.name)}">${esc(t.name)}</b>${stat !== "YEAR" && t.year ? `<small>${t.year}</small>` : ""}<span class="r">${show ? esc(HL[stat].show(t)) : esc(HL[stat].hide)}</span></div></div>`;
-      const next = () => {
-        if (!deck.length) deck = fresh(dk, pool.filter((t) => t !== a));
-        let stat = mode !== "MIX" ? mode : pickN(MIXED.filter((k) => HL[k].v(a) != null), 1)[0] || "YEAR";
-        const b = pickFar(deck, easing(HL[stat].far, HL[stat].close, score), (t) => (HL[stat].v(t) == null ? -1 : Math.abs(HL[stat].v(t) - (HL[stat].v(a) || 0))));
-        if (HL[stat].v(b) == null) stat = statFor(a, b);
-        saw(dk, b.id);
-        const q = screen(ctx, `${head("Higher or Lower", `${HL[mode].title} · ${score} right · Best ${Math.max(hlBest(mode, ctx), score)}`, [lives, LIVES])}<div class="bgq-say">${esc(HL[stat].q)}</div><div class="bg-hls">${side(a, stat, true)}<div class="bg-vs">VS</div><div id="bgB" class="fadein">${side(b, stat, false)}</div></div><div class="bgq-say" id="bgSay"> </div><div class="bgq-choices two" id="bgCh"></div>`);
-        choices($("#bgCh", q), [HL[stat].up, HL[stat].down], (n, btn) => {
-          $$(".bg-choice", q).forEach((x) => { x.disabled = true; });
-          const va = HL[stat].v(a) || 0, vb = HL[stat].v(b) || 0;
-          const right = va === vb || (n === HL[stat].up ? vb > va : vb < va);
-          $("#bgB", q).innerHTML = side(b, stat, true, right ? "good" : "bad");
-          if (right) {
-            score++; btn.classList.add("right"); B.bgSound("point"); $("#bgSay", q).textContent = `Right! It's ${HL[stat].show(b)}`;
-            a = b; setTimeout(() => ctx.alive() && next(), 1300);
-          } else {
-            btn.classList.add("wrong"); B.bgSound("miss"); $("#bgSay", q).textContent = `Nope, it's ${HL[stat].show(b)}`;
-            lives--;
-            const g = $("#bgGs", q); if (g) g.innerHTML = dots(lives, LIVES);
-            setTimeout(() => { if (!ctx.alive()) return; if (lives > 0) { a = b; next(); } else over(b, stat); }, 1500);
-          }
-        });
+      const play = (mode) => {
+        const pool = playable(mode), dk = mode === "IMDB" ? "HIGHER_LOWER" : `HIGHER_LOWER_${mode}`, tb = table(players, true);
+        let deck = fresh(dk, pool), a = deck.shift();
+        const statFor = (x, y) => (mode !== "MIX" ? mode : pickN(MIXED.filter((k) => HL[k].v(x) != null && HL[k].v(y) != null), 1)[0] || "YEAR");
+        const over = (b, stat) => {
+          const again = () => play(mode), other = ["Change question", pick], score = tb.score();
+          if (!alone) { winners(ctx, tb, rightNote, again, change, other); return; }
+          const extra = { again, other, players: change, answer: b }, was = `${label(b)}: ${HL[stat].show(b)}${HL[stat].unit}.\nYou got ${score} right.`;
+          if (mode === "IMDB") { B.bgOver(ctx, "Good game!", was, score, extra); return; }
+          let best = hlBest(mode, ctx), newBest = false;
+          if (score > best) { newBest = true; best = score; try { localStorage.setItem(hlBestKey(mode), String(score)); } catch (e) { /* private window */ } }
+          B.bgOver(ctx, "Good game!", `${was} Your best in ${HL[mode].title}: ${best}.`, score, Object.assign({ local: { best, newBest } }, extra));
+        };
+        const next = () => {
+          if (!deck.length) deck = fresh(dk, pool.filter((t) => t !== a));
+          let stat = mode !== "MIX" ? mode : pickN(MIXED.filter((k) => HL[k].v(a) != null), 1)[0] || "YEAR";
+          const b = pickFar(deck, easing(HL[stat].far, HL[stat].close, tb.done()), (t) => (HL[stat].v(t) == null ? -1 : Math.abs(HL[stat].v(t) - (HL[stat].v(a) || 0))));
+          if (HL[stat].v(b) == null) stat = statFor(a, b);
+          saw(dk, b.id);
+          const s = HL[stat], best = hlBest(mode, ctx), size = (n) => (n.length > 4 ? 30 : 40);
+          const line = tb.score() === 0 ? "Easy at first, then closer." : rightNote(tb.score()) + (best ? `, your best is ${best}` : "");
+          const q = page(ctx.stage, ways + head("", livesHtml(tb.left(), livesFor(players.length)))
+            + at(48, 88, 250, 0, poster(a), "pz-l") + at(662, 88, 250, 0, poster(b, "fadein"), "pz-r")
+            + at(312, 92, 156, 0, words(a.name, 16, "soft two", 15), "pz-ln") + at(312, 196, 130, 0, words(s.show(a), size(s.show(a)), "b one", 28), "pz-lv")
+            + `<div class="pz-rv">${words("?", 28, "b one")}${words(b.name, 15, "soft two")}</div>`
+            + at(478, 192, 166, 160, `<div>${words(s.ask(b.name), b.name.length > 28 ? 16 : 18, "", 18)}</div>`, "pz-q")
+            + at(478, 116, 166, 68, choice(s.up, 0), "pz-up") + at(478, 360, 166, 68, choice(s.down, 1), "pz-down")
+            + at(48, 474, 864, 50, alone ? words(line, 18, "b", 16) : tb.who(rightNote(tb.score())), "pz-foot"), "higher");
+          const light = (hi) => q.classList.toggle("low", !hi);
+          let done = false;
+          $$(".bg-choice", q).forEach((c) => { c.onfocus = c.onmouseenter = () => { if (!done) light(c.dataset.i === "0"); }; });
+          choices(q, [true, false], (hi, btn) => {
+            if (done) return;
+            done = true;
+            const diff = (s.v(b) || 0) - (s.v(a) || 0), up = diff === 0 ? hi : diff > 0, right = up === hi;
+            reveal(q, (k) => (k === 0) === up, btn);
+            light(up);
+            if (right) tb.right(); else tb.wrong();
+            B.bgSound(right ? "point" : "miss");
+            $(".pz-q", q).innerHTML = `<div>${words(s.show(b), size(s.show(b)), "b one num", 28)}${words(right ? "Right!" : "Not this time", 18, "soft one")}</div>`;
+            $(".pz-rv .gl-w", q).textContent = s.show(b);
+            setTimeout(() => { if (!ctx.alive()) return; if (tb.over()) return over(b, stat); a = b; tb.next(); next(); }, 1600);
+          });
+        };
+        next();
       };
-      next();
+      pick();
     };
-    keyFn = true; pick();
+    ask(ctx, start);
   };
 
-  // 60-second blitz: true or false lines about what's on Tower; a wrong answer costs nothing (score = right answers)
+  // 60-second blitz: true or false lines about what's on Tower; a wrong answer costs nothing (score = right answers).
+  // More people get their own 60 seconds each, one after the other.
   PUZ.BLITZ = async (ctx) => {
     const pool = (await titles()).filter((t) => t.year);
     if (pool.length < 12) return notEnough(ctx, "60-second blitz needs at least 12 titles on Tower." + tip());
     const every = timers(ctx);
     const genres = [...new Set(pool.flatMap((t) => t.genres))];
-    let deck = fresh("BLITZ", pool), right = 0, wrong = 0, busy = false;
-    const run = [];
+    let deck = fresh("BLITZ", pool);
     const nextTitle = () => { if (!deck.length) deck = fresh("BLITZ", pool); const t = deck.shift(); saw("BLITZ", t.id); return t; };
     const fact = () => {
       const t = nextTitle(), yes = Math.random() < 0.5;
@@ -371,36 +450,61 @@
       const shown = yes ? real : pickN(off, 1)[0] || real;
       return { t, text: `${t.name} came out in the ${shown}s`, truth: shown === real };
     };
-    const endsAt = Date.now() + 60000;
-    let f = fact(), over = false;
-    const draw = (say, good) => {
-      const left = Math.max(0, endsAt - Date.now());
-      const q = screen(ctx, `${head("60-second blitz", `${Math.ceil(left / 1000)}s left · ${right} right · Best ${ctx.best()}`)}<div class="bg-clock"><i id="bgClk" style="width:${(left / 600).toFixed(1)}%"></i></div><div class="bg-blitz">${f.t.poster ? `<img src="${f.t.poster}" alt="">` : ""}<b>${esc(f.text)}</b></div><div class="bgq-say ${good === false ? "bad" : ""}" id="bgSay">${esc(say || "True or false?")}</div><div class="bgq-choices two" id="bgCh"></div>`);
-      choices($("#bgCh", q), ["✓ True", "✗ False"], (n, b) => {
-        if (busy || over) return;
-        busy = true;
-        const ok = (n === "✓ True") === f.truth;
-        $$(".bg-choice", q).forEach((x) => { x.disabled = true; });
-        b.classList.add(ok ? "right" : "wrong");
-        if (ok) { right++; run.push(runPick(f.t, "✓")); B.bgSound("point"); } else { wrong++; B.bgSound("miss"); $("#bgSay", q).textContent = `It was ${f.truth ? "true" : "false"}. Keep going!`; }
-        setTimeout(() => { busy = false; if (!over && ctx.alive()) { f = fact(); draw(); } }, ok ? 350 : 900);
-      });
+    const play = (players, change) => {
+      const tb = table(players, false), again = () => play(players, change);
+      const before = () => (tb.at > 0 ? `${players[tb.at - 1].name} got ${tb.scores[tb.at - 1]}` : "");
+      const ready = () => B.turns.card(ctx.stage, tb.player(), tb.at, { kicker: before() || ctx.game.title, line: "You get 60 seconds of true or false. A wrong answer costs nothing.", button: "Start my 60 seconds" }, run);
+      const run = () => {
+        const endsAt = Date.now() + 60000, got = [], best = ctx.best();
+        let f = fact(), right = 0, wrong = 0, busy = false, over = false, q = null;
+        const tick = () => {
+          const left = Math.max(0, endsAt - Date.now()), share = left / 60000;
+          const n = $("#bgSec", q); if (n) n.textContent = Math.ceil(left / 1000);
+          const c = $("#bgClk", q); if (c) { $("svg", c).innerHTML = timeLine(share); $("i", c).style.left = `${(share * 100).toFixed(2)}%`; }
+          return left;
+        };
+        const draw = () => {
+          q = page(ctx.stage, head(rightNote(right), `<div class="gl-w b" style="--f:28;--m:24" id="bgSec"></div>`)
+            + at(48, 54, 864, 24, `<svg viewBox="0 0 864 24" preserveAspectRatio="none" aria-hidden="true"></svg><i></i>`, "pz-clock").replace("<div", '<div id="bgClk"')
+            + at(48, 104, 226, 0, poster(f.t), "pz-l")
+            + at(318, 100, 594, 0, tb.alone ? words(best ? `Your best is ${best}` : "True or false?", 18, "soft one", 16) : tb.who(before() || "You go first"), "pz-who")
+            + at(318, 164, 594, 144, words(f.text, f.text.length > 62 ? 28 : 36, "b", 22), "pz-fact")
+            + at(318, 322, 594, 84, choice("True", 0) + choice("False", 1), "pz-tf")
+            + at(318, 424, 594, 0, `<div class="gl-w dim" style="--f:16" id="bgSay">A wrong answer costs nothing. Just keep going.</div>`, "pz-hint"), "blitz");
+          tick();
+          choices(q, [true, false], (yes, b) => {
+            if (busy || over) return;
+            busy = true;
+            const ok = yes === f.truth, say = $("#bgSay", q);
+            reveal(q, (k) => (k === 0) === f.truth, b);
+            say.classList.remove("dim");
+            if (ok) { right++; got.push(runPick(f.t, "✓")); B.bgSound("point"); say.textContent = "Right!"; } else { wrong++; B.bgSound("miss"); say.textContent = `It was ${f.truth ? "true" : "false"}. Keep going!`; }
+            setTimeout(() => { busy = false; if (!over && ctx.alive()) { f = fact(); draw(); } }, ok ? 350 : 900);
+          });
+        };
+        draw();
+        const t = every(() => {
+          if (over || tick() > 0) return;
+          over = true; clearInterval(t);
+          tb.right(right);
+          if (tb.at < players.length - 1) { tb.next(); ready(); }
+          else if (tb.alone) B.bgOver(ctx, "Time's up!", `${right} right and ${wrong} wrong in 60 seconds.`, right, { run: got, again, players: change });
+          else winners(ctx, tb, rightNote, again, change);
+        }, 200);
+      };
+      if (tb.alone) run(); else ready();
     };
-    draw();
-    const t = every(() => {
-      if (over) return;
-      const left = Math.max(0, endsAt - Date.now());
-      const c = $("#bgClk"); if (c) { c.style.width = `${(left / 600).toFixed(1)}%`; }
-      const line = $("#bgLine"); if (line) line.innerHTML = chips(`${Math.ceil(left / 1000)}s left · ${right} right · Best ${ctx.best()}`);
-      if (left <= 0) { over = true; clearInterval(t); B.bgOver(ctx, "Time's up!", `${right} right and ${wrong} wrong in 60 seconds.`, right, { run }); }
-    }, 200);
-    keyFn = true;
+    ask(ctx, play);
   };
+
+  // What Quiz night, Closest wins and Name that intro use too (js/bquiz.js)
+  B.puz = { PUZ, titles, tip, notEnough, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME };
 
   B.bgPuzzle = async (ctx) => {
     const fn = PUZ[ctx.game.key];
     if (!fn) throw new Error("This puzzle isn't in the browser yet.");
-    ctx.stage.innerHTML = `<div class="bgq">${B.spinner()}</div>`;
+    keyFn = null;
+    ctx.stage.innerHTML = `<div class="bg-msg">${B.spinner()}</div>`;
     try { await fn(ctx); } catch (e) { if (ctx.alive()) failed(ctx, e); }
   };
 })();

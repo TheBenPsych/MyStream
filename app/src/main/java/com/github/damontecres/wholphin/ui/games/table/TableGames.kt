@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.games.table
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.games.oneremote.BackToTheTvGame
 import com.github.damontecres.wholphin.ui.games.oneremote.DontWakeTheBearGame
@@ -57,14 +53,13 @@ import com.github.damontecres.wholphin.ui.theme.BenflixFont
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 /**
  * The Table tab's games (Ben 2026-11-27: "focus on tabletop and card games"). Classic games anyone may make, played
- * on the TV with the remote (pass it around) or against Glowfin. The card games with phones come in the next update.
+ * on the TV with one remote, or against Glowfin.
  */
 enum class TableGame(
     val title: String,
@@ -77,7 +72,7 @@ enum class TableGame(
     /** Can play against Glowfin */
     val versus: Boolean,
     val colors: List<Color>,
-    /** Card games played with phones: how many seats the table can have */
+    /** Card games: how many players the table needs and has room for, with Glowfin's */
     val seatsMin: Int = 0,
     val seatsMax: Int = 0,
     val seatsStart: Int = seatsMax,
@@ -101,9 +96,9 @@ enum class TableGame(
     CHECKERS(
         "Checkers",
         "Board game",
-        "2 players",
+        "1 or 2 players",
         "About 15 min",
-        "Jump your way across the board. Pass the remote, or play Glowfin.",
+        "Jump your way across the board. Play someone next to you, or play Glowfin.",
         listOf(
             "Move one square forward on the diagonal.",
             "Jumping a piece takes it, and you must jump when you can.",
@@ -115,9 +110,9 @@ enum class TableGame(
     CHESS(
         "Chess",
         "Board game",
-        "2 players",
+        "1 or 2 players",
         "About 30 min",
-        "The full game, with every rule. Pass the remote, or play Glowfin at three levels.",
+        "The full game, with every rule. Play someone next to you, or Glowfin at three levels.",
         listOf(
             "Pick a piece with OK. Dots show where it can go.",
             "Trap the other king to win.",
@@ -129,7 +124,7 @@ enum class TableGame(
     FOUR_ROW(
         "Four in a Row",
         "Board game",
-        "2 players",
+        "1 or 2 players",
         "About 5 min",
         "Drop discs into the frame. First to get four in a line wins.",
         listOf("Left and right pick a column.", "OK drops your disc.", "Four in a row in any direction wins."),
@@ -153,7 +148,7 @@ enum class TableGame(
     CRAZY_EIGHTS(
         "Crazy Eights",
         "Card game",
-        "2 to 6 players",
+        "1 to 6 players",
         "About 10 min",
         "Match the suit or the number. Eights change the suit. First out of cards wins.",
         listOf(
@@ -170,13 +165,13 @@ enum class TableGame(
     GO_FISH(
         "Go Fish",
         "Card game",
-        "2 to 5 players",
+        "1 to 5 players",
         "About 10 min",
         "Ask for the cards you need. An easy one for little ones.",
         listOf(
             "Pick a card you hold, then who to ask for that number.",
             "They hand them over, or say Go fish and you draw one.",
-            "Four of a number is a book. Most books wins.",
+            "Four of a number makes a set. Most sets wins.",
         ),
         true,
         listOf(Color(0xFF2563EB), Color(0xFF172554)),
@@ -189,17 +184,17 @@ enum class TableGame(
         "Card game",
         "1 to 6 players",
         "About 20 min",
-        "Get closer to 21 than the dealer without going over. Pretend chips only. No money anywhere.",
+        "Get closer to 21 than Glowfin without going over. Pretend chips only, no money.",
         listOf(
-            "Everyone starts with 1,000 pretend chips and bets each hand. Glowfin deals.",
-            "Hit takes a card, Stand stops. Double or Split on your first two cards.",
-            "Blackjack pays 3 to 2. After 15 hands, most chips wins.",
+            "Everyone starts with 100 pretend chips and bets each hand. Glowfin deals.",
+            "Take a card, or stay with what you have. Over 21 loses.",
+            "After 10 hands, the most chips wins.",
         ),
         true,
         listOf(Color(0xFFB45309), Color(0xFF451A03)),
         seatsMin = 1,
         seatsMax = 6,
-        seatsStart = 4,
+        seatsStart = 3,
         kids = false,
     ),
     ONE_MORE_ROLL(
@@ -275,7 +270,7 @@ enum class TableGame(
     ),
     ;
 
-    /** Card games where phones hold the hands (they have their own lobby with seats) */
+    /** Card games where Glowfin plays the seats nobody took */
     val atTable: Boolean get() = seatsMax > 0
 
     /** A whole room plays these with one remote, and the screen says whose turn it is */
@@ -296,7 +291,7 @@ enum class TableGame(
     }
 }
 
-/** Who's playing: people passing the remote and Glowfin seats */
+/** Who's playing: people at this screen and Glowfin's seats */
 data class TableSeats(
     val people: Int = 1,
     /** 0 = no Glowfin; otherwise how many Glowfin players */
@@ -311,35 +306,10 @@ data class TableSeats(
 class TableViewModel
     @Inject
     constructor(
-        private val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
     ) : ViewModel() {
-        /** The signed-in person's first name, for "Ben's move" */
-        val me: String
-            get() =
-                serverRepository.currentUser
-                    ?.name
-                    ?.trim()
-                    ?.substringBefore(' ')
-                    ?.takeIf { it.isNotBlank() } ?: "Player 1"
-
         fun leave() = navigationManager.goBack()
     }
-
-/** The colours the Table games share */
-internal object TableColors {
-    // Calm W6 (Ben 2026-12-02): a very dark green table instead of bright felt, so the white cards stand out
-    val Felt: Color get() = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color(0xFF0D2A1F) else Color(0xFF0F4A56)
-    val FeltEdge: Color get() = if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm) Color(0xFF0A1F17) else Color(0xFF0B3640)
-    val P1 = Color(0xFF3FE0E8)
-    val P2 = Color(0xFFE2607A)
-    val Gold = Color(0xFFFFC94D)
-    val Light = Color(0xFFC9D3EC)
-    val Dark = Color(0xFF3B5A8C)
-    val Ink = Color(0xFF14172B)
-    val Hint = Color(0xFFFFFFFF)
-    val Pick = Color(0xFFFFD84A)
-}
 
 /** Remote keys for a game board: arrows, OK and Play/Pause. Taps on phones are handled by the board itself. */
 internal fun Modifier.tableKeys(
@@ -529,24 +499,25 @@ fun TablePlayPage(
             } else if (game.oneRemote) {
                 OneRemoteSetup(game, onStart = { seats = it }, onLeave = viewModel::leave)
             } else {
-                TableSetup(game, viewModel.me, onStart = { seats = it }, onLeave = viewModel::leave)
+                BoardPlayers(game, onStart = { seats = it }, onLeave = viewModel::leave)
             }
         } else {
             val again: () -> Unit = { round += 1 }
             val leave = viewModel::leave
+            val ways = GameWays(again, change = { seats = null }, leave = leave)
             androidx.compose.runtime.key(round) {
                 when (game) {
                     TableGame.SOLITAIRE -> SolitaireGame(again, leave)
-                    TableGame.CHECKERS -> CheckersGame(s, viewModel.me, again, leave)
-                    TableGame.CHESS -> ChessGame(s, viewModel.me, again, leave)
-                    TableGame.FOUR_ROW -> FourRowGame(s, viewModel.me, again, leave)
-                    TableGame.FIVE_DICE -> FiveDiceGame(s, again, leave)
+                    TableGame.CHECKERS -> CheckersGame(s, ways)
+                    TableGame.CHESS -> ChessGame(s, ways)
+                    TableGame.FOUR_ROW -> FourRowGame(s, ways)
+                    TableGame.FIVE_DICE -> FiveDiceGame(s, ways)
                     TableGame.ONE_MORE_ROLL -> OneMoreRollGame(s, again, leave)
                     TableGame.BEAR -> DontWakeTheBearGame(s, again, leave)
                     TableGame.BACK_TO_TV -> shelf?.let { BackToTheTvGame(s, it.deck, again, leave) }
                     TableGame.ISLAND -> shelf?.let { TenDaysOnTheIslandGame(s, it.story, it.storiesSeen, again, leave) }
                     TableGame.GOING_DOWN -> GoingDownGame(again, leave)
-                    else -> CardTablePage(game, viewModel.me, leave)
+                    else -> CardTablePage(game, leave)
                 }
             }
         }
@@ -576,63 +547,8 @@ private fun FiveDiceSetup(
 
 private const val FIVE_DICE_SEATS = 6
 
-/** Glowfin or a friend, before a game for two starts */
 @Composable
-private fun TableSetup(
-    game: TableGame,
-    me: String,
-    onStart: (TableSeats) -> Unit,
-    onLeave: () -> Unit,
-) {
-    BackHandler { onLeave() }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.tryRequestFocus() }
-    val isTv = rememberIsTv()
-    var level by remember { mutableIntStateOf(2) }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 36.dp),
-    ) {
-        Text(
-            game.kind.uppercase(),
-            fontSize = BenflixType.tag,
-            fontWeight = FontWeight.Bold,
-            color = BenflixColors.Games,
-        )
-        TableTitle(game.title)
-        TableLine("Who's playing?")
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-        ) {
-            TableButton(
-                "Play Glowfin",
-                { onStart(TableSeats(people = 1, glowfin = 1, level = level)) },
-                primary = true,
-                sub = "$me against Glowfin",
-                modifier = Modifier.fillMaxWidth().focusRequester(first),
-                wide = true,
-            )
-            LevelRow(level) { level = it }
-            TableButton(
-                "Two people",
-                { onStart(TableSeats(people = 2, glowfin = 0)) },
-                sub = if (isTv) "Pass the remote after each move" else "Take turns on this screen",
-                modifier = Modifier.fillMaxWidth(),
-                wide = true,
-            )
-            TableButton("Back", onLeave, modifier = Modifier.fillMaxWidth(), wide = true)
-        }
-    }
-}
-
-@Composable
-private fun LevelRow(
+internal fun LevelRow(
     level: Int,
     onPick: (Int) -> Unit,
 ) {
@@ -650,7 +566,7 @@ private fun LevelRow(
 }
 
 @Composable
-private fun Stepper(
+internal fun Stepper(
     label: String,
     value: Int,
     range: IntRange,

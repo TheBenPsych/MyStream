@@ -3,68 +3,73 @@ package com.github.damontecres.wholphin.ui.games
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
-import com.github.damontecres.wholphin.ui.games.puzzles.LocalPuzzleAccent
-import com.github.damontecres.wholphin.ui.games.puzzles.PUZZLE_LIVES
-import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleHeader
-import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleScreen
+import com.github.damontecres.wholphin.ui.games.look.GameButton
+import com.github.damontecres.wholphin.ui.games.look.GamePhone
+import com.github.damontecres.wholphin.ui.games.look.GameStage
+import com.github.damontecres.wholphin.ui.games.look.LivesDots
+import com.github.damontecres.wholphin.ui.games.look.PhoneHead
+import com.github.damontecres.wholphin.ui.games.look.SIDE
+import com.github.damontecres.wholphin.ui.games.look.StageHead
+import com.github.damontecres.wholphin.ui.games.look.WIDE
+import com.github.damontecres.wholphin.ui.games.look.WinnerPage
+import com.github.damontecres.wholphin.ui.games.look.WordButton
+import com.github.damontecres.wholphin.ui.games.look.YourTurn
+import com.github.damontecres.wholphin.ui.games.look.answerFill
+import com.github.damontecres.wholphin.ui.games.look.answerWords
+import com.github.damontecres.wholphin.ui.games.look.at
+import com.github.damontecres.wholphin.ui.games.party.Ribbon
+import com.github.damontecres.wholphin.ui.games.party.Words
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleActions
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleAqua
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleMessage
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleNotEnough
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleOver
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePage
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePoster
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleTable
 import com.github.damontecres.wholphin.ui.games.puzzles.easing
+import com.github.damontecres.wholphin.ui.games.puzzles.livesFor
 import com.github.damontecres.wholphin.ui.games.puzzles.pickFar
+import com.github.damontecres.wholphin.ui.games.puzzles.places
+import com.github.damontecres.wholphin.ui.games.puzzles.rightNote
+import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixFont
-import com.github.damontecres.wholphin.ui.theme.BenflixRed
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
-import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -78,7 +83,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -121,15 +125,24 @@ enum class HigherLowerMode(
     /** The words on the two buttons */
     val up: String get() =
         when (this) {
-            YEAR -> "▲ Later"
-            LENGTH -> "▲ Longer"
-            else -> "▲ Higher"
+            YEAR -> "Later"
+            LENGTH -> "Longer"
+            else -> "Higher"
         }
     val down: String get() =
         when (this) {
-            YEAR -> "▼ Earlier"
-            LENGTH -> "▼ Shorter"
-            else -> "▼ Lower"
+            YEAR -> "Earlier"
+            LENGTH -> "Shorter"
+            else -> "Lower"
+        }
+
+    /** The question about one movie */
+    fun ask(name: String): String =
+        when (this) {
+            YEAR -> "Did $name come out later or earlier?"
+            LENGTH -> "Is $name longer or shorter?"
+            CRITICS -> "Did critics score $name higher or lower?"
+            else -> "Is $name rated higher or lower on IMDb?"
         }
 }
 
@@ -144,7 +157,6 @@ data class ScoredMovie(
     val poster: String?,
     val minutes: Int? = null,
     val critics: Int? = null,
-    val backdrop: String? = null,
     val watched: Boolean = false,
 ) {
     /** The rating as IMDb shows it, like "7.4" */
@@ -159,22 +171,22 @@ data class ScoredMovie(
             HigherLowerMode.MIX -> null
         }
 
-    /** The value as it shows on the poster, like "IMDb 7.4", "1999", "2h 16m" or "🍅 93%" */
-    fun show(mode: HigherLowerMode): String =
+    /** The number by itself, like "7.4", "1999", "2h 16m" or "93%" */
+    fun number(mode: HigherLowerMode): String =
         when (mode) {
-            HigherLowerMode.IMDB -> "IMDb $rating"
+            HigherLowerMode.IMDB -> rating
             HigherLowerMode.YEAR -> "${year ?: "?"}"
             HigherLowerMode.LENGTH -> minutes?.let { if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m" } ?: "?"
-            HigherLowerMode.CRITICS -> critics?.let { "🍅 $it%" } ?: "?"
+            HigherLowerMode.CRITICS -> critics?.let { "$it%" } ?: "?"
             HigherLowerMode.MIX -> ""
         }
 
-    /** What hides it before the answer */
-    fun hidden(mode: HigherLowerMode): String =
+    /** The number with what it is, for the end of a game */
+    fun show(mode: HigherLowerMode): String =
         when (mode) {
-            HigherLowerMode.IMDB -> "IMDb ?"
-            HigherLowerMode.CRITICS -> "🍅 ?"
-            else -> "?"
+            HigherLowerMode.IMDB -> "${number(mode)} on IMDb"
+            HigherLowerMode.CRITICS -> "${number(mode)} from critics"
+            else -> number(mode)
         }
 }
 
@@ -194,20 +206,26 @@ sealed interface HigherLowerState {
     data class Playing(
         val known: ScoredMovie,
         val guess: ScoredMovie,
-        /** Right answers so far */
-        val score: Int,
+        val table: PuzzleTable,
         /** This profile's best in this mode before this game */
         val best: Int,
         /** null until they answer; then whether they were right */
         val right: Boolean? = null,
+        /** What they said, once they answered */
+        val saidHigher: Boolean = true,
         val mode: HigherLowerMode = HigherLowerMode.IMDB,
         /** What this round compares (in Mix it changes every round) */
         val stat: HigherLowerMode = HigherLowerMode.IMDB,
-        val lives: Int = PUZZLE_LIVES,
-    ) : HigherLowerState
+    ) : HigherLowerState {
+        /** Is this answer right? A tie is right either way, so then it is the one they picked. */
+        fun isRight(higher: Boolean): Boolean {
+            val diff = (guess.value(stat) ?: 0) - (known.value(stat) ?: 0)
+            return if (diff == 0) higher == saidHigher else (diff > 0) == higher
+        }
+    }
 
     data class Over(
-        val score: Int,
+        val table: PuzzleTable,
         val best: Int,
         val newBest: Boolean,
         val last: Pair<ScoredMovie, ScoredMovie>,
@@ -220,7 +238,7 @@ sealed interface HigherLowerState {
  * Benflix "Higher or Lower": two movies face off. You see the first one's number (IMDb rating,
  * release year, running time or Rotten Tomatoes score); guess whether the second one's is higher or
  * lower. The first pairs are far apart, then they get closer. A miss costs one of three lives, and each mode
- * keeps its own best.
+ * keeps its own best. More people take turns, a pair each, and everyone has their own lives.
  */
 @HiltViewModel
 class HigherLowerViewModel
@@ -231,6 +249,7 @@ class HigherLowerViewModel
         private val serverRepository: ServerRepository,
         private val imageUrlService: ImageUrlService,
         private val puzzlePool: com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePool,
+        val actions: PuzzleActions,
     ) : ViewModel() {
         private val prefs = context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)
         private val _state = MutableStateFlow<HigherLowerState>(HigherLowerState.Loading)
@@ -240,8 +259,17 @@ class HigherLowerViewModel
         private var pool: List<ScoredMovie> = emptyList()
         private var mode = HigherLowerMode.IMDB
 
-        init {
+        private val _people = MutableStateFlow<List<TurnPlayer>>(emptyList())
+        val people: StateFlow<List<TurnPlayer>> = _people
+
+        fun begin(players: List<TurnPlayer>) {
+            _people.value = players
             start()
+        }
+
+        /** Back to "Who's playing?" */
+        fun changePlayers() {
+            _people.value = emptyList()
         }
 
         /** Back to the mode picker (loads the movies the first time) */
@@ -282,7 +310,8 @@ class HigherLowerViewModel
             deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), movies, { it.watched }) { it.name })
             val known = deck.removeFirst().also { puzzlePool.saw(deckKey(), it.name) }
             val (guess, stat) = nextFor(known, 0)
-            _state.value = HigherLowerState.Playing(known, guess, 0, best(m), mode = m, stat = stat)
+            _state.value =
+                HigherLowerState.Playing(known, guess, PuzzleTable.withLives(_people.value), best(m), mode = m, stat = stat)
         }
 
         /** Same mode again */
@@ -323,44 +352,35 @@ class HigherLowerViewModel
         fun answer(higher: Boolean) {
             val playing = _state.value as? HigherLowerState.Playing ?: return
             if (playing.right != null) return
-            val diff = (playing.guess.value(playing.stat) ?: 0) - (playing.known.value(playing.stat) ?: 0)
-            // A tie counts as right either way
-            val right = diff == 0 || (diff > 0) == higher
-            val score = if (right) playing.score + 1 else playing.score
-            val lives = if (right) playing.lives else playing.lives - 1
-            _state.value = playing.copy(right = right, score = score, lives = lives)
+            val now = playing.copy(saidHigher = higher)
+            val right = now.isRight(higher)
+            val table = if (right) now.table.right() else now.table.wrong()
+            _state.value = now.copy(right = right, table = table)
             viewModelScope.launch {
                 delay(REVEAL_MS)
-                if (lives > 0) {
-                    // Endless: when every movie has been shown, shuffle them all back in
-                    if (deck.isEmpty()) {
-                        val back = playable(mode).filter { it != playing.guess }
-                        deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), back, { it.watched }) { it.name })
-                    }
-                    val (next, stat) = nextFor(playing.guess, score)
-                    _state.value =
-                        HigherLowerState.Playing(
-                            playing.guess,
-                            next,
-                            score,
-                            playing.best,
-                            mode = mode,
-                            stat = stat,
-                            lives = lives,
-                        )
-                } else {
+                if (table.over) {
                     val best = best(mode)
-                    val newBest = score > best
-                    if (newBest) prefs.edit { putInt(bestKey(mode), score) }
+                    // Only somebody alone plays for their own best
+                    val newBest = table.alone && table.score > best
+                    if (newBest) prefs.edit { putInt(bestKey(mode), table.score) }
                     _state.value =
                         HigherLowerState.Over(
-                            score,
-                            maxOf(best, score),
+                            table,
+                            if (newBest) table.score else best,
                             newBest,
                             playing.known to playing.guess,
                             mode,
                             playing.stat,
                         )
+                } else {
+                    // Endless: when every movie has been shown, shuffle them all back in
+                    if (deck.isEmpty()) {
+                        val back = playable(mode).filter { it != playing.guess }
+                        deck = ArrayDeque(puzzlePool.freshFirst(deckKey(), back, { it.watched }) { it.name })
+                    }
+                    val (next, stat) = nextFor(playing.guess, table.done)
+                    _state.value =
+                        HigherLowerState.Playing(playing.guess, next, table.next(), playing.best, mode = mode, stat = stat)
                 }
             }
         }
@@ -422,30 +442,25 @@ class HigherLowerViewModel
                                 maxWidth = POSTER_WIDTH,
                                 tag = dto.imageTags?.get(ImageType.PRIMARY),
                             ),
-                        backdrop =
-                            dto.backdropImageTags?.firstOrNull()?.let { tag ->
-                                imageUrlService.getItemImageUrl(
-                                    itemId = dto.id,
-                                    imageType = ImageType.BACKDROP,
-                                    maxWidth = BACKDROP_WIDTH,
-                                    tag = tag,
-                                )
-                            },
                     )
                 }.distinctBy { it.name }
 
         companion object {
             private const val POOL_SIZE = 200
-            private const val MIN_MOVIES = 6
+            const val MIN_MOVIES = 6
 
             /** The "Highest scores" board's key: most right in the IMDb mode */
             const val BOARD_KEY = "HIGHER_LOWER_STREAK"
             private const val REVEAL_MS = 1_600L
             private const val POSTER_WIDTH = 420
-            private const val BACKDROP_WIDTH = 960
             private val MIXED = listOf(HigherLowerMode.IMDB, HigherLowerMode.YEAR, HigherLowerMode.LENGTH, HigherLowerMode.CRITICS)
         }
     }
+
+private const val TITLE = "Higher or Lower"
+
+/** How long the new movie to guess takes to fade in (Ben asked for slower) */
+private const val GUESS_FADE_MS = 1_200
 
 @Composable
 fun HigherLowerPage(
@@ -453,380 +468,255 @@ fun HigherLowerPage(
     viewModel: HigherLowerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val people by viewModel.people.collectAsState()
     val isTv = rememberIsTv()
-    CompositionLocalProvider(LocalPuzzleAccent provides MovieGame.HIGHER_LOWER.colors) {
-        PuzzleScreen(isTv, modifier) { HigherLowerContent(state, isTv, viewModel) }
+    PuzzlePage(TITLE, people, viewModel::begin, viewModel.actions::leave, modifier) {
+        when (val s = state) {
+            HigherLowerState.Loading -> {
+                PuzzleMessage("Picking movies from your library…")
+            }
+
+            is HigherLowerState.NotEnough -> {
+                PuzzleNotEnough(TITLE, s.message, isTv, viewModel::start)
+            }
+
+            is HigherLowerState.Choosing -> {
+                ModePicker(s, isTv, alone = people.size <= 1, viewModel::play)
+            }
+
+            is HigherLowerState.Playing -> {
+                HigherLowerRound(s, isTv, viewModel::answer)
+            }
+
+            is HigherLowerState.Over -> {
+                val buttons =
+                    listOf(
+                        "Play again" to viewModel::again,
+                        "Change question" to viewModel::start,
+                        "Change players" to viewModel::changePlayers,
+                    )
+                if (s.table.alone) {
+                    val (a, b) = s.last
+                    PuzzleOver(
+                        title = rightNote(s.table.score),
+                        body =
+                            "${b.name}: ${b.show(s.stat)}. ${a.name}: ${a.show(s.stat)}. " +
+                                "Your best in ${s.mode.title} is ${s.best}.",
+                        answer = null,
+                        actions = viewModel.actions,
+                        isTv = isTv,
+                        buttons = buttons,
+                        newBest = s.newBest,
+                    )
+                } else {
+                    WinnerPage(TITLE, isTv, s.table.places(::rightNote), buttons)
+                }
+            }
+        }
     }
 }
 
+/** What to compare: one wide button for each, with your best in it */
 @Composable
-private fun HigherLowerContent(
-    state: HigherLowerState,
-    isTv: Boolean,
-    viewModel: HigherLowerViewModel,
-) {
-    when (val s = state) {
-        HigherLowerState.Loading -> {
-            Text("Picking movies from your library…", fontSize = 20.sp, color = Color.White)
-        }
-
-        is HigherLowerState.NotEnough -> {
-            HigherLowerEnd(title = "Higher or Lower", body = s.message, button = "Try again", onClick = viewModel::start)
-        }
-
-        is HigherLowerState.Choosing -> {
-            HigherLowerModes(s, isTv, viewModel::play)
-        }
-
-        is HigherLowerState.Playing -> {
-            HigherLowerRound(s, isTv, viewModel::answer)
-        }
-
-        is HigherLowerState.Over -> {
-            val (a, b) = s.last
-            HigherLowerEnd(
-                title = if (s.newBest) "New best: ${s.score} right!" else "Good game! ${s.score} right",
-                body =
-                    "${b.name}: ${b.show(s.stat)}. ${a.name}: ${a.show(s.stat)}.\n" +
-                        "Your best in ${s.mode.title}: ${s.best}",
-                button = "Play again",
-                onClick = viewModel::again,
-                other = "Change mode",
-                onOther = viewModel::start,
-            )
-        }
-    }
-}
-
-/** The mode picker: one big button per mode, with its own best streak */
-@Composable
-private fun HigherLowerModes(
+private fun ModePicker(
     s: HigherLowerState.Choosing,
     isTv: Boolean,
+    alone: Boolean,
     onPick: (HigherLowerMode) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.tryRequestFocus() }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
-    ) {
-        PuzzleHeader("Higher or Lower", "Pick what to compare", isTv)
-        HigherLowerMode.entries.forEachIndexed { i, m ->
-            val enough = (s.counts[m] ?: 0) >= 6
-            Button(
-                onClick = { if (enough) onPick(m) },
+    LaunchedEffect(Unit) { if (isTv) first.tryRequestFocus() }
+    val firstOpen = HigherLowerMode.entries.firstOrNull { (s.counts[it] ?: 0) >= HigherLowerViewModel.MIN_MOVIES }
+    val modes: @Composable () -> Unit = {
+        HigherLowerMode.entries.forEach { m ->
+            val enough = (s.counts[m] ?: 0) >= HigherLowerViewModel.MIN_MOVIES
+            val best = s.bests[m] ?: 0
+            GameButton(
+                onClick = { onPick(m) },
                 enabled = enough,
-                colors =
-                    ButtonDefaults.colors(
-                        containerColor = Glowfin.Raise,
-                        contentColor = Color.White,
-                        focusedContainerColor = BenflixColors.FocusFill,
-                        focusedContentColor = BenflixColors.OnFocusFill,
-                    ),
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                scale = ButtonDefaults.scale(focusedScale = 1f),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        .height(66.dp)
+                        .then(if (m == firstOpen) Modifier.focusRequester(first) else Modifier),
+            ) { color ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(m.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
+                        Words(m.title, 18.sp, weight = FontWeight.SemiBold, color = color, lines = 1)
+                        Words(
                             if (enough) m.question else "Not enough movies with this on Tower yet",
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            15.sp,
+                            color = color.copy(alpha = .75f),
+                            lines = 1,
                         )
                     }
-                    Text("Best ${s.bests[m] ?: 0}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
+                    if (alone && best > 0) Words("Best $best", 16.sp, color = color, lines = 1)
                 }
             }
+        }
+    }
+    if (isTv) {
+        GameStage {
+            StageHead(TITLE, null)
+            Words("What do you want to compare?", 28.sp, weight = FontWeight.SemiBold, modifier = Modifier.at(SIDE, 66))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.at(SIDE, 124).width(WIDE.dp)) { modes() }
+        }
+    } else {
+        GamePhone {
+            PhoneHead(TITLE, "What do you want to compare?")
+            modes()
         }
     }
 }
 
 @Composable
 private fun HigherLowerRound(
-    state: HigherLowerState.Playing,
+    s: HigherLowerState.Playing,
     isTv: Boolean,
     onAnswer: (Boolean) -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 10.dp),
-        modifier = Modifier.widthIn(max = 1000.dp).fillMaxWidth(),
-    ) {
-        PuzzleHeader(
-            "Higher or Lower",
-            "${state.mode.short}  ·  ${state.score} right  ·  Best ${maxOf(state.best, state.score)}",
-            isTv,
-            livesLeft = state.lives,
-        )
-        Text(
-            text = state.stat.question,
-            fontSize = if (isTv) 20.sp else 16.sp,
-            color = BenflixColors.Soft,
-            textAlign = TextAlign.Center,
-        )
-        // The face-off (Ben's pick): each movie on its own half with its background picture behind it
-        // and a VS badge in the middle. Side by side on TV, one above the other on an upright phone.
-        val fade = remember(state.guess.name) { Animatable(0f) }
-        LaunchedEffect(state.guess.name) { fade.animateTo(1f, tween(GUESS_FADE_MS)) }
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-            if (isTv) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    FaceOffSide(state.known, state.stat, true, null, isTv, Modifier.weight(1f))
-                    FaceOffSide(
-                        state.guess,
-                        state.stat,
-                        state.right != null,
-                        state.right,
-                        isTv,
-                        Modifier.weight(1f).graphicsLayer { alpha = fade.value },
-                        fadeMs = GUESS_FADE_MS,
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    FaceOffSide(state.known, state.stat, true, null, isTv, Modifier.fillMaxWidth())
-                    FaceOffSide(
-                        state.guess,
-                        state.stat,
-                        state.right != null,
-                        state.right,
-                        isTv,
-                        Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value },
-                        fadeMs = GUESS_FADE_MS,
-                    )
-                }
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .size(if (isTv) 64.dp else 48.dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(Color(0xFF22C55E), Color(0xFFEF4444))))
-                        .border(3.dp, BenflixColors.PlainPage, CircleShape),
-            ) {
-                Text(
-                    "VS",
-                    fontFamily = BenflixFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (isTv) 22.sp else 17.sp,
-                    color = Color.White,
-                )
-            }
+    val first = remember(s.guess.name) { FocusRequester() }
+    LaunchedEffect(s.guess.name) { if (isTv) first.tryRequestFocus() }
+    val fade = remember(s.guess.name) { Animatable(0f) }
+    LaunchedEffect(s.guess.name) { fade.animateTo(1f, tween(GUESS_FADE_MS)) }
+    // The line of light runs to the answer the remote is on, and then to the right one
+    var onHigher by remember(s.guess.name) { mutableStateOf(true) }
+    val toHigher = if (s.right == null) onHigher else s.isRight(true)
+    val lives = livesFor(s.table.players.size)
+    val line =
+        when {
+            s.table.score == 0 -> "Easy at first, then closer."
+            s.best > 0 -> "${rightNote(s.table.score)}, your best is ${s.best}"
+            else -> rightNote(s.table.score)
         }
-        // The answer shows right above the buttons (the space is kept so nothing jumps)
-        Text(
-            text =
-                when (state.right) {
-                    // The name already shows on its side, so a long one can't push this off the line
-                    true -> "Right! It's ${state.guess.show(state.stat)}"
-
-                    false -> "Nope, it's ${state.guess.show(state.stat)}"
-
-                    null -> " "
-                },
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (state.right == true) Color(0xFF46D37A) else BenflixRed,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val first = remember(state.guess.name) { FocusRequester() }
-        LaunchedEffect(state.guess.name) { first.tryRequestFocus() }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = if (isTv) Modifier.widthIn(max = 640.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
-        ) {
-            listOf(true to state.stat.up, false to state.stat.down).forEachIndexed { i, (higher, label) ->
-                Button(
-                    onClick = { onAnswer(higher) },
-                    colors =
-                        ButtonDefaults.colors(
-                            containerColor = if (higher) Color(0xFF14532D) else Color(0xFF7F1D1D),
-                            contentColor = Color.White,
-                            focusedContainerColor = BenflixColors.FocusFill,
-                            focusedContentColor = BenflixColors.OnFocusFill,
-                        ),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(if (isTv) 52.dp else 48.dp)
-                            .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                    scale = ButtonDefaults.scale(focusedScale = 1f),
-                ) {
-                    Text(label, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-/** How long the new movie to guess takes to fade in (Ben asked for slower) */
-private const val GUESS_FADE_MS = 1_200
-
-/** One half of the face-off: the background picture dimmed, the poster, the name, year and number */
-@Composable
-private fun FaceOffSide(
-    movie: ScoredMovie,
-    stat: HigherLowerMode,
-    showScore: Boolean,
-    highlight: Boolean?,
-    isTv: Boolean,
-    modifier: Modifier = Modifier,
-    fadeMs: Int = 0,
-) {
-    val context = LocalContext.current
-    val posterW = if (isTv) tvPictureHeight(0.34f) * (2f / 3f) else 78.dp
-    Box(
-        modifier =
-            modifier
-                .clip(BenflixShapes.Panel)
-                .background(Color(0xFF1C1C1F)),
-    ) {
-        if (movie.backdrop != null) {
-            AsyncImage(
-                model = movie.backdrop,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().graphicsLayer { alpha = .45f },
-            )
-        }
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .25f), Color.Black.copy(alpha = .8f)))),
-        )
-        val poster: @Composable () -> Unit = {
-            AsyncImage(
-                model =
-                    remember(movie.poster, fadeMs) {
-                        ImageRequest
-                            .Builder(context)
-                            .data(movie.poster)
-                            .crossfade(fadeMs)
-                            .build()
-                    },
-                contentDescription = movie.name,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .width(posterW)
-                        .aspectRatio(2f / 3f)
-                        .clip(BenflixShapes.Card)
-                        .background(Color(0xFF26262B)),
-            )
-        }
-        val words: @Composable (Alignment.Horizontal, TextAlign) -> Unit = { align, textAlign ->
-            Column(horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // Long names get smaller text and up to 3 lines so the whole name fits.
-                val size = nameSize(movie.name)
-                Text(
-                    text = movie.name,
-                    fontSize = size,
-                    lineHeight = size * 1.2f,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    minLines = if (isTv) 2 else 1,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = textAlign,
-                )
-                if (stat != HigherLowerMode.YEAR) {
-                    Text(text = movie.year?.toString() ?: " ", fontSize = 14.sp, color = BenflixColors.Soft, maxLines = 1)
-                }
-                Text(
-                    text = if (showScore) movie.show(stat) else movie.hidden(stat),
-                    fontSize = if (isTv) 26.sp else 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier =
-                        Modifier
-                            .background(
-                                when (highlight) {
-                                    true -> Color(0xFF2E8B57)
-                                    false -> BenflixRed
-                                    null -> Color.Black.copy(alpha = .55f)
-                                },
-                                BenflixShapes.Card,
-                            ).padding(horizontal = 14.dp, vertical = 4.dp),
-                )
-            }
-        }
-        if (isTv) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                poster()
-                words(Alignment.CenterHorizontally, TextAlign.Center)
-            }
+    val middle: @Composable () -> Unit = {
+        if (s.right == null) {
+            Words(s.stat.ask(s.guess.name), if (s.guess.name.length > 28) 16.sp else 18.sp, align = TextAlign.Center, lines = 5)
         } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-            ) {
-                poster()
-                Box(Modifier.weight(1f)) { words(Alignment.Start, TextAlign.Start) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val number = s.guess.number(s.stat)
+                Words(number, numberSize(number), weight = FontWeight.SemiBold, lines = 1)
+                Words(if (s.right) "Right!" else "Not this time", 18.sp, color = BenflixColors.Soft, lines = 1)
+            }
+        }
+    }
+    if (isTv) {
+        GameStage {
+            StageHead(TITLE, null)
+            LivesDots(s.table.livesLeft, lives, Modifier.at(SIDE, 26).width(WIDE.dp).wrapContentWidth(Alignment.End))
+            TwoWays(toHigher)
+            PuzzlePoster(s.known.poster, s.known.name, Modifier.at(SIDE, 88).width(250.dp))
+            PuzzlePoster(s.guess.poster, s.guess.name, Modifier.at(662, 88).width(250.dp).graphicsLayer { alpha = fade.value })
+            Words(s.known.name, 16.sp, color = BenflixColors.Soft, lines = 2, modifier = Modifier.at(312, 92).width(156.dp))
+            val number = s.known.number(s.stat)
+            Words(number, numberSize(number), weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.at(312, 196).width(130.dp))
+            AnswerButton(s, true, Modifier.at(478, 116).size(166.dp, 68.dp).focusRequester(first), { onHigher = true }, onAnswer)
+            AnswerButton(s, false, Modifier.at(478, 360).size(166.dp, 68.dp), { onHigher = false }, onAnswer)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.at(478, 192).size(166.dp, 160.dp)) { middle() }
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.at(SIDE, 474).size(WIDE.dp, 50.dp)) {
+                if (s.table.alone) {
+                    Words(line, 18.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 1)
+                } else {
+                    YourTurn(s.table.player, s.table.at, rightNote(s.table.score))
+                }
+            }
+        }
+    } else {
+        GamePhone {
+            PhoneHead(TITLE, if (s.table.alone) line else null) { LivesDots(s.table.livesLeft, lives) }
+            if (!s.table.alone) YourTurn(s.table.player, s.table.at, rightNote(s.table.score))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                PhoneSide(s.known, s.known.number(s.stat), Modifier.weight(1f))
+                PhoneSide(
+                    s.guess,
+                    if (s.right == null) "?" else s.guess.number(s.stat),
+                    Modifier.weight(1f).graphicsLayer { alpha = fade.value },
+                )
+            }
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(76.dp)) {
+                Words(
+                    when (s.right) {
+                        null -> s.stat.ask(s.guess.name)
+                        true -> "Right!"
+                        false -> "Not this time"
+                    },
+                    18.sp,
+                    weight = FontWeight.SemiBold,
+                    align = TextAlign.Center,
+                    lines = 3,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                AnswerButton(s, true, Modifier.weight(1f).height(64.dp), {}, onAnswer)
+                AnswerButton(s, false, Modifier.weight(1f).height(64.dp), {}, onAnswer)
             }
         }
     }
 }
 
-/** Shorter names stay big; long ones step down so they fit in three lines under a poster */
-internal fun nameSize(name: String) =
-    when {
-        name.length <= 22 -> 17.sp
-        name.length <= 38 -> 15.sp
-        else -> 13.sp
-    }
+/** "2h 16m" is a lot wider than "8.6" */
+private fun numberSize(number: String) = if (number.length > 4) 30.sp else 40.sp
 
 @Composable
-private fun HigherLowerEnd(
-    title: String,
-    body: String,
-    button: String,
-    onClick: () -> Unit,
-    other: String? = null,
-    onOther: () -> Unit = {},
+private fun AnswerButton(
+    s: HigherLowerState.Playing,
+    higher: Boolean,
+    modifier: Modifier,
+    onLit: () -> Unit,
+    onAnswer: (Boolean) -> Unit,
 ) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.padding(top = 24.dp),
-    ) {
-        Text(
-            title,
-            fontFamily = BenflixFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = BenflixType.pageTitle,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-        Text(body, fontSize = 20.sp, color = BenflixColors.Soft, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onClick, modifier = Modifier.focusRequester(focus), scale = ButtonDefaults.scale(focusedScale = 1f)) {
-                Text(button)
-            }
-            if (other != null) {
-                Button(onClick = onOther, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text(other) }
-            }
-        }
-        Text(
-            "Press Back to leave",
-            style = MaterialTheme.typography.bodySmall,
-            color = BenflixColors.Muted,
-        )
+    val right = s.right != null && s.isRight(higher)
+    WordButton(
+        if (higher) s.stat.up else s.stat.down,
+        { onAnswer(higher) },
+        modifier,
+        size = 24,
+        fill = if (s.right == null) null else answerFill(right),
+        onFill = answerWords(right),
+        onLit = { if (it) onLit() },
+    )
+}
+
+@Composable
+private fun PhoneSide(
+    movie: ScoredMovie,
+    number: String,
+    modifier: Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+        PuzzlePoster(movie.poster, movie.name, Modifier.fillMaxWidth())
+        Words(number, 28.sp, weight = FontWeight.SemiBold, lines = 1)
+        Words(movie.name, 15.sp, color = BenflixColors.Soft, lines = 2)
     }
+}
+
+/** Two lines of light from the number you know, one to each answer. The one you are on is lit. */
+@Composable
+private fun TwoWays(higher: Boolean) {
+    val lit = PuzzleAqua
+    val rest = BenflixColors.Muted
+    Box(
+        Modifier.fillMaxSize().drawWithCache {
+            val dp = density
+            val start = Offset(308f, 272f) * dp
+
+            fun way(
+                up: Boolean,
+                on: Boolean,
+            ): Ribbon {
+                val y = if (up) 1 else -1
+                return Ribbon(
+                    start = start,
+                    out = Offset(400f, 272f) * dp,
+                    into = Offset(420f, 272f - 96f * y) * dp,
+                    end = Offset(476f, 272f - 121f * y) * dp,
+                    width = (if (on) 26f else 18f) * dp,
+                    seat = 0,
+                    light = if (on) lit else rest,
+                )
+            }
+            val lines = listOf(way(!higher, false), way(higher, true))
+            onDrawBehind { lines.forEach { it.draw(this) } }
+        },
+    )
 }

@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,35 +29,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.GameLibraryClient
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.ui.games.look.GameButton
+import com.github.damontecres.wholphin.ui.games.look.GamePhone
+import com.github.damontecres.wholphin.ui.games.look.GameStage
+import com.github.damontecres.wholphin.ui.games.look.PhoneHead
+import com.github.damontecres.wholphin.ui.games.look.SIDE
+import com.github.damontecres.wholphin.ui.games.look.StageHead
+import com.github.damontecres.wholphin.ui.games.look.WIDE
+import com.github.damontecres.wholphin.ui.games.look.WinnerPage
+import com.github.damontecres.wholphin.ui.games.look.WordButton
+import com.github.damontecres.wholphin.ui.games.look.YourTurn
+import com.github.damontecres.wholphin.ui.games.look.answerFill
+import com.github.damontecres.wholphin.ui.games.look.answerWords
+import com.github.damontecres.wholphin.ui.games.look.at
+import com.github.damontecres.wholphin.ui.games.party.Words
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleActions
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleMessage
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleNotEnough
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleOver
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePage
+import com.github.damontecres.wholphin.ui.games.puzzles.PuzzleTable
+import com.github.damontecres.wholphin.ui.games.puzzles.guessRounds
 import com.github.damontecres.wholphin.ui.games.puzzles.lookAlikes
+import com.github.damontecres.wholphin.ui.games.puzzles.places
 import com.github.damontecres.wholphin.ui.games.puzzles.rowPoints
 import com.github.damontecres.wholphin.ui.games.puzzles.twoToTake
+import com.github.damontecres.wholphin.ui.games.turns.TurnPlayer
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixFont
-import com.github.damontecres.wholphin.ui.theme.BenflixRed
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
-import com.github.damontecres.wholphin.ui.theme.BenflixType
-import com.github.damontecres.wholphin.ui.theme.Button
-import com.github.damontecres.wholphin.ui.theme.glowfinButtonColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -72,7 +86,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
@@ -108,18 +121,20 @@ sealed interface GuessState {
 
     data class Playing(
         val round: GuessRound,
-        val score: Int,
+        /** How many movies this game has */
+        val rounds: Int,
+        val table: PuzzleTable,
+        val best: Int,
         /** The choice picked this round, once the person picked */
         val picked: String? = null,
         val pointsThisRound: Int = 0,
         /** The two names "Take two away" took (empty until it's pressed) */
         val gone: Set<String> = emptySet(),
-        /** Right answers in a row before this round */
-        val row: Int = 0,
     ) : GuessState
 
     data class Finished(
-        val score: Int,
+        val table: PuzzleTable,
+        val rounds: Int,
         val best: Int,
         val newBest: Boolean,
         val correct: Int,
@@ -131,7 +146,8 @@ sealed interface GuessState {
  * folded into one): 10 rounds, each a different kind in turn: a blurry picture that gets sharper, clues that
  * get easier, a poster under tiles that flip away, and a real scene from the movie. Pick from four; faster
  * answers score more, a third right answer in a row counts double, and "Take two away" leaves two names for
- * half the points. Kids only gets Kids titles (the Kids filter already covers every list from Tower).
+ * half the points. More people take turns, a movie each, and everyone gets the same number. Kids only gets Kids
+ * titles (the Kids filter already covers every list from Tower).
  */
 @HiltViewModel
 class GuessTheMovieViewModel
@@ -143,6 +159,7 @@ class GuessTheMovieViewModel
         private val imageUrlService: ImageUrlService,
         private val puzzlePool: com.github.damontecres.wholphin.ui.games.puzzles.PuzzlePool,
         private val helper: GameLibraryClient,
+        val actions: PuzzleActions,
     ) : ViewModel() {
         private val prefs = context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)
 
@@ -152,16 +169,23 @@ class GuessTheMovieViewModel
         private var pool: List<BaseItemDto> = emptyList()
         private var rounds: List<GuessRound> = emptyList()
         private var index = 0
-        private var score = 0
         private var correct = 0
-        private var row = 0
+        private var table = PuzzleTable(emptyList())
+        private val _people = MutableStateFlow<List<TurnPlayer>>(emptyList())
+        val people: StateFlow<List<TurnPlayer>> = _people
         private var roundStarted = 0L
 
         /** Tower can take real frames from the movie files */
         private var realScenes = false
 
-        init {
+        fun begin(players: List<TurnPlayer>) {
+            _people.value = players
             start()
+        }
+
+        /** Back to "Who's playing?" */
+        fun changePlayers() {
+            _people.value = emptyList()
         }
 
         fun start() {
@@ -179,15 +203,20 @@ class GuessTheMovieViewModel
                                 false
                             }
                         } == true
-                    rounds = buildRounds(pool)
+                    val people = _people.value
+                    val built = buildRounds(pool, guessRounds(people.size))
+                    // Everyone gets the same number of movies
+                    rounds = built.take(built.size - built.size % people.size.coerceAtLeast(1))
                     if (rounds.size < MIN_ROUNDS) {
-                        _state.value = GuessState.NotEnough("You need at least 4 movies with pictures to play.")
+                        _state.value =
+                            GuessState.NotEnough(
+                                "You need at least ${maxOf(MIN_ROUNDS, people.size)} movies with pictures to play.",
+                            )
                         return@launch
                     }
                     index = 0
-                    score = 0
                     correct = 0
-                    row = 0
+                    table = PuzzleTable(people)
                     showRound()
                 } catch (ex: CancellationException) {
                     throw ex
@@ -200,7 +229,7 @@ class GuessTheMovieViewModel
 
         private fun showRound() {
             roundStarted = System.currentTimeMillis()
-            _state.value = GuessState.Playing(rounds[index], score, row = row)
+            _state.value = GuessState.Playing(rounds[index], rounds.size, table, best())
         }
 
         fun takeTwo() {
@@ -217,13 +246,12 @@ class GuessTheMovieViewModel
                 if (choice == playing.round.answer) {
                     correct++
                     val fast = (MAX_POINTS - elapsed / POINTS_DROP_MS).toInt().coerceAtLeast(MIN_POINTS)
-                    rowPoints(if (playing.gone.isEmpty()) fast else fast / 2, row++)
+                    rowPoints(if (playing.gone.isEmpty()) fast else fast / 2, table.row)
                 } else {
-                    row = 0
                     0
                 }
-            score += points
-            _state.value = playing.copy(picked = choice, score = score, pointsThisRound = points)
+            table = if (points > 0) table.right(points) else table.wrong()
+            _state.value = playing.copy(picked = choice, table = table, pointsThisRound = points)
             viewModelScope.launch {
                 delay(REVEAL_MS)
                 next()
@@ -233,12 +261,15 @@ class GuessTheMovieViewModel
         private fun next() {
             index++
             if (index < rounds.size) {
+                table = table.next()
                 showRound()
             } else {
+                // Only somebody alone plays for their own best
+                val score = if (table.alone) table.score else 0
                 val best = prefs.getInt(bestKey(), 0)
                 val newBest = score > best
                 if (newBest) prefs.edit().putInt(bestKey(), score).apply()
-                _state.value = GuessState.Finished(score, maxOf(best, score), newBest, correct)
+                _state.value = GuessState.Finished(table, rounds.size, maxOf(best, score), newBest, correct)
             }
         }
 
@@ -280,9 +311,12 @@ class GuessTheMovieViewModel
                 }.filter { !it.name.isNullOrBlank() }
                 .distinctBy { it.name }
 
-        private fun buildRounds(movies: List<BaseItemDto>): List<GuessRound> {
+        private fun buildRounds(
+            movies: List<BaseItemDto>,
+            count: Int,
+        ): List<GuessRound> {
             if (movies.size < CHOICES) return emptyList()
-            val dealt = puzzlePool.freshFirst(GAME_KEY, movies, { it.userData?.played == true }) { it.id }.take(ROUNDS)
+            val dealt = puzzlePool.freshFirst(GAME_KEY, movies, { it.userData?.played == true }) { it.id }.take(count)
             return dealt.mapIndexedNotNull { i, movie ->
                 val answer = movie.name ?: return@mapIndexedNotNull null
                 puzzlePool.saw(GAME_KEY, movie.id)
@@ -409,7 +443,6 @@ class GuessTheMovieViewModel
         companion object {
             private const val GAME_KEY = "GUESS_THE_MOVIE"
             private const val POOL_SIZE = 60
-            private const val ROUNDS = 10
             private const val MIN_ROUNDS = 4
             private const val CHOICES = 4
             private const val CAST_SHOWN = 3
@@ -436,307 +469,300 @@ class GuessTheMovieViewModel
         }
     }
 
+private const val TITLE = "Guess the movie"
+
 @Composable
 fun GuessTheMoviePage(
     modifier: Modifier = Modifier,
     viewModel: GuessTheMovieViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val people by viewModel.people.collectAsState()
     val isTv = rememberIsTv()
-    Box(
-        contentAlignment = Alignment.TopCenter,
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(BenflixColors.PlainPage)
-                .padding(horizontal = if (isTv) 48.dp else 16.dp, vertical = if (isTv) 24.dp else 12.dp),
-    ) {
-        FitScreen(isTv) { GuessContent(state, isTv, viewModel) }
-    }
-}
-
-@Composable
-private fun GuessContent(
-    state: GuessState,
-    isTv: Boolean,
-    viewModel: GuessTheMovieViewModel,
-) {
-    run {
+    PuzzlePage(TITLE, people, viewModel::begin, viewModel.actions::leave, modifier) {
         when (val s = state) {
             GuessState.Loading -> {
-                Text("Picking movies from your library…", fontSize = 20.sp, color = Color.White)
+                PuzzleMessage("Picking movies from your library…")
             }
 
             is GuessState.NotEnough -> {
-                EndCard(title = "Guess the movie", body = s.message, button = "Try again", onClick = viewModel::start)
+                PuzzleNotEnough(TITLE, s.message, isTv, viewModel::start)
             }
 
             is GuessState.Playing -> {
-                RoundContent(s, isTv, viewModel::pick, viewModel::takeTwo)
+                GuessPlay(s, isTv, viewModel::pick, viewModel::takeTwo)
             }
 
             is GuessState.Finished -> {
-                EndCard(
-                    title = if (s.newBest) "New best score!" else "Nice game!",
-                    body = "You got ${s.correct} of 10 right and scored %,d points.\nYour best: %,d".format(s.score, s.best),
-                    button = "Play again",
-                    onClick = viewModel::start,
-                )
+                val buttons = listOf("Play again" to viewModel::start, "Change players" to viewModel::changePlayers)
+                if (s.table.alone) {
+                    PuzzleOver(
+                        title = points(s.table.score),
+                        body = "You got ${s.correct} of ${s.rounds} right. Your best is ${points(s.best)}.",
+                        answer = null,
+                        actions = viewModel.actions,
+                        isTv = isTv,
+                        buttons = buttons,
+                        newBest = s.newBest,
+                    )
+                } else {
+                    WinnerPage(TITLE, isTv, s.table.places(::points), buttons)
+                }
             }
         }
     }
 }
 
+private fun points(score: Int): String = "%,d points".format(score)
+
+/** The line next to "Take two away": what waiting does, and then how it went */
+private fun guessLine(s: GuessState.Playing): String =
+    when {
+        s.picked == s.round.answer -> "Right! +%,d points".format(s.pointsThisRound)
+        s.picked != null -> "It was ${s.round.answer}"
+        s.gone.isNotEmpty() -> "This one is worth half the points now."
+        s.table.row >= 2 -> "${s.table.row} in a row! This one counts double."
+        s.round.kind == ClueKind.PICTURE -> "The picture gets sharper as you wait."
+        s.round.kind == ClueKind.CLUES -> "Another clue comes as you wait."
+        s.round.kind == ClueKind.POSTER -> "More of the poster opens as you wait."
+        else -> "This is a scene from the movie."
+    }
+
 @Composable
-private fun RoundContent(
-    state: GuessState.Playing,
+private fun GuessPlay(
+    s: GuessState.Playing,
     isTv: Boolean,
     onPick: (String) -> Unit,
     onTakeTwo: () -> Unit,
 ) {
-    val round = state.round
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
-        modifier = Modifier.widthIn(max = 1000.dp).fillMaxWidth(),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Guess the movie",
-                fontFamily = BenflixFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = BenflixType.pageTitle,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "Round ${round.number}/10  ·  ★ %,d".format(state.score),
-                fontSize = 18.sp,
-                color = BenflixColors.Soft,
-            )
-        }
-        when (round.kind) {
-            ClueKind.PICTURE -> {
-                // The picture gets sharper every couple of seconds, and sharp right away once you pick
-                var step by remember(round.number) { mutableIntStateOf(0) }
-                LaunchedEffect(round.number) {
-                    while (step < round.pictures.lastIndex) {
-                        delay(GuessTheMovieViewModel.STEP_MS)
-                        step++
-                    }
-                }
-                val shown = if (state.picked != null) round.pictures.lastIndex else step
-                Crossfade(
-                    targetState = round.pictures.getOrNull(shown),
-                    label = "guess-picture",
-                    modifier =
-                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth())
-                            .aspectRatio(16f / 9f)
-                            .clip(BenflixShapes.Card)
-                            .background(Color(0xFF1C1C1F)),
-                ) { url ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-
-            ClueKind.SCENE -> {
-                var url by remember(round.number) { mutableStateOf(round.picture) }
-                AsyncImage(
-                    model = url,
-                    onError = { if (url != round.fallback) url = round.fallback },
-                    contentDescription = "A scene",
-                    contentScale = ContentScale.Crop,
-                    modifier =
-                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth())
-                            .aspectRatio(16f / 9f)
-                            .clip(BenflixShapes.Card)
-                            .background(Color(0xFF1C1C1F)),
+    val round = s.round
+    val first = remember(round.number) { FocusRequester() }
+    LaunchedEffect(round.number, s.gone) { if (isTv) first.tryRequestFocus() }
+    val note = "Movie ${round.number} of ${s.rounds}"
+    val lineColor = if (s.picked == null) BenflixColors.Muted else BenflixColors.Text
+    val who: @Composable (Modifier) -> Unit = { modifier ->
+        if (s.table.alone) {
+            Column(modifier) {
+                Words("Which movie is this?", 18.sp, weight = FontWeight.SemiBold, lines = 1)
+                Words(
+                    if (s.best > 0) "Your best is ${points(s.best)}" else "Faster answers get more points",
+                    15.sp,
+                    color = BenflixColors.Muted,
+                    lines = 1,
                 )
             }
-
-            ClueKind.POSTER -> {
-                // Tiles flip off one by one, but the whole poster never shows until you pick
-                var open by remember(round.number) { mutableIntStateOf(0) }
-                val order = remember(round.number) { (0 until 16).shuffled() }
-                LaunchedEffect(round.number) {
-                    while (open < GuessTheMovieViewModel.TILES_OPEN) {
-                        delay(GuessTheMovieViewModel.TILE_MS)
-                        open++
-                    }
-                }
-                val gone = if (state.picked != null) order.toSet() else order.take(open).toSet()
-                Box(
-                    modifier =
-                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth(0.55f))
-                            .aspectRatio(2f / 3f)
-                            .clip(BenflixShapes.Card)
-                            .background(Color(0xFF1C1C1F)),
-                ) {
-                    AsyncImage(
-                        model = round.picture,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Column(Modifier.fillMaxSize()) {
-                        repeat(4) { r ->
-                            Row(Modifier.weight(1f).fillMaxWidth()) {
-                                repeat(4) { c ->
-                                    Box(
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .padding(1.dp)
-                                            .background(if (r * 4 + c in gone) Color.Transparent else Color(0xFF2A2A2E)),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        } else {
+            YourTurn(s.table.player, s.table.at, points(s.table.score), modifier)
+        }
+    }
+    if (isTv) {
+        // A poster is narrow; a scene and the clues need more room
+        val wide = if (round.kind == ClueKind.POSTER) 264 else 440
+        val x = SIDE + wide + 40
+        val room = SIDE + WIDE - x
+        GameStage {
+            StageHead(TITLE, note)
+            if (s.table.alone) {
+                Words(
+                    "%,d".format(s.table.score),
+                    28.sp,
+                    weight = FontWeight.SemiBold,
+                    align = TextAlign.End,
+                    lines = 1,
+                    modifier = Modifier.at(SIDE, 17).width(WIDE.dp),
+                )
             }
+            Clue(s, true, Modifier.at(SIDE, if (round.kind == ClueKind.POSTER) 96 else 162).width(wide.dp))
+            who(Modifier.at(x, 92).width(room.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.at(x, 162).width(room.dp)) {
+                GuessChoices(s, first, 58, onPick)
+            }
+            WordButton(
+                if (s.gone.isEmpty()) "Take two away" else "Two are gone",
+                onTakeTwo,
+                Modifier.at(x, 446).size(180.dp, 46.dp),
+                size = 16,
+                enabled = s.picked == null && s.gone.isEmpty(),
+            )
+            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.at(x + 196, 440).size((room - 196).dp, 58.dp)) {
+                Words(guessLine(s), 16.sp, color = lineColor, lines = 2)
+            }
+        }
+    } else {
+        GamePhone {
+            PhoneHead(TITLE, note) {
+                if (s.table.alone) Words("%,d".format(s.table.score), 24.sp, weight = FontWeight.SemiBold, lines = 1)
+            }
+            who(Modifier)
+            Clue(s, false, if (round.kind == ClueKind.POSTER) Modifier.width(190.dp) else Modifier.fillMaxWidth())
+            Words(guessLine(s), 16.sp, color = lineColor, lines = 2)
+            GuessChoices(s, first, 54, onPick)
+            WordButton(
+                if (s.gone.isEmpty()) "Take two away" else "Two are gone",
+                onTakeTwo,
+                Modifier.fillMaxWidth().height(48.dp),
+                size = 16,
+                enabled = s.picked == null && s.gone.isEmpty(),
+            )
+            Words("Taking two away leaves half the points.", 14.sp, color = BenflixColors.Muted)
+        }
+    }
+}
 
-            ClueKind.CLUES -> {
-                var shown by remember(round.number) { mutableIntStateOf(1) }
-                LaunchedEffect(round.number) {
-                    while (shown < round.clues.size) {
-                        delay(GuessTheMovieViewModel.CLUE_MS)
-                        shown++
-                    }
-                }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier =
-                        (if (isTv) Modifier.height(tvPictureHeight(0.4f)) else Modifier.fillMaxWidth())
-                            .aspectRatio(16f / 7f)
-                            .clip(BenflixShapes.Card)
-                            .background(Color(0xFF1C1C1F))
-                            .padding(20.dp),
+/** The four names, one under the other. A name that was taken away leaves its place empty, so nothing jumps. */
+@Composable
+private fun GuessChoices(
+    s: GuessState.Playing,
+    first: FocusRequester,
+    tall: Int,
+    onPick: (String) -> Unit,
+) {
+    val firstLeft = s.round.choices.firstOrNull { it !in s.gone }
+    s.round.choices.forEachIndexed { i, choice ->
+        val right = choice == s.round.answer
+        val mine = choice == s.picked
+        GameButton(
+            onClick = { onPick(choice) },
+            enabled = choice !in s.gone,
+            fill =
+                when {
+                    s.picked == null || choice in s.gone -> null
+                    mine && !right -> BenflixColors.Line
+                    else -> answerFill(right)
+                },
+            onFill = if (mine && !right) BenflixColors.Text else answerWords(right),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(tall.dp)
+                    .then(if (choice == firstLeft) Modifier.focusRequester(first) else Modifier),
+        ) { color ->
+            if (choice !in s.gone) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 ) {
-                    round.clues.take(if (state.picked != null) round.clues.size else shown).forEach { clue ->
-                        Text(
-                            text = clue,
-                            fontSize = if (isTv) 20.sp else 16.sp,
-                            lineHeight = if (isTv) 27.sp else 22.sp,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                    Words("${i + 1}", 16.sp, color = color.copy(alpha = .65f), lines = 1)
+                    Words(
+                        choice,
+                        if (choice.length > 34) 16.sp else 20.sp,
+                        weight = FontWeight.SemiBold,
+                        color = color,
+                        lines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
-        // The answer shows above the choices (the space is kept so nothing jumps)
-        Text(
-            text =
-                when (state.picked) {
-                    null -> if (state.row >= 2) "${state.row} in a row! This one counts double." else " "
-                    round.answer -> "Right! +${state.pointsThisRound}"
-                    else -> "It was ${round.answer}"
-                },
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (state.picked == round.answer) Color(0xFF46D37A) else Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val firstFocus = remember(round.number) { FocusRequester() }
-        LaunchedEffect(round.number, state.gone) { firstFocus.tryRequestFocus() }
-        val firstLeft = round.choices.firstOrNull { it !in state.gone }
-        // Two by two on TV, one per line on phones
-        round.choices.chunked(if (isTv) 2 else 1).forEach { row ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(if (isTv) 0.62f else 1f),
+    }
+}
+
+/** What there is to guess from */
+@Composable
+private fun Clue(
+    s: GuessState.Playing,
+    isTv: Boolean,
+    modifier: Modifier,
+) {
+    val round = s.round
+    val frame = modifier.clip(BenflixShapes.Card).background(BenflixColors.Raised)
+    when (round.kind) {
+        ClueKind.PICTURE -> {
+            // The picture gets sharper every couple of seconds, and sharp right away once you pick
+            var step by remember(round.number) { mutableIntStateOf(0) }
+            LaunchedEffect(round.number) {
+                while (step < round.pictures.lastIndex) {
+                    delay(GuessTheMovieViewModel.STEP_MS)
+                    step++
+                }
+            }
+            val shown = if (s.picked != null) round.pictures.lastIndex else step
+            Crossfade(
+                targetState = round.pictures.getOrNull(shown),
+                label = "guess-picture",
+                modifier = frame.aspectRatio(16f / 9f),
+            ) { url ->
+                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+
+        ClueKind.SCENE -> {
+            var url by remember(round.number) { mutableStateOf(round.picture) }
+            AsyncImage(
+                model = url,
+                onError = { if (url != round.fallback) url = round.fallback },
+                contentDescription = "A scene",
+                contentScale = ContentScale.Crop,
+                modifier = frame.aspectRatio(16f / 9f),
+            )
+        }
+
+        ClueKind.POSTER -> {
+            PosterTiles(round, open = s.picked != null, frame.aspectRatio(2f / 3f))
+        }
+
+        ClueKind.CLUES -> {
+            var shown by remember(round.number) { mutableIntStateOf(1) }
+            LaunchedEffect(round.number) {
+                while (shown < round.clues.size) {
+                    delay(GuessTheMovieViewModel.CLUE_MS)
+                    shown++
+                }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = frame.then(if (isTv) Modifier.height(330.dp) else Modifier).padding(20.dp),
             ) {
-                row.forEach { choice ->
-                    val picked = state.picked
-                    val color =
-                        when {
-                            picked == null -> Color(0xFF2A2A2E)
-                            choice == round.answer -> Color(0xFF2E8B57)
-                            choice == picked -> BenflixRed
-                            else -> Color(0xFF2A2A2E)
-                        }
-                    Button(
-                        onClick = { onPick(choice) },
-                        enabled = choice !in state.gone,
-                        colors =
-                            ButtonDefaults.colors(
-                                containerColor = color,
-                                contentColor = Color.White,
-                                focusedContainerColor = if (picked == null) Color.White else color,
-                                focusedContentColor = if (picked == null) Color.Black else Color.White,
-                            ),
-                        modifier =
+                round.clues.take(if (s.picked != null) round.clues.size else shown).forEach { clue ->
+                    Words(clue, if (isTv) 18.sp else 16.sp, lines = 6)
+                }
+            }
+        }
+    }
+}
+
+/** The poster under 16 tiles. They open one by one, but the whole poster never shows until you pick. */
+@Composable
+private fun PosterTiles(
+    round: GuessRound,
+    open: Boolean,
+    modifier: Modifier,
+) {
+    var opened by remember(round.number) { mutableIntStateOf(0) }
+    val order = remember(round.number) { (0 until 16).shuffled() }
+    LaunchedEffect(round.number) {
+        while (opened < GuessTheMovieViewModel.TILES_OPEN) {
+            delay(GuessTheMovieViewModel.TILE_MS)
+            opened++
+        }
+    }
+    val gone = if (open) order.toSet() else order.take(opened).toSet()
+    Box(modifier) {
+        AsyncImage(
+            model = round.picture,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(Modifier.fillMaxSize()) {
+            repeat(4) { r ->
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    repeat(4) { c ->
+                        Box(
                             Modifier
                                 .weight(1f)
-                                .then(if (choice == firstLeft) Modifier.focusRequester(firstFocus) else Modifier),
-                        scale = ButtonDefaults.scale(focusedScale = 1f),
-                    ) {
-                        Text(
-                            text = if (choice in state.gone) " " else choice,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                                .fillMaxHeight()
+                                .background(if (r * 4 + c in gone) Color.Transparent else BenflixColors.PlainPage)
+                                .padding(1.dp)
+                                .background(if (r * 4 + c in gone) Color.Transparent else TileColor),
                         )
                     }
                 }
             }
         }
-        // Stays in its place once used, so nothing on the screen jumps
-        Button(
-            onClick = onTakeTwo,
-            enabled = state.picked == null && state.gone.isEmpty(),
-            scale = ButtonDefaults.scale(focusedScale = 1f),
-        ) {
-            Text(if (state.gone.isEmpty()) "Take two away (half the points)" else "Two are gone")
-        }
     }
 }
 
-@Composable
-private fun EndCard(
-    title: String,
-    body: String,
-    button: String,
-    onClick: () -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    // Kept here because the button can be picked before it starts watching for that, and then it stays dark
-    var lit by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.padding(top = 24.dp),
-    ) {
-        Text(title, fontFamily = BenflixFont, fontWeight = FontWeight.Bold, fontSize = BenflixType.pageTitle, color = Color.White)
-        Text(body, fontSize = 20.sp, lineHeight = 28.sp, color = BenflixColors.Soft, textAlign = TextAlign.Center)
-        Button(
-            onClick = onClick,
-            colors =
-                if (lit) {
-                    ButtonDefaults.colors(containerColor = BenflixColors.FocusFill, contentColor = BenflixColors.OnFocusFill)
-                } else {
-                    glowfinButtonColors()
-                },
-            modifier = Modifier.onFocusChanged { lit = it.hasFocus }.focusRequester(focus),
-            scale = ButtonDefaults.scale(focusedScale = 1f),
-        ) {
-            Text(button)
-        }
-        Text(
-            "Press Back to leave",
-            style = MaterialTheme.typography.bodySmall,
-            color = BenflixColors.Muted,
-        )
-    }
-}
+/** The tiles over a poster: the logo's darkest blue */
+private val TileColor = Color(0xFF1B1E40)

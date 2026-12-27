@@ -8,26 +8,29 @@
   const C = (a, b) => [a, b];
   // The same games, names, words and colours as the app (ui/games/MovieGames.kt and GamesViewModel.kt)
   const PUZZLES = [
-    { key: "TIMELINE", title: "Timeline", short: "Put each poster in the right spot by release year.", about: "Posters arrive one at a time. Slot each one into the right place on a growing line of years.", steps: ["Look at the new poster.", "Move along the line and press Here.", "A miss shows where it goes. You have three lives."], minutes: "About 3 min", board: "TIMELINE", ranked: "most placed right", colors: C("#0F766E", "#042F2E"), icon: "swap", kids: true },
+    { key: "TIMELINE", title: "Timeline", short: "Put each poster in the right spot by release year.", about: "Posters arrive one at a time. Slot each one into the right place on a growing line of years.", steps: ["Look at the new poster.", "Move along the line and press + where it goes.", "A miss shows where it goes. Three lives alone, two each when you take turns."], minutes: "About 3 min", board: "TIMELINE", ranked: "most placed right", colors: C("#0F766E", "#042F2E"), icon: "swap", kids: true },
     { key: "BLITZ", title: "60-second blitz", short: "True or false, as many as you can in 60 seconds.", about: "True or false lines about what's on Tower. Answer as many as you can in 60 seconds.", steps: ["Read the line.", "True or false?", "A wrong answer costs nothing."], minutes: "1 min", board: "BLITZ", ranked: "most right in a blitz", colors: C("#EAB308", "#713F12"), icon: "star", kids: false },
     { key: "GUESS", title: "Guess the movie", short: "A different clue every round. Guess it fast!", about: "Ten rounds, each a different kind: a blurry picture that sharpens, clues that get easier, a poster under flipping tiles, and a real scene from the movie. Guess fast for more points.", steps: ["Watch the clue: a picture, a poster, a scene or words.", "Pick the movie from 4, or take two away.", "Three in a row counts double."], minutes: "About 3 min", board: "GUESS_THE_MOVIE", ranked: "most points", colors: C("#0E7490", "#1E3A8A"), icon: "info", kids: true },
-    { key: "HIGHER_LOWER", title: "Higher or Lower", short: "Is the next one rated higher or lower on IMDb?", about: "Two posters. Is the second one rated higher or lower on IMDb? It starts easy, then gets closer.", steps: ["Look at the first rating.", "Higher or lower?", "You have three lives."], minutes: "About 2 min", board: "HIGHER_LOWER_STREAK", ranked: "most right", colors: C("#15803D", "#7F1D1D"), icon: "chart", kids: false },
+    { key: "HIGHER_LOWER", title: "Higher or Lower", short: "Is the next one rated higher or lower on IMDb?", about: "Two posters. Is the second one rated higher or lower on IMDb? It starts easy, then gets closer.", steps: ["Look at the first rating.", "Higher or lower?", "Three lives alone, two each when you take turns."], minutes: "About 2 min", board: "HIGHER_LOWER_STREAK", ranked: "most right", colors: C("#15803D", "#7F1D1D"), icon: "chart", kids: false },
+  ];
+  // Questions for everyone on one screen (js/bquiz.js)
+  const QUIZZES = [
+    { key: "QUIZ", title: "Quiz night", short: "Quick questions about your movies and shows. Take turns.", about: "Quick questions about the movies and shows on Tower. Everyone takes turns on this screen, and fast answers score more.", steps: ["The screen says whose turn it is.", "Pick the right answer out of four.", "Faster answers get more points."], minutes: "About 5 min", board: "QUIZ_NIGHT", ranked: "most points", colors: C("#E50914", "#450A0A") },
+    { key: "CLOSEST", title: "Closest wins", short: "Guess the year, length or score. Closest wins.", about: "How long is that movie? What year did it come out? Everyone sets their own number, and the closest one wins the round.", steps: ["The screen says whose turn it is.", "Change the number with − and +, or the left and right keys.", "The closest guess gets 100 points, and 50 more if it's exactly right."], minutes: "About 8 min", colors: C("#65A30D", "#1A2E05"), kids: true },
+    { key: "NAME_INTRO", title: "Name that intro", short: "Hear a show's opening song. Which show is it?", about: "You hear a few seconds of a show's opening song. Pick the show it's from. Everyone takes turns on this screen.", steps: ["Listen to the opening song.", "Pick the show out of four.", "Faster answers get more points."], minutes: "About 5 min", board: "NAME_THAT_INTRO", ranked: "most points", colors: C("#0D9488", "#042F2E"), kids: true },
   ];
   const PARTY = [
-    { key: "QUIZ", min: 1, title: "Quiz night", short: "10 quick rounds. Everyone answers on their Android phone.", colors: C("#E50914", "#450A0A") },
     { key: "DRAW", title: "Draw the movie", short: "Draw a secret movie on your Android phone. Others guess.", colors: C("#0284C7", "#082F49") },
-    { key: "CLOSEST", min: 1, title: "Closest wins", short: "Guess the year, length or score. Closest wins.", colors: C("#65A30D", "#1A2E05"), kids: true },
-    { key: "NAME_INTRO", min: 1, title: "Name that intro", short: "Hear a show's opening song. Name the show first.", colors: C("#0D9488", "#042F2E"), kids: true },
   ];
   // Table games (2026-11-28): the same as the app's Table tab (ui/games/table/TableGames.kt), played in js/btable.js
   const TABLE = [
-    { key: "TABLE_CHECKERS", game: "CHECKERS", title: "Checkers", group: "Board game", players: "2 players", minutes: "About 15 min", about: "Jump your way across the board. Pass the device, or play Glowfin.", steps: ["Move one square forward on the diagonal.", "Jumping a piece takes it, and you must jump when you can.", "Reach the far side to become a king that moves both ways."], versus: true, colors: C("#DC2626", "#450A0A") },
-    { key: "TABLE_CHESS", game: "CHESS", title: "Chess", group: "Board game", players: "2 players", minutes: "About 30 min", about: "The full game, with every rule. Pass the device, or play Glowfin at three levels.", steps: ["Pick a piece. Dots show where it can go.", "Trap the other king to win.", "Take back a move from the menu."], versus: true, colors: C("#4338CA", "#1E1B4B") },
-    { key: "TABLE_FOUR_ROW", game: "FOUR_ROW", title: "Four in a Row", group: "Board game", players: "2 players", minutes: "About 5 min", about: "Drop discs into the frame. First to get four in a line wins.", steps: ["Pick a column.", "Your disc drops to the bottom.", "Four in a row in any direction wins."], versus: true, colors: C("#CA8A04", "#422006") },
+    { key: "TABLE_CHECKERS", game: "CHECKERS", title: "Checkers", group: "Board game", players: "1 or 2 players", minutes: "About 15 min", about: "Jump your way across the board. Play someone next to you, or play Glowfin.", steps: ["Move one square forward on the diagonal.", "Jumping a piece takes it, and you must jump when you can.", "Reach the far side to become a king that moves both ways."], versus: true, colors: C("#DC2626", "#450A0A") },
+    { key: "TABLE_CHESS", game: "CHESS", title: "Chess", group: "Board game", players: "1 or 2 players", minutes: "About 30 min", about: "The full game, with every rule. Play someone next to you, or Glowfin at three levels.", steps: ["Pick a piece. Dots show where it can go.", "Trap the other king to win.", "Take back a move from the menu."], versus: true, colors: C("#4338CA", "#1E1B4B") },
+    { key: "TABLE_FOUR_ROW", game: "FOUR_ROW", title: "Four in a Row", group: "Board game", players: "1 or 2 players", minutes: "About 5 min", about: "Drop discs into the frame. First to get four in a line wins.", steps: ["Pick a column.", "Your disc drops to the bottom.", "Four in a row in any direction wins."], versus: true, colors: C("#CA8A04", "#422006") },
     { key: "TABLE_FIVE_DICE", game: "FIVE_DICE", title: "Five Dice", group: "Dice game", players: "1 to 6 players", minutes: "About 15 min", about: "Roll five dice up to three times a turn, keep the ones you like, and fill your score sheet.", steps: ["Roll, then click a die to keep it for the next roll.", "After up to three rolls, pick a box on your sheet.", "13 turns each. The biggest total wins."], versus: true, colors: C("#9333EA", "#3B0764") },
-    { key: "TABLE_CRAZY_EIGHTS", game: "CRAZY_EIGHTS", title: "Crazy Eights", group: "Card game", players: "2 to 6 players", minutes: "About 10 min", about: "Match the suit or number. Eights are wild. First with no cards wins.", steps: ["Play a card that matches the top card's suit or number.", "An 8 goes on anything, and you pick the new suit.", "Can't play? Draw one."], versus: true, colors: C("#16A34A", "#052E16") },
-    { key: "TABLE_GO_FISH", game: "GO_FISH", title: "Go Fish", group: "Card game", players: "2 to 5 players", minutes: "About 10 min", about: "Ask for cards, collect sets of four, and go fish when they don't have it.", steps: ["Pick a card you hold, then who to ask.", "They hand over every card of that number, or say Go fish.", "Four of a number is a book. Most books wins."], versus: true, colors: C("#2563EB", "#172554") },
-    { key: "TABLE_BLACKJACK", game: "BLACKJACK", title: "Blackjack", group: "Card game", players: "1 to 6 players", minutes: "About 20 min", about: "Get closer to 21 than the dealer without going over. Pretend chips only. No money anywhere.", steps: ["Everyone starts with 1,000 pretend chips and bets each hand. Glowfin deals.", "Hit takes a card, Stand stops. Double or Split on your first two cards.", "Blackjack pays 3 to 2. After 15 hands, most chips wins."], versus: true, colors: C("#B45309", "#451A03"), grownUps: true },
+    { key: "TABLE_CRAZY_EIGHTS", game: "CRAZY_EIGHTS", title: "Crazy Eights", group: "Card game", players: "1 to 6 players", minutes: "About 10 min", about: "Match the suit or number. Eights are wild. First with no cards wins.", steps: ["Play a card that matches the top card's suit or number.", "An 8 goes on anything, and you pick the new suit.", "Can't play? Draw one."], versus: true, colors: C("#16A34A", "#052E16") },
+    { key: "TABLE_GO_FISH", game: "GO_FISH", title: "Go Fish", group: "Card game", players: "1 to 5 players", minutes: "About 10 min", about: "Ask for cards, collect sets of four, and go fish when they don't have it.", steps: ["Pick a card you hold, then who to ask.", "They hand over every card of that number, or say Go fish.", "Four of a number makes a set. Most sets wins."], versus: true, colors: C("#2563EB", "#172554") },
+    { key: "TABLE_BLACKJACK", game: "BLACKJACK", title: "Blackjack", group: "Card game", players: "1 to 6 players", minutes: "About 20 min", about: "Get closer to 21 than Glowfin without going over. Pretend chips only, no money.", steps: ["Everyone starts with 100 pretend chips and bets each hand. Glowfin deals.", "Take a card, or stay with what you have. Over 21 loses.", "After 10 hands, the most chips wins."], versus: true, colors: C("#B45309", "#451A03"), grownUps: true },
     { key: "TABLE_SOLITAIRE", game: "SOLITAIRE", title: "Solitaire", group: "Card game", players: "1 player", minutes: "About 10 min", about: "The classic one-player card game. Build four piles from ace to king, one suit each.", steps: ["Move cards onto the next card down in the other colour.", "Click a card, then where it goes. Double-click sends it home.", "Only a king goes in an empty space."], versus: false, colors: C("#7C3AED", "#2E1065") },
     { key: "TABLE_ONE_MORE_ROLL", game: "ONE_MORE_ROLL", title: "One more roll", group: "Dice game", remote: true, players: "2 to 8 players", minutes: "About 15 min", about: "Keep rolling to add points, or stop and keep them. Roll a one and you lose them all.", steps: ["Roll two dice and add them up.", "Stop to keep your points, or roll for more.", "A one wipes out your turn. First to 100 wins, or 50 with five or more players."], versus: false, colors: C("#0B7F86", "#02252B") },
     { key: "TABLE_BEAR", game: "BEAR", title: "Don't wake the bear", group: "Party game", remote: true, players: "2 to 8 players", minutes: "About 5 min", about: "Take turns stealing honey. One jar wakes the bear, and nobody knows which one.", steps: ["On your turn, pick any jar.", "Safe? Then it's the next player's turn.", "Wake the bear and you lose a life. The last one in wins the honey."], versus: false, colors: C("#24407F", "#080F26") },
@@ -40,6 +43,8 @@
   const find = (key) => {
     const p = PUZZLES.find((g) => g.key === key);
     if (p) return Object.assign({ kind: "puzzle", board: p.board }, p);
+    const z = QUIZZES.find((g) => g.key === key);
+    if (z) return Object.assign({ kind: "puzzle", quiz: true }, z);
     const y = PARTY.find((g) => g.key === key);
     if (y) return Object.assign({ kind: "party", about: y.short, steps: [], icon: "phone" }, y);
     const t = TABLE.find((g) => g.key === key);
@@ -110,7 +115,7 @@
   const describe = (g) => {
     const t = g.board ? top3(g.board) : [];
     const best = g.board ? B.bgBest(g.board) : 0;
-    const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+    const kick = [g.kind === "party" ? `Party · ${g.min || 3} to 8 players` : g.kind === "table" ? `${g.group} · ${g.players}` : g.quiz ? "Party game · 1 to 8 players" : "Movie puzzle", best ? `Your best ${best.toLocaleString()}` : ""].filter(Boolean).join(" · ");
     const works = g.kind === "party" ? ["Phone"] : ["Remote", "Phone"];
     return `<div class="kick" data-shows="${g.key}">${esc(kick)}</div><div class="t">${esc(g.title)}</div><div class="ov">${esc(g.about || g.short)}</div><span class="gw-chips">${works.map((x) => `<span class="gw-chip">${x}</span>`).join("")}</span>${B.scoreLine(t)}`;
   };
@@ -123,7 +128,7 @@
     const party = PARTY.filter((g) => !kids() || g.kids);
     const parts = {
       puzzles: () => B.row("Movie puzzles", puzzles.map((g) => tile(g, badge(g.board)))),
-      party: () => B.row("Party · one remote", TABLE.filter((g) => g.group === "Party game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
+      party: () => B.row("Party · one remote", QUIZZES.filter((g) => !kids() || g.kids).map((g) => tile(g, "1 to 8 players")).concat(TABLE.filter((g) => g.group === "Party game" && !(g.grownUps && kids())).map((g) => tile(g, g.players)))) + B.row("Party · needs phones", party.map((g) => tile(g, "Needs the TV and phones"))),
       table: () => B.row("Board and dice games", TABLE.filter((g) => g.group !== "Card game" && g.group !== "Party game").map((g) => tile(g, g.players))) + B.row("Card games", TABLE.filter((g) => g.group === "Card game" && !(g.grownUps && kids())).map((g) => tile(g, g.players))),
       ember: () => `<div class="wrap"><a class="bg-ember" href="#/bgame/EMBER"><small>Only on Glowfin</small><b>Ember Road</b><span>Carry a dragon egg across a wild land, one chapter at a time. It plays on the TV, with your phone.</span><img src="${art({ key: "ember" })}" alt=""></a></div>`,
     };
@@ -151,7 +156,7 @@
   /** The Scores tab: every game's board, all time: the top 5 and your best */
   B.bgScores = async () => {
     await loadServer();
-    const games = [...PUZZLES.filter((g) => !kids() || g.kids).map((g) => [g.board, g.title, g.key])];
+    const games = [...PUZZLES.concat(QUIZZES.filter((g) => g.board)).filter((g) => !kids() || g.kids).map((g) => [g.board, g.title, g.key])];
     const card = ([board, title, key]) => {
       const top = ((server && server.board[board]) || []).slice().sort((a, b) => b.score - a.score).slice(0, 5);
       const mine = B.bgBest(board);
@@ -184,7 +189,7 @@
     const table = g.kind === "table";
     // Glowfin game page (2026-11-18): the cover blurred behind the top, title on the left, the cover on the right,
     // then rows: How to play, Leaderboard, More Glowfin games, About this game
-    const kindName = table && g.group !== "Party game" ? "Glowfin table game" : table || party ? "Glowfin party game" : "Glowfin movie puzzle";
+    const kindName = table && g.group !== "Party game" ? "Glowfin table game" : table || party || g.quiz ? "Glowfin party game" : "Glowfin movie puzzle";
     const steps = (g.steps || []).filter(Boolean);
     const howHtml = steps.length || (g.kind === "puzzle" && !kids())
       ? `<h3 class="tp-h">How to play</h3><div class="bg-how">${steps.map((st, i) => `<div class="bg-step"><b>${i + 1}</b><span>${esc(st)}</span></div>`).join("")}${g.kind === "puzzle" && !kids() ? `<div class="bg-step bg-anime"><span class="dim">Anime in the questions</span><button class="chip" id="bgAnime"></button></div>` : ""}</div>`
@@ -192,9 +197,9 @@
     const boardHtml = g.board
       ? `<h3 class="tp-h">Leaderboard · all time</h3><div class="bg-board">${t.length ? t.map((sc, i) => `<div><span><b class="m${i + 1}">${i + 1}</b>${esc(sc.name)}</span><b>${sc.score.toLocaleString()}</b></div>`).join("") : `<div><span class="dim">No scores yet. Be the first!</span></div>`}<div class="you"><span>Your best</span><b>${best ? best.toLocaleString() : "None yet"}</b></div><small class="dim">Ranked by ${esc(g.ranked || "most points")}</small></div>`
       : "";
-    const sameKind = table ? TABLE.filter((x) => !(x.grownUps && kids()) && (x.group === "Party game") === (g.group === "Party game")).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
+    const sameKind = g.quiz || (table && g.group === "Party game") ? QUIZZES.map((x) => find(x.key)).concat(TABLE.filter((x) => x.group === "Party game" && !(x.grownUps && kids())).map((x) => find(x.key))) : table ? TABLE.filter((x) => !(x.grownUps && kids()) && (x.group === "Party game") === (g.group === "Party game")).map((x) => find(x.key)) : party ? PARTY.map((x) => find(x.key)) : PUZZLES.map((x) => find(x.key));
     const more = sameKind.filter((x) => x && x.key !== g.key && (!kids() || x.kids));
-    const moreName = table && g.group !== "Party game" ? "More table games" : table || party ? "More party games" : "More movie puzzles";
+    const moreName = table && g.group !== "Party game" ? "More table games" : table || party || g.quiz ? "More party games" : "More movie puzzles";
     const tp = B.titlePage({
       open: "How to play",
       title: g.title,
@@ -202,9 +207,9 @@
       rows: true,
       kicker: kindName,
       cover: { url: art(g), ratio: 2 / 3 },
-      info: [table ? g.group : party ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 player", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
+      info: [table ? g.group : party || g.quiz ? "Party" : "Movie puzzle", party ? `Needs phones · ${g.min || 3} to 8 players` : table ? g.players : "1 to 8 players", g.minutes || "", best ? `Your best ${best.toLocaleString()}` : ""],
       story: g.about || g.short,
-      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (table && (g.versus || g.remote) ? (B.touchScreen() ? "" : " · ") + (g.remote ? "Everyone takes turns on this screen" : "Play Glowfin or a friend") : ""),
+      status: party ? "Plays on the TV · everyone answers on their Android phone" : (B.touchScreen() ? "" : "Works with: Mouse · Keyboard · Touch") + (g.quiz || (table && (g.versus || g.remote)) ? (B.touchScreen() ? "" : " · ") + (g.quiz || g.remote ? "Everyone takes turns on this screen" : "Play Glowfin or a friend") : ""),
       buttons: [
         party
           ? { label: "Host on the TV", icon: "tv", off: "Party games run on the TV, and everyone answers on their own Android phone. Start it from Games on the TV." }
@@ -280,11 +285,12 @@
     box.className = "bg-over";
     const run = (o.run || []).slice(-8);
     const a = o.answer;
-    box.innerHTML = `<div class="bg-card${run.length ? " wide" : ""}"><div class="bg-end-l">${newBest ? `<div class="bg-newbest">NEW BEST!</div>` : ""}<div class="bg-big">${score.toLocaleString()}</div><h2>${esc(newBest ? `New best: ${score.toLocaleString()}!` : title)}</h2><p>${esc(body).replace(/\n/g, "<br>")}</p><p class="dim">Your best: ${best.toLocaleString()}</p><div class="acts"><button class="btn white" id="bgAgain">${I("restart")} Play again</button>${o.other ? `<button class="btn" id="bgOther">${esc(o.other[0])}</button>` : ""}<button class="btn" id="bgDone">Done</button></div>${a ? `<div class="bg-gotyou">${a.poster ? `<img src="${a.poster}" alt="">` : ""}<div><small>The one that got you</small><b>${esc(a.name)}${a.year ? ` (${a.year})` : ""}</b><span><button class="btn small" id="bgOpen">Open ${a.series ? "show" : "movie"}</button><button class="btn small" id="bgList">${I("plus")} My List</button></span></div></div>` : ""}</div>${run.length ? `<div class="bg-end-r"><small>Your run</small><div class="bg-runs">${run.map((x) => `<span>${x.t.poster ? `<img src="${x.t.poster}" alt="${esc(x.t.name)}">` : `<i>${esc(x.t.name)}</i>`}<em>${esc(x.badge)}</em></span>`).join("")}</div></div>` : ""}</div>`;
+    box.innerHTML = `<div class="bg-card${run.length ? " wide" : ""}"><div class="bg-end-l">${newBest ? `<div class="bg-newbest">NEW BEST!</div>` : ""}<div class="bg-big">${score.toLocaleString()}</div><h2>${esc(newBest ? `New best: ${score.toLocaleString()}!` : title)}</h2><p>${esc(body).replace(/\n/g, "<br>")}</p><p class="dim">Your best: ${best.toLocaleString()}</p><div class="acts"><button class="btn white" id="bgAgain">${I("restart")} Play again</button>${o.other ? `<button class="btn" id="bgOther">${esc(o.other[0])}</button>` : ""}${o.players ? `<button class="btn" id="bgPlayers">Change players</button>` : ""}<button class="btn" id="bgDone">Done</button></div>${a ? `<div class="bg-gotyou">${a.poster ? `<img src="${a.poster}" alt="">` : ""}<div><small>The one that got you</small><b>${esc(a.name)}${a.year ? ` (${a.year})` : ""}</b><span><button class="btn small" id="bgOpen">Open ${a.series ? "show" : "movie"}</button><button class="btn small" id="bgList">${I("plus")} My List</button></span></div></div>` : ""}</div>${run.length ? `<div class="bg-end-r"><small>Your run</small><div class="bg-runs">${run.map((x) => `<span>${x.t.poster ? `<img src="${x.t.poster}" alt="${esc(x.t.name)}">` : `<i>${esc(x.t.name)}</i>`}<em>${esc(x.badge)}</em></span>`).join("")}</div></div>` : ""}</div>`;
     ctx.stage.appendChild(box);
     $("#bgAgain", box).onclick = o.again || ctx.again;
     $("#bgDone", box).onclick = ctx.quit;
     if (o.other) $("#bgOther", box).onclick = () => { box.remove(); o.other[1](); };
+    if (o.players) $("#bgPlayers", box).onclick = o.players;
     if (a) {
       $("#bgOpen", box).onclick = () => B.go(`#/${a.series ? "show" : "movie"}/${a.id}`);
       $("#bgList", box).onclick = async (e) => {

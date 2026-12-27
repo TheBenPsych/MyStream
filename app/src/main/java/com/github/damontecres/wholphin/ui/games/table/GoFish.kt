@@ -5,13 +5,14 @@ import kotlin.random.Random
 /**
  * Go Fish for 2 to 5. Pick a card you hold and ask someone for that number. If they have any they hand them all
  * over and you go again. If not, "Go fish!": draw one (and if it's the number you asked for, go again). Four of a
- * number make a book. When all 13 books are made, the most books wins.
+ * number make a set. When all 13 sets are made, the most sets wins.
  */
 class GoFish(
     override val names: List<String>,
     private val random: Random = Random.Default,
 ) : CardGame {
     override val seats = names.size
+    override val secret = true
     private val hands = List(seats) { mutableListOf<Card>() }
     private val deck = shuffledDeck(random)
     private val books = List(seats) { mutableListOf<Int>() }
@@ -29,7 +30,7 @@ class GoFish(
         hands.forEach { it.sortByRank() }
         turnSeat = random.nextInt(seats)
         refillIfEmpty(turnSeat)
-        message = "${names[turnSeat]} asks first"
+        message = "${names[turnSeat]} asks first."
     }
 
     private fun MutableList<Card>.sortByRank() = sortWith(compareBy({ it.rank }, { it.suit }))
@@ -49,6 +50,7 @@ class GoFish(
         return made
     }
 
+    /** "7s" or "jacks" */
     private fun rankWord(r: Int) =
         when (r) {
             1 -> "aces"
@@ -60,6 +62,12 @@ class GoFish(
         }
 
     private fun oneWord(r: Int) = if (r == 6) "six" else rankWord(r).dropLast(1)
+
+    /** "a 7" or "an ace" */
+    fun aWord(r: Int): String = (if (r == 1 || r == 8) "an " else "a ") + if (r in 2..10) r.toString() else oneWord(r)
+
+    /** Cards left to fish */
+    val pond: Int get() = deck.size
 
     private fun refillIfEmpty(seat: Int) {
         if (hands[seat].isEmpty() && deck.isNotEmpty()) hands[seat].add(deck.removeAt(deck.size - 1))
@@ -75,10 +83,10 @@ class GoFish(
         if (hands[seat].isEmpty() ||
             targets.isEmpty()
         ) {
-            return SeatTurn("Nothing to ask for. Pass.", buttons = listOf(SeatButton("pass", "Pass")))
+            return SeatTurn("There is nobody to ask.", buttons = listOf(SeatButton("pass", "Next player")))
         }
         return SeatTurn(
-            "Pick a card, then who to ask",
+            "Pick a card, then pick who to ask.",
             hands[seat].indices.toSet(),
             targets.map { SeatButton("ask$it", "Ask ${names[it]}", 1) },
         )
@@ -91,7 +99,7 @@ class GoFish(
     ): Boolean {
         val t = turn(seat) ?: return false
         if (button == "pass" && t.buttons.any { it.id == "pass" }) {
-            message = "${names[seat]} has nothing to ask for"
+            message = "${names[seat]} had nobody to ask."
             nextTurn()
             return true
         }
@@ -105,7 +113,7 @@ class GoFish(
             hands[who].removeAll(got)
             asked[who].remove(rank)
             hands[seat].addAll(got)
-            message = "${names[who]} gave ${names[seat]} ${got.size} ${if (got.size == 1) oneWord(rank) else rankWord(rank)}"
+            message = "${names[who]} gave ${names[seat]} ${COUNTS[got.size]} ${if (got.size == 1) oneWord(rank) else rankWord(rank)}."
             afterGain(seat)
             refillIfEmpty(who)
             if (!over) {
@@ -115,21 +123,21 @@ class GoFish(
             return true
         }
         if (deck.isEmpty()) {
-            message = "${names[who]}: \"Go fish!\" The pond is empty."
+            message = "${names[who]} has none, and there are no cards left to fish."
             nextTurn()
             return true
         }
         val drawn = deck.removeAt(deck.size - 1)
         hands[seat].add(drawn)
         if (drawn.rank == rank) {
-            message = "Go fish! ${names[seat]} caught the one they wanted and goes again"
+            message = "${names[seat]} fished ${aWord(rank)}, just what they asked for, and goes again."
             afterGain(seat)
             if (!over) {
                 refillIfEmpty(seat)
                 if (hands[seat].isEmpty()) nextTurn()
             }
         } else {
-            message = "${names[who]}: \"Go fish!\""
+            message = "${names[seat]} asked ${names[who]} for ${aWord(rank)}. Go fish!"
             afterGain(seat)
             nextTurn()
         }
@@ -139,7 +147,7 @@ class GoFish(
     private fun afterGain(seat: Int) {
         val made = makeBooks(seat)
         hands[seat].sortByRank()
-        if (made.isNotEmpty()) message += ". ${names[seat]} made a book of ${made.joinToString(" and ") { rankWord(it) }}!"
+        if (made.isNotEmpty()) message += " ${names[seat]} made a set of ${made.joinToString(" and ") { rankWord(it) }}!"
     }
 
     private fun nextTurn() {
@@ -157,20 +165,13 @@ class GoFish(
 
     override val over: Boolean get() = books.sumOf { it.size } == 13
 
-    override fun seatLine(seat: Int): String = "${hands[seat].size} cards · ${books[seat].size} books"
+    override fun seatLine(seat: Int): String = "${cardsLine(hands[seat].size)}, ${setsLine(seat)}"
 
-    override fun center(): TableCenter = TableCenter(deck = deck.size, label = "The pond")
+    private fun setsLine(seat: Int): String = if (books[seat].size == 1) "1 set" else "${books[seat].size} sets"
 
-    /** The books in front of a seat */
-    fun booksOf(seat: Int): List<Int> = books[seat]
+    override fun score(seat: Int): Int = books[seat].size
 
-    override fun results(): List<String> =
-        (0 until seats).sortedByDescending { books[it].size }.map { "${names[it]}: ${books[it].size} books" }
-
-    override fun winners(): Set<Int> {
-        val top = books.maxOf { it.size }
-        return (0 until seats).filter { books[it].size == top }.toSet()
-    }
+    override fun endLine(seat: Int): String = setsLine(seat)
 
     override fun glowfin(seat: Int): Pair<String, List<Int>>? {
         val t = turn(seat) ?: return null
@@ -184,5 +185,9 @@ class GoFish(
         }
         val rank = h.groupBy { it.rank }.maxBy { it.value.size + random.nextDouble() }.key
         return "ask${targets.random(random)}" to listOf(h.indexOfFirst { it.rank == rank })
+    }
+
+    private companion object {
+        val COUNTS = listOf("no", "one", "two", "three", "four")
     }
 }

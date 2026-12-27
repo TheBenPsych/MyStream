@@ -17,8 +17,8 @@ const BASE = process.argv[2] || "http://127.0.0.1:8097/";
 const OUT = process.argv[3] || "results/web";
 fs.mkdirSync(OUT, { recursive: true });
 
-const PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER"];
-const PARTY = ["QUIZ", "DRAW", "CLOSEST", "NAME_INTRO"];
+const PUZZLES = ["TIMELINE", "BLITZ", "GUESS", "HIGHER_LOWER", "QUIZ", "CLOSEST", "NAME_INTRO"];
+const PARTY = ["DRAW"];
 const ONLY = (process.env.GAMES_ONLY || "").split(",").filter(Boolean);
 const want = (k) => !ONLY.length || ONLY.includes(k);
 const TABLES = ["CHECKERS", "CHESS", "FOUR_ROW", "FIVE_DICE", "CRAZY_EIGHTS", "GO_FISH", "BLACKJACK", "SOLITAIRE", "ONE_MORE_ROLL", "BEAR", "BACK_TO_TV", "ISLAND", "GOING_DOWN"];
@@ -61,7 +61,7 @@ const words = (page) => page.evaluate(() => {
 }).catch(() => "");
 
 async function clickAnswer(page) {
-  const sel = "#bgStage .bgq-choices button:not([disabled]), #bgStage .bg-slot, #bgStage .bg-cell:not(.done):not([disabled]), #bgStage .bg-mode:not([disabled]), #bgStage .bg-choice:not([disabled]), #bgStage .bg-card button:not([disabled]):not(#bgDone):not(#bgOpen):not(#bgList)";
+  const sel = "#bgStage .bg-slot:not([disabled]), #bgStage .bg-choice:not([disabled]), #bgStage .tn-card button, #bgStage .bg-card button:not([disabled]):not(#bgDone):not(#bgOpen):not(#bgList)";
   const els = page.locator(sel);
   const n = await els.count().catch(() => 0);
   if (!n) return false;
@@ -79,6 +79,20 @@ async function playPuzzle(page, vp, key, isPhone, size) {
   if (isPhone) { await page.mouse.wheel(0, size.height * 0.8); await page.waitForTimeout(700); await shot(page, vp, "game-page-scrolled", isPhone); }
   await page.goto(BASE + `#/playb/${key}`);
   await page.waitForTimeout(3000);
+  // Who's playing? Two people on a wide window, so the turns get played too, and one alone on a phone
+  const start = page.locator('#bgStage .tn-who [data-a="go"]');
+  if (await start.count()) {
+    if (!isPhone) {
+      await page.locator('#bgStage [data-a="add"]').click().catch(() => {});
+      await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
+      await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
+    }
+    await shot(page, vp, "who-is-playing", isPhone);
+    await start.click().catch(() => {});
+    await page.waitForTimeout(800);
+    // Everyone's own 60 seconds start with their own button
+    await page.locator('#bgStage .tn-card [data-a="go"]').click({ timeout: 1500 }).catch(() => {});
+  }
   const t0 = Date.now();
   const at = [3, 14, 32];
   let last = "", same = Date.now(), over = false, again = false;
@@ -133,6 +147,12 @@ async function playTable(page, vp, key, isPhone) {
     await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
     await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
   }
+  // At a card table a second person plays along on a wide window, so hands have to stay hidden between turns
+  else if (!isPhone && ["CRAZY_EIGHTS", "GO_FISH"].includes(key) && await go.count()) {
+    await page.locator('#bgStage [data-a="add"]').click().catch(() => {});
+    await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
+    await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
+  }
   if (await go.count()) await go.click().catch(() => {});
   else await page.locator("#bgStage button", { hasText: /^(Start|Play|Deal)/ }).first().click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -142,7 +162,7 @@ async function playTable(page, vp, key, isPhone) {
   while (Date.now() - t0 < 22000) {
     const w = await page.evaluate(() => document.querySelector("#bgStage").innerHTML.length + document.querySelector("#bgStage").innerText).catch(() => "");
     if (w !== last) { last = w; changes++; same = Date.now(); }
-    if (await page.locator("#bgStage .bg-over").count()) { over = true; await shot(page, vp, "over", isPhone); break; }
+    if (await page.locator("#bgStage .bg-over, #bgStage #bgAgain").count()) { over = true; await shot(page, vp, "over", isPhone); break; }
     // Whatever can be pressed now, twice as fast as a person
     await page.evaluate(() => {
       const all = Array.from(document.querySelectorAll("#bgStage [data-i], #bgStage [data-b], #bgStage [data-sq], #bgStage [data-c], #bgStage [data-r], #bgStage [data-box], #bgStage button:not([disabled])")).filter((e) => e.offsetParent && !/leave|back/i.test(e.innerText || ""));

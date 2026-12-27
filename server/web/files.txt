@@ -32,6 +32,7 @@ js/games.js
 js/gamecheck.js
 js/bgames.js
 js/bpuzzles.js
+js/bquiz.js
 js/livetv.js
 js/home.js
 js/kids.js
