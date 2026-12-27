@@ -37,6 +37,34 @@ echo "== Tower's helper files parse"
 python3 -m py_compile "$ROOT"/server/*.py "$ROOT"/tools/*.py "$ROOT"/tools/audit/*.py || bad=1
 python3 -m pyflakes "$ROOT"/server/*.py "$ROOT"/tools/*.py "$ROOT"/tools/audit/*.py || bad=1
 
+echo "== Every bracket in the look file is closed"
+# (one missing } hides everything after it on computers, and the browser says nothing)
+python3 - "$WEB"/css/*.css <<'PY' || bad=1
+import re
+import sys
+
+wrong = False
+for name in sys.argv[1:]:
+    with open(name, encoding="utf-8") as f:
+        text = f.read()
+    # Comments and words in quotes don't count, but their lines do
+    text = re.sub(r"/\*.*?\*/|\"[^\"\n]*\"|'[^'\n]*'", lambda m: re.sub(r"[^\n]", " ", m.group()), text, flags=re.S)
+    opened = []
+    for number, line in enumerate(text.split("\n"), 1):
+        for c in line:
+            if c == "{":
+                opened.append(number)
+            elif c == "}" and opened:
+                opened.pop()
+            elif c == "}":
+                print(f"{name}:{number}: a }} with nothing to close")
+                wrong = True
+    if opened:
+        print(f"{name}: a {{ opened on line {opened[0]} is never closed")
+        wrong = True
+sys.exit(wrong)
+PY
+
 echo "== The list of files Tower downloads matches the real files"
 diff <(cd "$WEB" && find . -type f ! -name files.txt | sed 's|^\./||' | sort) \
      <(grep -v '^#' "$WEB/files.txt" | sed '/^[[:space:]]*$/d' | sort) || { echo "server/web/files.txt is out of step with server/web"; bad=1; }
