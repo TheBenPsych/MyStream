@@ -104,7 +104,7 @@ internal fun WelcomePages(
     var picture by remember { mutableStateOf(before) }
     var loved by remember { mutableStateOf(emptySet<UUID>()) }
     LaunchedEffect(Unit) { viewModel.begin(newcomer) }
-    val next = { at++ }
+    val next: () -> Unit = { at++ }
     // (the dialog keeps Back: it goes a page back, and a first page has nothing behind it)
     Dialog(
         onDismissRequest = { if (at > 0) at-- },
