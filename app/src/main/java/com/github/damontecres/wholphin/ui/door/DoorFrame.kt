@@ -141,6 +141,9 @@ class DoorFrameState(
 
     internal val content = FocusRequester()
 
+    /** Where Down from the words lands, for a page whose first thing is not the best place (Live TV: the show on now) */
+    internal var landing by mutableStateOf<FocusRequester?>(null)
+
     /** New UI 4: the line of filters inside All, and the filter you had there last (All opens on it again) */
     internal val filterLine = FocusRequester()
     internal var lastFilter: String? = null
@@ -302,7 +305,7 @@ fun DoorFrame(
             }
         }
         val onTabKey = if (inAll) DOOR_ALL else state.section
-        val underTabs = if (showFilters) state.filterLine else state.content
+        val underTabs = if (showFilters) state.filterLine else state.landing ?: state.content
         if (!wide) {
             // Phones: the tabs, then the page under them
             Column(modifier.fillMaxSize()) {

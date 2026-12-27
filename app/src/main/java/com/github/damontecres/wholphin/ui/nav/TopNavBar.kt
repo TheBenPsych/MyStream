@@ -70,6 +70,8 @@ fun Destination.underTopBar(): Boolean =
         // ran off the bottom of the screen
         this is Destination.Games ||
         this is Destination.BooksDoor ||
+        // Light Trails (Live TV): the words sit in the header row like everywhere else, so the guide gets their line
+        this is Destination.Channels ||
         // Glowfin new look (Requests): the tabs sit in the header row and the art goes up behind them
         this is Destination.Requests ||
         // Glowfin new look (Search): the box sits in the header row and the result's art goes up behind it
