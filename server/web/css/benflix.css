@@ -4617,8 +4617,8 @@ html .letters button.on { color: var(--aqua) !important; }
 .lg { margin-bottom: 0; }
 .lg .guide { padding: 0 var(--gutter) 12px; min-height: calc(100vh - var(--bar) - 130px); }
 .lg .guide .ghead, .lg .grow-ch { display: grid; grid-template-columns: clamp(170px, 19vw, 290px) minmax(0, 1fr); column-gap: 8px; }
-#page:has(.lg) > .ptabs { position: sticky; top: var(--bar); z-index: 12; margin-top: 0; margin-bottom: 0; background: var(--tray); }
-#page:has(.lg) > .top { background: var(--tray); }
+#page:has(.rowx.lg) > .ptabs { position: sticky; top: var(--bar); z-index: 12; margin-top: 0; margin-bottom: 0; background: var(--tray); }
+#page:has(.rowx.lg) > .top { background: var(--tray); }
 .lg .guide .ghead { top: calc(var(--bar) + var(--words, 46px)); align-items: center; padding: 6px 0 8px; font-weight: 400; }
 .lg .search-in { width: calc(100% - 12px); padding: 6px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg2); color: var(--ink); font-size: var(--fs-2); }
 .lg .search-in:focus { background: #fff; color: #000; outline: 0; }
@@ -5381,4 +5381,88 @@ label.spl { justify-content: space-between; } .spsw:focus-visible { outline: 3px
   .mgrow .atrack { display: none; } .mgrow.stuck { flex-wrap: wrap; } .mgrow.stuck .btn { margin-left: 98px; }
   .mgrow .say small { white-space: normal; }
   .mg h3 small { display: block; margin: 2px 0 0; }
+}
+
+/* ---------- Books, opened on its page (Ben 2026-12-27, "Build it") ----------
+   The top is the page the book is open on, in Literata on paper, standing on Home's lines. Everything on it is measured
+   in steps (--u), so the same words fit in every window. Phones and tablets have no top: the first card is the first
+   thing, and a book's own page has the cover, the buttons, then the piece of the page. */
+.bkpaper { --pu: var(--u, 1px); position: relative; height: 100%; box-sizing: border-box; padding: calc(var(--pu) * 13) calc(var(--pu) * 26) 0 calc(var(--pu) * 40); overflow: hidden;
+  background: linear-gradient(90deg, rgba(60,40,15,.3), rgba(60,40,15,.05) 6%, rgba(60,40,15,0) 9%) #ece7db; color: #1d1a15; font-family: "Glowfin Literata", Georgia, serif; font-size: calc(var(--pu) * 14.5); line-height: calc(var(--pu) * 20); text-align: left; text-shadow: none; }
+.bkpaper p, .bkpaper h4, .bkpaper ol { margin: 0; padding: 0; font: inherit; color: inherit; }
+.bkpaper .bkp-h { display: flex; justify-content: space-between; font-style: italic; font-size: .84em; line-height: calc(var(--pu) * 20); color: #6b6355; padding-right: calc(var(--pu) * 30); margin-bottom: calc(var(--pu) * 6); }
+.bkpaper .bkp-h span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (whole lines only: the last one stops above the wave) */
+.bkp-in { height: calc(var(--pu) * 160); overflow: hidden; }
+.bare .bkp-in { padding-top: calc(var(--pu) * 20); }
+.bkp-in p + p { text-indent: 1.6em; }
+.bkp-in p.old { color: #8f8777; } .bkp-in p.old + p { text-indent: 0; }
+.bkpaper .bkp-in h4 { font-size: 1.32em; line-height: calc(var(--pu) * 25); padding-bottom: calc(var(--pu) * 15); }
+.bkp-in ol { list-style: none; }
+.bkp-in li { display: flex; gap: .8em; align-items: baseline; color: #4a4337; }
+.bkp-in li { line-height: calc(var(--pu) * 25.7); }
+.bkp-in li span { width: 1.6em; flex: none; } .bkp-in li b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bkp-in li small { font-size: .84em; flex: none; }
+.bkp-in li.done { color: #8f8777; } .bkp-in li.now { color: #1d1a15; } .bkp-in li.now b { text-decoration: underline; text-underline-offset: .25em; }
+.bkp-rib { position: absolute; right: calc(var(--pu) * 24); top: 0; width: calc(var(--pu) * 12); height: calc(var(--pu) * 38); background: var(--hl3, #476db4); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+.bkpaper.pg { padding: 0; background: #fbfaf6; } .bkpaper.pg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+
+.bkt-why { color: var(--ink); font-size: var(--fs-3); }
+.bkt-f { color: var(--ink2); font-size: var(--fs-3); } .bkt-w { color: var(--aqua); font-size: var(--fs-3); font-weight: 500; }
+.bkt-b, .bkt-b .less { display: flex; flex-wrap: wrap; gap: 10px; }
+.bkcov, .bkopen .ph { display: none; }
+.bkopen .bkbox { padding: 0 var(--gutter); } .bkopen .bkbox > p { margin: 0 0 10px; }
+.bkstory { max-width: 760px; line-height: 1.6; color: var(--ink2); white-space: pre-line; }
+.bknone, .bkask { margin: 0; padding: 4px var(--gutter) 20px; color: var(--ink2); }
+.bkwords { display: flex; flex-wrap: wrap; gap: 8px; } .bkshelf .rows > .bkwords { padding: 2px var(--gutter) 18px; }
+.bkwords .chip { border: 0; background: rgba(255,255,255,.1); color: var(--ink); font-weight: 400; } .bkwords .chip.on { background: none; color: var(--aqua); font-weight: 600; }
+.bkwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; padding: 0 var(--gutter); }
+.bkopen .poster.bk { width: 150px; background: none; } .bkwall .poster.bk { width: auto; }
+.bkopen .away :is(.art, .noart), .bkset .im.away > :not(.bkw) { opacity: .45; }
+.bkw { position: absolute; z-index: 2; left: 7px; bottom: 9px; padding: 2px 8px; border-radius: var(--r-s); background: rgba(8,10,16,.86); color: #fff; font-size: var(--fs-1); font-weight: 600; line-height: 1.5; }
+.bkw.ask { background: #F2B33D; color: #17130a; }
+/* Keep reading: where you are, in words */
+.bkrd { flex: none; width: 360px; border-radius: var(--r); background: rgba(255,255,255,.09); }
+.bkrd a[data-bk] { display: flex; align-items: center; gap: 16px; height: 156px; box-sizing: border-box; padding: 12px 16px 12px 12px; color: var(--ink); border-radius: inherit; outline: none; }
+.bkrd .im { position: relative; flex: none; height: 132px; width: 88px; border-radius: var(--r-s); overflow: hidden; background: var(--pg3); } .bkrd .im.sq { width: 112px; height: 112px; }
+:is(.bkrd, .bkset) .im > .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } :is(.bkrd, .bkset) .noart { font-size: var(--fs-1); }
+.bkrd .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bkrd b { font-weight: 500; line-height: 1.25; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bkrd small { color: var(--ink2); font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bkrd .pb { display: block; height: 4px; margin-top: 10px; border-radius: var(--r-pill); background: rgba(255,255,255,.2); overflow: hidden; } .bkrd .pb i { display: block; height: 100%; background: var(--aqua); }
+/* Series: every book of it side by side */
+.bksets { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 16px; padding: 0 var(--gutter); }
+.bkset { border-radius: var(--r); background: rgba(255,255,255,.09); padding: 12px; color: var(--ink); outline: none; display: flex; flex-direction: column; gap: 10px; }
+.bkset .cv { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .bkset .im { position: relative; aspect-ratio: 2 / 3; border-radius: var(--r-s); overflow: hidden; background: var(--pg3); }
+.bkset .bkw { left: 4px; bottom: 5px; padding: 1px 6px; }
+.bkset .tx { display: flex; justify-content: space-between; gap: 12px; } .bkset b { font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bkset small { color: var(--ink2); flex: none; font-size: var(--fs-2); }
+@media (hover: hover) { :is(.bkrd, .bkset):hover { background: rgba(255,255,255,.18); } }
+:is(.bkrd, .bkset):is(:focus-visible, :has(a:focus-visible)) { background: rgba(255,255,255,.18); box-shadow: 0 0 0 2px var(--ink); }
+
+@media (min-width: 761px) {
+  html:not(.touch) #page .bkopen #doorTop[data-open] .art { background: none; }
+  html:not(.touch) #page .bkopen #doorTop[data-open] .info { width: calc(var(--u) * 352); max-width: none; display: flex; flex-direction: column; align-items: flex-start; }
+  html:not(.touch) #page .bkopen #doorTop[data-open] .dt-name { width: 100%; }
+  html:not(.touch) .bkopen .bkt-b { margin-top: calc(var(--u) * 8); }
+  html:not(.touch) #page .bkopen #doorTop[data-open] .ov { -webkit-line-clamp: 2; } html:not(.touch) #page .bkone #doorTop[data-open] { height: calc(var(--u) * 292 - 82px); }
+}
+/* Phones and tablets */
+@media (max-width: 760px) { .bkshelf #doorTop { display: none; } }
+html.touch .bkshelf #doorTop { display: none; }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .bkopen .hlines { display: none; }
+  .bkshelf .rows { padding-top: 6px; }
+  .bkrd { width: min(318px, 82vw); padding-bottom: 14px; } .bkrd a[data-bk] { padding: 14px 14px 12px; }
+  .bkopen .bkrd .ph { display: flex; gap: 10px; padding: 0 14px; } .bkrd .ph .btn { flex: 1; }
+  #page .home.bkopen { padding-left: 0; padding-right: 0; }
+  .bkwall { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; } .bkopen .strip .poster.bk { width: 104px; }
+  .bksets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  #page .bkone #doorTop { height: auto; min-height: 0; margin: 0; padding: 8px var(--gutter) 18px; display: flex; flex-direction: column; gap: 18px; overflow: visible; }
+  #page .bkone #doorTop .info { width: 100%; max-width: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+  #page .bkone #doorTop .info > * { max-width: 100%; } #page .bkone #doorTop .dt-name { width: 100%; height: auto; min-height: 0; }
+  #page .bkone #doorTop .t { font-size: var(--fs-5); margin: 0; } #page .bkone #doorTop .ov { display: none; }
+  .bkone .bkcov { display: block; position: relative; width: 170px; height: 255px; margin-bottom: 10px; border-radius: var(--r-c); overflow: hidden; background: var(--pg3); } .bkone .bkcov.sq { width: 210px; height: 210px; } #page .bkone .bkcov > .art { position: relative; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+  .bkone .bkt-b { width: 100%; max-width: 460px !important; margin-top: 8px; } .bkone .bkt-b > .btn, .bkone .less .btn { flex: 1; white-space: nowrap; } .bkone .less { flex: 1 1 100%; } .bkone .ph { display: inline-flex; }
+  #page .bkone #doorTop > .art { order: 2; position: relative; inset: auto; width: 100%; max-width: 520px; height: auto; margin: 0 auto; border-radius: var(--r-c); overflow: hidden; background: none; } #page .bkone #doorTop > .art::after { content: none; }
+  .bkone .bkpaper { --pu: 1.12px; height: auto; padding-bottom: 16px; padding-left: 28px; } .bkone .bkp-in { height: auto; max-height: calc(var(--pu) * 180); }
+  .bkone .bkpaper.pg { height: 260px; padding: 0; }
 }

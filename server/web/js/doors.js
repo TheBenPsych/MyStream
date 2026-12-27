@@ -75,11 +75,11 @@
     ];
     const place = () => has("p") || "home";
     const c = bookCounts || {};
-    // Glowfin B1: the same places as the Books tabs
-    const books = [
-      ["home", "For you", "home"], ["book", "Books", "book"], ["audiobook", "Audiobooks", "ears"],
-      ["manga", "Manga", "book"], ["series", "Series", "list"], ["want", "My List", "star"],
-    ].filter(([k]) => !(kids && k === "manga")).map(([k, l, i]) => [l, i, k === "home" ? "#/books" : `#/books?p=${k}`, () => place() === k, c[k]]);
+    // The same places as the Books tabs
+    const books = (kids
+      ? [["home", "For you", "home"], ["book", "Books", "book"], ["audiobook", "Audiobooks", "ears"], ["series", "Series", "list"], ["want", "My List", "star"]]
+      : [["home", "Your books", "home"], ["find", "Find a book", "search"], ["series", "Series", "list"], ["manga", "Manga", "book"], ["want", "My List", "star"]]
+    ).map(([k, l, i]) => [l, i, k === "home" ? "#/books" : `#/books?p=${k}`, () => place() === k, c[k]]);
     return { movies, shows, live, games, music: kids ? null : music, books, server: null };
   };
 

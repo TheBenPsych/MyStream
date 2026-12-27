@@ -176,7 +176,7 @@ private class Pen(
         val small = ink(SMALL, FADED_INK, slanted)
         val numberInk = ink(SMALL, FADED_INK)
         val stop = right - if (ribbon) (RIBBON_WIDE + RIBBON_END) * step - RIGHT * step / 2 else 0f
-        val room = stop - left - numberInk.measureText(number) - GAP * step
+        val room = stop - left - numberInk.measureText(number) - WORDS_GAP * step
         canvas.drawText(cut(words, small, room), left, HEAD_LINE * step, small)
         canvas.drawText(number, stop - numberInk.measureText(number), HEAD_LINE * step, numberInk)
     }
@@ -257,7 +257,7 @@ private class Pen(
             canvas.drawText(line.number, left, y, words)
             val name = left + NUMBER_ROOM * step
             val timeWide = time.measureText(line.time)
-            canvas.drawText(cut(line.title, words, right - name - timeWide - GAP * step), name, y, words)
+            canvas.drawText(cut(line.title, words, right - name - timeWide - WORDS_GAP * step), name, y, words)
             canvas.drawText(line.time, right - timeWide, y, time)
             at += pitch
         }
@@ -353,7 +353,7 @@ private const val NAME_ABOVE = 26f
 private const val CHAPTERS_ABOVE = 9f
 private const val CHAPTER_PITCH = 29f
 private const val NUMBER_ROOM = 30f
-private const val GAP = 12f
+private const val WORDS_GAP = 12f
 private const val UNDER = 20f
 private const val PHONE_UNDER = 12f
 private const val RIBBON_WIDE = 12f

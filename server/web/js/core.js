@@ -1984,6 +1984,8 @@ B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t
 // Glowfin (ui-7): the word tabs along the top of every page (the same places as the TV and phones).
 // New UI 4 (Ben 2026-12-21): Movies, Shows, Anime, Music, Books and Games all have the same three tabs, For you | All |
 // My List. The places marked true (every movie, Collections, Genres...) are a line of filters inside the All tab.
+const BOOKS = [["Your books", "#/books"], ["Find a book", "#/books?p=find"], ["Series", "#/books?p=series"], ["Manga", "#/books?p=manga"], ["My List", "#/books?p=want"]];
+const KIDS_BOOKS = [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]];
 B.PAGE_TABS = {
   // Light Trails (Ben 2026-12-23): Home's own three words
   home: [["Home", "#/home"], ["What fits tonight", "#/home?v=fits"], ["Choose your rows", "#/home?v=rows"]],
@@ -1992,8 +1994,8 @@ B.PAGE_TABS = {
   anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
   // Glowfin Music (M1); My List = your liked songs
   music: [["For you", "#/music"], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Playlists", "#/mlibrary?c=playlists", true], ["Songs", "#/songs", true], ["My List", "#/liked"]],
-  // Glowfin Books (B1); My List = the books marked Want to read
-  books: [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Manga", "#/books?p=manga", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]],
+  // Books (Ben 2026-12-27): Kids keeps the words it had
+  get books() { return B.me && B.me.kids ? KIDS_BOOKS : BOOKS; },
   // Ben 2026-11-18: Live TV has tabs too (no slide-out menu any more)
   live: [["Guide", "#/live"], ["Favourites", "#/live?v=fav"], ["Recently watched", "#/live?v=recent"]],
   // Glowfin Games (G1); My List = the console games with a heart. Consoles keeps a tab of its own (Ben 2026-12-22:
@@ -2043,7 +2045,7 @@ B.pageTabs = (hash) => {
   const t = B.tabsFor(hash);
   if (!t || (t.page === "home" && B.me && B.me.kids)) return "";
   const kids = B.me && B.me.kids, now = B.PAGE_TABS[t.page][t.on];
-  const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Manga" || label === "Famous lists")));
+  const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Famous lists")));
   const filters = list.filter((x) => x[2]), tabs = list.filter((x) => !x[2]);
   if (now[2]) lastFilter[t.page] = now[0];
   if (filters.length) tabs.splice(1, 0, ["All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);

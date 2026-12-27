@@ -102,7 +102,7 @@
    "see-through white": 1
   },
   "detail/title/TitlePage.kt": {
-   "see-through white": 3
+   "see-through white": 2
   },
   "detail/title/TitleRowsPage.kt": {
    "see-through white": 2
@@ -139,7 +139,6 @@
    "text size": 6
   },
   "downloads/OfflineDownloads.kt": {
-   "colour": 2,
    "text size": 4
   },
   "games/EmberCard.kt": {
