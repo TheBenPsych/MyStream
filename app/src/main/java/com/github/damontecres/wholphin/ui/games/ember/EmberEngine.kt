@@ -231,6 +231,13 @@ class EmberEngine(
             .replace("{b}", state.b.ifEmpty { leader.name })
             .replace("{pet}", pet?.name ?: "the cart mule")
             .replace("{land}", land.name)
+            .let { if (hatched) it.withEmber() else it }
+
+    /** Once she's out, nobody talks about the egg any more */
+    private fun String.withEmber(): String =
+        replace(A_DRAGON_EGG, "$1 baby dragon")
+            .replace(THAT_EGG, "that little dragon")
+            .replace(THE_EGG, "Ember")
 
     private fun textFor(
         normal: String,
@@ -248,6 +255,9 @@ class EmberEngine(
     companion object {
         /** The egg only gets closer to hatching on days it is at least this warm */
         const val WARM_ENOUGH = 5
+        private val A_DRAGON_EGG = Regex("\\b([Aa]) dragon egg\\b")
+        private val THAT_EGG = Regex("\\bthat egg\\b")
+        private val THE_EGG = Regex("\\b([Tt]he|your|her) (dragon )?egg(?![-\\w])")
         private val FINDS =
             listOf("a bush full of berries", "a stream full of fish", "wild apples", "mushrooms, the good kind", "a forgotten potato field")
 
@@ -889,7 +899,7 @@ class EmberEngine(
                 state.flags.add("hatched")
                 state.score += 100
                 lines += "CRACK! The egg hatches on the road! A tiny dragon blinks up at you. You name her Ember."
-                addJournal("The egg hatched on the road. Hello, Ember!")
+                addJournal("The egg hatched. Hello, Ember!")
             }
         }
         clampAll()
@@ -1814,8 +1824,17 @@ class EmberEngine(
         state.phase = Phase.OVER
         state.score = finalScore(ending)
         addJournal("The journey ended: ${ending.title}.")
-        return Shown(textFor(ending.text, ending.kidsText))
+        return Shown(endingText(ending))
     }
+
+    /** How the trip ended, in words. Someone who turned back with Ember isn't carrying an egg any more */
+    fun endingText(ending: Ending): String =
+        if (ending.id == "turned_back" && hatched) {
+            "Hungry, tired and out of hope, you turn the cart around. Ember rides on top, all the way back to Hearthvale. " +
+                "One day, when she's bigger, you'll look for Ember Peak together."
+        } else {
+            textFor(ending.text, ending.kidsText)
+        }
 
     val endingDef get() = state.ending?.let { story.ending(it) }
 

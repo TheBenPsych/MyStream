@@ -91,6 +91,10 @@ class EmberRoadTest {
         assertTrue("CRACK" in e.state.shown!!.text)
         e.continueOn()
         assertEquals(Phase.TRAVEL, e.state.phase)
+        // From now on the story talks about her, not about an egg
+        assertEquals("Hold Ember tight", e.fill("Hold the egg tight"))
+        assertEquals("the egg-bearer", e.fill("the egg-bearer"))
+        assertTrue("Ember rides on top" in e.endingText(story.ending("turned_back")))
     }
 
     @Test

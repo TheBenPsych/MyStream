@@ -779,10 +779,14 @@ class EmberViewModel
             val e = engine ?: return emptyList()
             return when (e.state.phase) {
                 Phase.TRAVEL -> {
+                    // With nothing left to eat, food comes first
+                    val hungry = e.state.food == 0
                     listOfNotNull(
+                        if (hungry) Act("forage", "Look for food", "There's nothing left to eat") else null,
                         Act("go", "Keep going", "Until something happens"),
                         Act("camp", "Make camp", if (e.eggHere && !e.hatched) "Rest, and warm the egg" else "Everyone rests"),
                         when {
+                            hungry -> null
                             e.foodLow -> Act("forage", "Look for food", "Takes a day")
                             e.state.pace == "steady" -> Act("slower", "Slow down", "Everyone stays healthier")
                             e.state.pace == "hard" -> Act("steady", "Normal speed", "You're rushing now")

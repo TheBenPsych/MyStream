@@ -284,7 +284,26 @@ private fun TripPage(
 // The picture and the road
 
 /** Places with a road through them, so the cart is there too when something happens */
-private val RoadScenes = setOf("fields", "castle", "elfwood", "darkwood", "snow", "hills", "mountain", "mushroom", "ashen", "turtle")
+private val RoadScenes =
+    setOf(
+        "fields",
+        "castle",
+        "elfwood",
+        "darkwood",
+        "snow",
+        "hills",
+        "mountain",
+        "mushroom",
+        "ashen",
+        "turtle",
+        "road",
+        "forest",
+        "rain",
+        "fog",
+        "village",
+        "meadow",
+        "bandits",
+    )
 
 private fun sceneFor(e: EmberEngine): Pair<String, SceneOpts> {
     val st = e.state
@@ -935,7 +954,7 @@ private fun TheEnd(
     val e = vm.trip() ?: return
     val ending = e.endingDef ?: return
     var marking by remember { mutableStateOf(false) }
-    val text = if (e.kids && ending.kidsText != null) ending.kidsText else e.fill(ending.text)
+    val text = e.endingText(ending)
     if (marking && !vm.markLeft) {
         Words("Leave a few words here. The family finds them on their own trips.", 17.sp, color = BenflixColors.Soft)
         Spacer(Modifier.height(12.dp))
