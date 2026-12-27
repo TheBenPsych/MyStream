@@ -163,6 +163,8 @@ internal fun BoxScope.LightPicture(
     ask: ImageRequest? = null,
     drawn: DrawnPicture? = null,
     intro: () -> Float = { 1f },
+    /** A mix: the covers of the records in it, up to three, for ones so many pixels tall. They stand in for [url]. */
+    records: ((Int) -> List<String>)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -171,21 +173,26 @@ internal fun BoxScope.LightPicture(
     var known by remember { mutableStateOf(false) }
     LaunchedEffect(title, step) {
         if (title == null) return@LaunchedEffect
-        val address = url(((place.tall + PICTURE_MORE) * step).roundToInt())
+        val tall = ((place.tall + PICTURE_MORE) * step).roundToInt()
         if (drawn != null) {
+            val address = url(tall)
             val name = "${drawn.key} $address"
             if (name != look.url) look = drawnLook(context, name, address, step, place, drawn)
             known = true
             return@LaunchedEffect
         }
-        val from = address
+        val covers = records?.invoke(tall)?.take(RECORDS.size)
+        val from = if (covers != null) covers.joinToString("\n").ifEmpty { null } else url(tall)
         // (another episode of the same show has the same picture, so it just stays)
-        if (from == null || from != look.url) look = loadLook(context, from, step, place, ask)
+        val load: suspend () -> HomeLook = {
+            if (covers != null) loadRecords(context, covers, step, place) else loadLook(context, from, step, place, ask)
+        }
+        if (from == null || from != look.url) look = load()
         known = true
         if (from != null && look.picture == null) {
             // A server that was slow for a moment: one more try while you are still on this title
             delay(TRY_AGAIN_MS)
-            look = loadLook(context, from, step, place, ask)
+            look = load()
         }
     }
     val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
@@ -400,6 +407,84 @@ private suspend fun drawnLook(
         }
     }
 
+/**
+ * Up to three records of a mix on the lines, the biggest at the right (Ben 2026-12-27). They are drawn into one finished
+ * picture, so the TV has no more to do than for a single cover. The page takes the colours of the biggest.
+ */
+private suspend fun loadRecords(
+    context: Context,
+    urls: List<String>,
+    step: Float,
+    place: LightSize,
+): HomeLook =
+    withContext(WholphinDispatchers.IO) {
+        try {
+            val side = (RECORDS.first() * step).roundToInt()
+            val covers =
+                urls.mapNotNull { url ->
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(side)
+                            .allowHardware(false)
+                            .bitmapConfig(Bitmap.Config.ARGB_8888)
+                            .memoryCachePolicy(CachePolicy.DISABLED)
+                            .build()
+                    (context.imageLoader.execute(request) as? SuccessResult)
+                        ?.image
+                        ?.asDrawable(context.resources)
+                        ?.toBitmap(config = Bitmap.Config.ARGB_8888)
+                }
+            if (covers.isEmpty()) return@withContext emptyLook(step)
+            val colors = colorsOf(covers.first())
+            HomeLook(urls.joinToString("\n"), standRecords(covers, step, place).asImageBitmap(), drawLines(step, colors), colors)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.d(ex, "A mix's records")
+            emptyLook(step)
+        } catch (ex: OutOfMemoryError) {
+            Timber.w(ex, "No memory left for a mix's records")
+            context.imageLoader.memoryCache?.clear()
+            emptyLook(step)
+        }
+    }
+
+/** The covers side by side in one picture as wide as [place], each cut off along the first line under it */
+private fun standRecords(
+    covers: List<Bitmap>,
+    step: Float,
+    place: LightSize,
+): Bitmap {
+    val wide = (place.wide * step).roundToInt()
+    val tall = (place.tall * step).roundToInt()
+    val round = CORNER * step
+    val board = createBitmap(wide, tall)
+    val canvas = Canvas(board)
+    val above =
+        linePath(line = 0, step = step, right = wide + PICTURE_END * step, base = tall - BELOW_BASE * step).apply {
+            lineTo(wide + PICTURE_END * step, -step)
+            lineTo(wide - LINES_WIDTH * step, -step)
+            close()
+        }
+    var right = wide.toFloat()
+    covers.forEachIndexed { i, cover ->
+        val side = (RECORDS[i] * step).roundToInt()
+        val left = right - side
+        val top = (tall - side).toFloat()
+        val shape = Path().apply { addRoundRect(0f, 0f, side.toFloat(), side + round * 2, round, round, Path.Direction.CW) }
+        shape.op(Path(above).apply { offset(-left, -top) }, Path.Op.INTERSECT)
+        canvas.save()
+        canvas.translate(left, top)
+        canvas.drawPath(shape, fillingPaint(cover, side, side))
+        canvas.restore()
+        right = left - RECORD_GAP * step
+    }
+    board.prepareToDraw()
+    return board
+}
+
 /** The colours a page takes from a picture */
 internal fun colorsOf(picture: Bitmap): TitleColors {
     val few = picture.scale(SAMPLE_WIDE, SAMPLE_TALL)
@@ -532,6 +617,16 @@ internal val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top =
 
 /** The same place for a cover (a manga, an anime with no wide picture): whole, in its own shape */
 internal val HOME_COVER_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f, ownShape = true)
+
+/** How wide each record of a mix is, the biggest first, and the room between them */
+private val RECORDS = listOf(190f, 144f, 100f)
+private const val RECORD_GAP = 12f
+
+/** The place for so many records of a mix: only as wide as they are, so the words get the rest */
+internal fun recordsSize(count: Int): LightSize {
+    val shown = RECORDS.take(count.coerceIn(1, RECORDS.size))
+    return LightSize(wide = shown.sum() + RECORD_GAP * (shown.size - 1), tall = 220f, top = 56f)
+}
 
 /** A picture is asked for this much taller than its place, so none of it is stretched */
 private const val PICTURE_MORE = 6f

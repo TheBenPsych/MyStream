@@ -1,8 +1,11 @@
 package com.github.damontecres.wholphin.ui.door
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,9 +68,13 @@ fun DoorTabs(
     down: FocusRequester? = null,
     /** DT2: room kept free on the right for the clock, so tabs never run under it (they slide instead) */
     endRoom: Dp = 0.dp,
+    /** One more thing after the last word (Music: the song that plays) */
+    last: (@Composable () -> Unit)? = null,
+    /** The open place is [last]: coming up into the words lands on it */
+    lastFocus: FocusRequester? = null,
 ) {
     val picked = remember(sections) { sections.associate { it.key to FocusRequester() } }
-    val on = sections.firstOrNull { it.key == open } ?: sections.firstOrNull()
+    val on = lastFocus ?: (sections.firstOrNull { it.key == open } ?: sections.firstOrNull())?.let { picked[it.key] }
     LazyRow(
         // DT2: calm tabs sit a little closer together, so more of them fit before the clock
         horizontalArrangement =
@@ -98,7 +105,7 @@ fun DoorTabs(
                 .fillMaxWidth()
                 .padding(end = endRoom)
                 .tabLineDown(down)
-                .then(on?.let { picked[it.key] }?.let { Modifier.focusRestorer(it) } ?: Modifier),
+                .then(on?.let { Modifier.focusRestorer(it) } ?: Modifier),
     ) {
         itemsIndexed(sections, key = { _, it -> it.key }) { _, section ->
             DoorTab(
@@ -109,6 +116,7 @@ fun DoorTabs(
                 modifier = picked[section.key]?.let { Modifier.focusRequester(it) } ?: Modifier,
             )
         }
+        if (last != null) item(key = "last-word") { last() }
     }
 }
 
@@ -122,59 +130,107 @@ internal fun DoorFilters(
     filters: List<DoorSection>,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    /** Buttons after the filters: at the right end of a wide line, right after the last filter on a phone */
+    end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val picked = remember(filters) { filters.associate { it.key to FocusRequester() } }
     val on = picked[state.section] ?: picked.getValue(filters.first().key)
     val side = if (wide) BenflixSpace.tvEdge else BenflixSpace.phoneEdge
+    // The line itself, with the tab bar rule: Down goes into the page
+    val rule =
+        modifier
+            .fillMaxWidth()
+            .height(FILTER_LINE)
+            .focusRequester(state.filterLine)
+            .tabLineDown(state.content)
+            .focusRestorer(on)
+    if (wide && end != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = rule.focusGroup()) {
+            FilterButtons(state, filters, picked, side, Modifier.weight(1f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = BenflixSpace.tvOuterEdge),
+                content = end,
+            )
+        }
+    } else {
+        FilterButtons(state, filters, picked, side, rule, end)
+    }
+}
+
+@Composable
+private fun FilterButtons(
+    state: DoorFrameState,
+    filters: List<DoorSection>,
+    picked: Map<String, FocusRequester>,
+    side: Dp,
+    modifier: Modifier,
+    end: (@Composable RowScope.() -> Unit)? = null,
+) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = side),
         verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(FILTER_LINE)
-                .focusRequester(state.filterLine)
-                .tabLineDown(state.content)
-                .focusRestorer(on),
+        modifier = modifier,
     ) {
         itemsIndexed(filters, key = { _, it -> it.key }) { _, section ->
-            val selected = section.key == state.section
-            val shape = BenflixShapes.Pill
-            Surface(
-                onClick = { if (!selected) state.pick(section.key) },
-                shape = ClickableSurfaceDefaults.shape(shape),
-                colors =
-                    ClickableSurfaceDefaults.colors(
-                        containerColor = if (selected) BenflixColors.Raised else BenflixColors.Panel,
-                        contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
-                        focusedContainerColor = BenflixColors.FocusFill,
-                        focusedContentColor = BenflixColors.OnFocusFill,
-                        pressedContainerColor = BenflixColors.FocusFill,
-                        pressedContentColor = BenflixColors.OnFocusFill,
-                    ),
-                border =
-                    ClickableSurfaceDefaults.border(
-                        border =
-                            if (selected) {
-                                Border(BorderStroke(1.dp, BenflixColors.Muted), shape = shape)
-                            } else {
-                                Border.None
-                            },
-                        focusedBorder = Border.None,
-                    ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            DoorFilterButton(
+                label = section.label,
+                selected = section.key == state.section,
+                onClick = { if (section.key != state.section) state.pick(section.key) },
                 modifier = Modifier.focusRequester(picked.getValue(section.key)),
-            ) {
-                Text(
-                    text = section.label,
-                    fontSize = BenflixType.small,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = TAB_PAD, vertical = 6.dp),
-                )
+            )
+        }
+        if (end != null) {
+            item(key = "end") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = end)
             }
         }
+    }
+}
+
+/** One small gray button on the line of filters */
+@Composable
+internal fun DoorFilterButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = BenflixShapes.Pill
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = if (selected) BenflixColors.Raised else BenflixColors.Panel,
+                contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
+                focusedContainerColor = BenflixColors.FocusFill,
+                focusedContentColor = BenflixColors.OnFocusFill,
+                pressedContainerColor = BenflixColors.FocusFill,
+                pressedContentColor = BenflixColors.OnFocusFill,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                border =
+                    if (selected) {
+                        Border(BorderStroke(1.dp, BenflixColors.Muted), shape = shape)
+                    } else {
+                        Border.None
+                    },
+                focusedBorder = Border.None,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier,
+    ) {
+        Text(
+            text = label,
+            fontSize = BenflixType.small,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = TAB_PAD, vertical = 6.dp),
+        )
     }
 }
 

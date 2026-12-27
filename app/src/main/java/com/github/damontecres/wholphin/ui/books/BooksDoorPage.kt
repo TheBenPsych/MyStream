@@ -139,16 +139,15 @@ fun BooksDoorPage(
     LaunchedEffect(frame.section) {
         viewModel.place.value = BooksPlace.entries.firstOrNull { placeKey(it) == frame.section } ?: BooksPlace.HOME
     }
-    // Picking a tab (even the one you're on) closes an open series
+    // Picking a tab (even the one you're on) closes an open series; coming back from one of its books doesn't
+    val picksBefore = remember { frame.picks }
     LaunchedEffect(frame.picks) {
-        if (frame.picks > 0) {
+        if (frame.picks != picksBefore) {
             viewModel.group.value = null
             viewModel.leftSeries = null
         }
     }
     DisposableEffect(Unit) { onDispose { DoorMemory.keep(BenflixDoor.BOOKS, DoorMemory.Spot(section = frame.section)) } }
-    // Back closes an open series first; the frame then goes back to For you, then leaves
-    BackHandler(group != null) { viewModel.group.value = null }
 
     val overlap = LocalTopBarOverlap.current
     if (!state.loaded) {
@@ -196,6 +195,8 @@ fun BooksDoorPage(
     DoorFrame(frame, sections, modifier, ready = state.loaded, tabs = true, tabsInHeader = true) { inner ->
         // TV and wide screens: the tabs sit over the top of the page, so the grids start under them
         val top = if (wide) LocalTopBarOverlap.current else 0.dp
+        // Back closes an open series first (in here, so it goes before the frame's own Back to Your books)
+        if (group != null) BackHandler { viewModel.group.value = null }
         when {
             home.empty -> {
                 EmptyBooks(home.folders, home.canAsk && !viewModel.isKids, viewModel, inner.padding(top = top, start = edge))

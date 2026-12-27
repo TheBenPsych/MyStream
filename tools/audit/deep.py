@@ -1002,6 +1002,7 @@ def books():
                 d.key("DPAD_CENTER", wait=5)
                 j.step("bk-series-book")
                 d.key("BACK", wait=3)
+                j.step("bk-series-again")
             d.key("BACK", wait=3)
             j.step("bk-series-back")
         d.check_crash(f"Books, {word}")

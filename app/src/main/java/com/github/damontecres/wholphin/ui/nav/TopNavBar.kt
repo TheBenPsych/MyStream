@@ -65,6 +65,8 @@ fun Destination.underTopBar(): Boolean =
         this is Destination.ShowsDoor ||
         this is Destination.AnimeDoor ||
         this is Destination.MusicDoor ||
+        // The playing song is the last of Music's words, in the same line (Ben 2026-12-27)
+        this is Destination.NowPlaying ||
         // Ben 2026-11-23 (TV photos): Games and Books work out their rows from the whole screen's height like
         // Music, but sat under the header instead of behind it, so their tabs sat below the clock and their rows
         // ran off the bottom of the screen
