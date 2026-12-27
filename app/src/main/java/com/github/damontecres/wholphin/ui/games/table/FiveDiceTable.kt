@@ -237,18 +237,20 @@ internal fun FiveDiceGame(
     // Everyone's points fit for two. With more players the sheet shows whoever is rolling.
     val columns = if (players.size == 2) listOf(0, 1) else listOf(now)
     val sheet = @Composable { from: Int, until: Int, modifier: Modifier, tall: Dp, gap: Dp ->
+        redrawOn(version)
         Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
             for (i in from until until) {
                 DiceRow(
                     boxes[i],
                     game,
+                    version,
                     columns,
                     lit = isTv && !menu && zone == DiceZone.SHEET && spot == i,
                     showsWorth = !glowfinTurn,
                     modifier = Modifier.fillMaxWidth().height(tall).onTap { press(DiceZone.SHEET, i) },
                 )
             }
-            if (from == 0) BonusRow(game, columns, Modifier.fillMaxWidth().height(tall))
+            if (from == 0) BonusRow(game, version, columns, Modifier.fillMaxWidth().height(tall))
         }
     }
     val dice = @Composable { size: Dp, gap: Dp ->
@@ -387,11 +389,13 @@ private fun RollKey(
 private fun DiceRow(
     box: DiceBox,
     game: FiveDice,
+    version: Int,
     columns: List<Int>,
     lit: Boolean,
     showsWorth: Boolean,
     modifier: Modifier,
 ) {
+    redrawOn(version)
     val free = box !in game.player.sheet
     val back =
         when {
@@ -442,9 +446,11 @@ private fun DiceRow(
 @Composable
 private fun BonusRow(
     game: FiveDice,
+    version: Int,
     columns: List<Int>,
     modifier: Modifier,
 ) {
+    redrawOn(version)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.background(BenflixColors.Raised.copy(alpha = .35f), RoundedCornerShape(9.dp)).padding(start = 14.dp),
