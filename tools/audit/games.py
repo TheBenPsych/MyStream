@@ -208,6 +208,15 @@ def play_puzzle(game):
     if not press_play(game):
         leave()
         return
+    # Who's playing? Two people on the TV, so the turns get played too, and one alone on the phone
+    if MODE == "tv":
+        add_someone(game)
+    n = d.find(d.dump(), r"^Start$")
+    if n is None:
+        problem(game, "button missing", "no Start on Who's playing")
+    else:
+        d.tap(n)
+        time.sleep(2)
     start = time.time()
     shots_at = [3, 15, 35]
     last_words, same_since, over = None, time.time(), False

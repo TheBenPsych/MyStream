@@ -61,7 +61,7 @@ const words = (page) => page.evaluate(() => {
 }).catch(() => "");
 
 async function clickAnswer(page) {
-  const sel = "#bgStage .bgq-choices button:not([disabled]), #bgStage .bg-slot, #bgStage .bg-cell:not(.done):not([disabled]), #bgStage .bg-mode:not([disabled]), #bgStage .bg-choice:not([disabled]), #bgStage .bg-card button:not([disabled]):not(#bgDone):not(#bgOpen):not(#bgList)";
+  const sel = "#bgStage .bg-slot:not([disabled]), #bgStage .bg-choice:not([disabled]), #bgStage .tn-card button, #bgStage .bg-card button:not([disabled]):not(#bgDone):not(#bgOpen):not(#bgList)";
   const els = page.locator(sel);
   const n = await els.count().catch(() => 0);
   if (!n) return false;
@@ -79,6 +79,20 @@ async function playPuzzle(page, vp, key, isPhone, size) {
   if (isPhone) { await page.mouse.wheel(0, size.height * 0.8); await page.waitForTimeout(700); await shot(page, vp, "game-page-scrolled", isPhone); }
   await page.goto(BASE + `#/playb/${key}`);
   await page.waitForTimeout(3000);
+  // Who's playing? Two people on a wide window, so the turns get played too, and one alone on a phone
+  const start = page.locator('#bgStage .tn-who [data-a="go"]');
+  if (await start.count()) {
+    if (!isPhone) {
+      await page.locator('#bgStage [data-a="add"]').click().catch(() => {});
+      await page.locator("#bgStage .tn-name").fill("Theo").catch(() => {});
+      await page.locator('#bgStage [data-a="ok"]').click().catch(() => {});
+    }
+    await shot(page, vp, "who-is-playing", isPhone);
+    await start.click().catch(() => {});
+    await page.waitForTimeout(800);
+    // Everyone's own 60 seconds start with their own button
+    await page.locator('#bgStage .tn-card [data-a="go"]').click({ timeout: 1500 }).catch(() => {});
+  }
   const t0 = Date.now();
   const at = [3, 14, 32];
   let last = "", same = Date.now(), over = false, again = false;
