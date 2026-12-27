@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +91,7 @@ import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -274,6 +276,16 @@ internal fun RequestsForYou(
         }
     }
 
+    // First picks that took a minute (or came with "Try again") come in at the top, unless someone has moved down since
+    var moved by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { list.isScrollInProgress }.first { it }
+        moved = true
+    }
+    // (picks that were here from the start keep the place you came back to)
+    val late = remember { picks.isEmpty() }
+    LaunchedEffect(picks.isEmpty()) { if (late && picks.isNotEmpty() && !moved) list.scrollToItem(0) }
+
     // Opening Requests puts the remote on the first pick, as soon as there is one (it opened on the words meanwhile)
     val firstPick = remember { FocusRequester() }
     val picksAt = rememberLazyListState()
@@ -315,8 +327,11 @@ internal fun RequestsForYou(
                     val waiting = page == null || page?.building == true
                     if (waiting && failed) {
                         item(key = "failed") { LoadFailed("Your picks didn't load.", forYou::load) }
-                    } else if (page == null) {
+                    } else if (!ready) {
+                        // (every row waits for the picks: they are the top of the page, and coming in later they would
+                        // stand above what is on screen, out of sight)
                         item(key = "loading") { LoadingPage(Modifier.height(200.dp), focusEnabled = false) }
+                        return@LazyColumn
                     } else if (waiting) {
                         item(key = "building") {
                             Text(
@@ -327,7 +342,7 @@ internal fun RequestsForYou(
                             )
                         }
                     }
-                    if (picks.isNotEmpty() && ready) {
+                    if (picks.isNotEmpty()) {
                         val row = if (page?.newHere == true) "Popular picks to start with" else named("Movies and shows", name)
                         if (!isTv) {
                             item(key = "first") { FirstPick(picks.first(), facts(picks.first().item)) { onPick(picks.first().item) } }
