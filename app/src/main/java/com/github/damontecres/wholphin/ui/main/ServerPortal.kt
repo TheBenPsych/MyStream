@@ -293,7 +293,13 @@ internal fun SpotButtons(
         modifier = modifier,
     ) {
         buttons.forEachIndexed { i, (label, press) ->
-            MusicButton(label = label, icon = null, onClick = press, primary = lead && i == 0 && !isTv)
+            MusicButton(
+                label = label,
+                icon = null,
+                onClick = press,
+                primary = lead && i == 0 && !isTv,
+                plain = BenflixColors.ServerButton,
+            )
         }
     }
 }

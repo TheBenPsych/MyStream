@@ -82,6 +82,7 @@ object BenflixColors {
     val ServerWarm = Color(0xFF33230D)
     val ServerSwitch = Color(0xFF17A5B7)
     val ServerCard = Color(0x14FFFFFF)
+    val ServerButton = Color(0x24FFFFFF)
 
     /** "Couldn't find it" on Requests */
     val CantFind = Color(0xFFFF8A8A)

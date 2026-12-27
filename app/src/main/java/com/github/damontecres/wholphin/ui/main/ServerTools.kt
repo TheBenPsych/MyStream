@@ -131,8 +131,16 @@ class ServerToolsViewModel
                     _state.value = _state.value.copy(peopleFailed = true)
                 }
             }
-            work(showBusy = false) {
-                _state.value = _state.value.copy(libraries = actions.libraries())
+            // (quietly: nobody pressed anything, and only one person's own page shows them)
+            viewModelScope.launch {
+                try {
+                    val found = actions.libraries()
+                    _state.update { it.copy(libraries = found) }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Server tools: could not read the libraries")
+                }
             }
         }
 

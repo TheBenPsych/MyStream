@@ -754,6 +754,8 @@ fun MusicButton(
     filledHeart: Boolean = false,
     /** DT11/DT18: nothing to do yet (an empty playlist's Play): black inside, grey edge and grey words */
     off: Boolean = false,
+    /** How a button that isn't the main one looks, on a page with a colour of its own (Server) */
+    plain: Color = BenflixColors.Raised,
 ) {
     val shape = BenflixShapes.Pill
     val isTv =
@@ -769,7 +771,7 @@ fun MusicButton(
         } else if (primary) {
             BenflixColors.Text
         } else {
-            BenflixColors.Raised
+            plain
         }
     val fg =
         when {
