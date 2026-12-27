@@ -4,9 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -32,13 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.github.damontecres.wholphin.ui.books.CALM_TOP_WORDS
 import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.rankedLead
-import com.github.damontecres.wholphin.ui.door.CoverDoorTop
 import com.github.damontecres.wholphin.ui.door.CoverTopWords
-import com.github.damontecres.wholphin.ui.door.coverLight
-import com.github.damontecres.wholphin.ui.music.CoverGlowColors
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -46,7 +46,6 @@ import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
-import com.github.damontecres.wholphin.ui.util.OwnPart
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
@@ -134,6 +133,8 @@ internal fun RequestCoverRows(
     top: Dp,
     modifier: Modifier = Modifier,
     loading: String? = null,
+    /** Which word over the covers these rows are for; null = everything */
+    word: String? = null,
     above: @Composable () -> Unit = {},
 ) {
     // On Browse the genres are the words over the covers, and your asks have a page of their own
@@ -146,77 +147,72 @@ internal fun RequestCoverRows(
         rows.firstNotNullOfOrNull {
             (it as? RqCoverRow.Covers)?.cards?.firstOrNull() ?: (it as? RqCoverRow.Asks)?.cards?.firstOrNull()?.asCover()
         }
-    Column(modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
-        if (isTv && browseHeadShows()) {
-            Spacer(Modifier.height(top + CALM_TOP_WORDS))
-        } else if (isTv && firstCard != null) {
-            OwnPart {
-                val described = shown.value ?: firstCard
-                // The page takes the colours of the cover, and there is no second copy of it
-                coverLight(described.cover)
-                CoverDoorTop(
-                    words = described.words,
-                    glow = CoverGlowColors(BenflixColors.Tray, BenflixColors.Tray),
-                    height = top + CALM_TOP_WORDS,
-                    overlap = top,
-                    edge = 16.dp,
-                    storyLines = 2,
-                    side = described.where?.let { { AskNow(it) } },
-                )
+    val list = rememberRowsUnderAsks(rows.any { it is RqCoverRow.Asks }, litRow)
+    // Another word over the covers is another page of rows: it starts at the top. (A list keeps showing the row it was on,
+    // so what came in above that row was out of sight: "Isekai does nothing", Ben 2026-12-27.)
+    BackToTop(word, list)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val page = maxWidth
+        Column(Modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
+            if (isTv) {
+                val described = { shown.value ?: firstCard }
+                RequestTop(
+                    page = page,
+                    top = top,
+                    // (a song's or a book's own cover, whole, where Home has its picture)
+                    picture = { described()?.let { RequestPicture(biggerCover(it.cover), cover = true) } },
+                ) { place -> described()?.let { CoverRowsWords(it, place) } }
             }
-        } else if (isTv) {
-            Box(Modifier.padding(top = top))
-        }
-        above()
-        val defaultSpec = LocalBringIntoViewSpec.current
-        val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
-        val list = rememberRowsUnderAsks(rows.any { it is RqCoverRow.Asks }, litRow)
-        val before = (if (loading != null) 1 else 0) + (if (!isTv && head != null) 1 else 0)
-        val wall = rememberWall(list) { key -> before + rows.indexOfFirst { it.key == key } }
-        val open = rows.firstOrNull { it.key == wall.open } as? RqCoverRow.Covers
-        CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
-            LazyColumn(
-                state = list,
-                verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
-            ) {
-                if (open != null) {
-                    coverWall(wall, open.title, open.cards, isTv) { card, place ->
-                        RqCover(card, coverWidth(isTv, ratio), ratio, !isTv, onFocus = { focused.value = it }, modifier = place)
+            above()
+            val defaultSpec = LocalBringIntoViewSpec.current
+            val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
+            val before = (if (loading != null) 1 else 0) + (if (!isTv && head != null) 1 else 0)
+            val wall = rememberWall(list) { key -> before + rows.indexOfFirst { it.key == key } }
+            val open = rows.firstOrNull { it.key == wall.open } as? RqCoverRow.Covers
+            CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
+                LazyColumn(
+                    state = list,
+                    verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
+                ) {
+                    if (open != null) {
+                        coverWall(wall, open.title, open.cards, isTv) { card, place ->
+                            RqCover(card, coverWidth(isTv, ratio), ratio, !isTv, onFocus = { focused.value = it }, modifier = place)
+                        }
+                        return@LazyColumn
                     }
-                    return@LazyColumn
-                }
-                browseHeadItem(head, isTv)
-                if (loading != null) {
-                    item(key = "rq-loading") {
-                        Text(
-                            loading,
-                            color = BenflixColors.Muted,
-                            fontSize = BenflixType.body,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
+                    browseHeadItem(head, isTv)
+                    if (loading != null) {
+                        item(key = "rq-loading") {
+                            Text(
+                                loading,
+                                color = BenflixColors.Muted,
+                                fontSize = BenflixType.body,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        }
                     }
-                }
-                items(rows, key = { "rqrow-${it.key}" }) { row ->
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                        when (row) {
-                            is RqCoverRow.Asks -> {
-                                DimmedRow(row.key, litRow) {
-                                    AskCardsRow(row.cards, isTv, onFocus = { focused.value = it.asCover() })
+                    items(rows, key = { "rqrow-${it.key}" }) { row ->
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
+                            when (row) {
+                                is RqCoverRow.Asks -> {
+                                    DimmedRow(row.key, litRow) {
+                                        AskCardsRow(row.cards, isTv, onFocus = { focused.value = it.asCover() })
+                                    }
                                 }
-                            }
 
-                            is RqCoverRow.Covers -> {
-                                DimmedRow(row.key, litRow, Modifier.wallRow(wall, row.key)) {
-                                    CoverRowView(row, isTv, ratio, onFocus = { focused.value = it }, onAll = { wall.show(row.key) })
+                                is RqCoverRow.Covers -> {
+                                    DimmedRow(row.key, litRow, Modifier.wallRow(wall, row.key)) {
+                                        CoverRowView(row, isTv, ratio, onFocus = { focused.value = it }, onAll = { wall.show(row.key) })
+                                    }
                                 }
-                            }
 
-                            is RqCoverRow.Pills -> {
-                                RequestChipRow(row.title) {
-                                    items(row.pills, key = { "pill-${row.key}-${it.label}" }) { p ->
-                                        RequestsChip(p.label, p.on, p.onClick, count = p.count)
+                                is RqCoverRow.Pills -> {
+                                    RequestChipRow(row.title) {
+                                        items(row.pills, key = { "pill-${row.key}-${it.label}" }) { p ->
+                                            RequestsChip(p.label, p.on, p.onClick, count = p.count)
+                                        }
                                     }
                                 }
                             }
@@ -227,6 +223,41 @@ internal fun RequestCoverRows(
         }
     }
 }
+
+/** What the top says about a cover: the same words as for a movie, with who made it in front of the facts */
+@Composable
+private fun CoverRowsWords(
+    card: RqCoverCard,
+    modifier: Modifier,
+) {
+    val words = card.words
+    RequestTopText(
+        title = words.title,
+        facts = listOfNotNull(words.by, words.facts).filter { it.isNotBlank() }.joinToString(" · "),
+        tags = listOfNotNull(words.tag?.takeIf { it.isNotBlank() && card.where == null }?.let { RqTag(RqTagKind.ON_WAY, it) }),
+        story = words.story,
+        modifier = modifier,
+        where = card.where,
+    )
+}
+
+/** Goes back to the first row when [word] changes */
+@Composable
+internal fun BackToTop(
+    word: Any?,
+    list: LazyListState,
+) {
+    var was by remember { mutableStateOf(word) }
+    LaunchedEffect(word) {
+        if (word != was) list.scrollToItem(0)
+        was = word
+    }
+}
+
+/** The music catalogue sends its covers small (250 across); this is the same one, big enough for the top of a page */
+internal fun biggerCover(url: String?): String? = url?.replace(SMALL_COVER, "/500x500-")
+
+private val SMALL_COVER = Regex("/(56x56|120x120|250x250)-")
 
 private fun coverWidth(
     isTv: Boolean,

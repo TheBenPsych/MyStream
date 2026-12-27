@@ -23,6 +23,8 @@ from urllib.parse import parse_qs, urlsplit
 BEHIND = {int(port): real.rstrip("/") for port, real in zip(sys.argv[1::2], sys.argv[2::2])}
 DAY = 86400
 ME = 7
+# What For you gets: "own" picks, only "popular" titles (Tower is a version behind the app), or "nothing"
+HAS = {"picks": "own"}
 
 # (TMDB number, kind, name, year, cover, wide picture, story)
 TITLES = [
@@ -71,7 +73,8 @@ def asks():
         row = TITLES[i]
         media = {"id": n + 1, "tmdbId": row[0], "mediaType": row[1], "status": state, "createdAt": stamp(days), "updatedAt": stamp(days), "downloadStatus": []}
         if percent is not None:
-            media["downloadStatus"] = [{"title": row[2], "size": 1000, "sizeLeft": 1000 - percent * 10, "status": "downloading", "timeLeft": "00:20:00"}]
+            media["downloadStatus"] = [{"title": row[2], "size": 1000, "sizeLeft": 1000 - percent * 10, "status": "downloading", "timeLeft": "00:20:00",
+                                        "estimatedCompletionTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + (100 - percent) * 32))}]
         out.append({
             "id": n + 1, "status": answer, "type": row[1], "media": media, "createdAt": stamp(days), "updatedAt": stamp(days), "is4k": False,
             "requestedBy": {"id": ME if who == "demo" else 20 + n, "displayName": who, "username": who, "jellyfinUsername": who},
@@ -97,7 +100,7 @@ def answer(path, query):
         return next((title(t) for t in TITLES if t[0] == int(one.group(2))), None)
     if path.startswith("/discover") or path.startswith("/search") or path.endswith("/similar") or path.endswith("/recommendations"):
         kind = "movie" if "/movies" in path else "tv" if "/tv" in path else None
-        found = [title(t) for t in TITLES if kind in (None, t[1])] if query.get("page", ["1"]) == ["1"] else []
+        found = [title(t, HAS["picks"] == "own") for t in TITLES if kind in (None, t[1])] if query.get("page", ["1"]) == ["1"] and HAS["picks"] != "nothing" else []
         return {"page": 1, "totalPages": 1, "totalResults": len(found), "results": found}
     return {}
 
@@ -124,7 +127,7 @@ def for_you():
     sets = [
         one("films:1", "The Orbit films", "One more and you have all the Orbit films", [part(0, True), part(1, True), part(3, True), part(2, False)]),
         one("seasons:66732", "Stranger Things", "Season 4 of Stranger Things is out", [part(8, n < 4, n, f"Season {n}") for n in range(1, 5)]),
-        one("famous:oscars", "Best Picture winners", "You have 61 of the 97 Best Picture winners", [part(i, i > 6) for i in (4, 5, 6, 7, 8, 9)], 61, 97),
+        one("famous:oscars", "Best Picture winners", "You have 61 of the 97 Best Picture winners", [dict(part(i, i > 6), backdropPath=None) for i in (4, 5, 6, 7, 8, 9)], 61, 97),
         one("films:2", "The Harbor films", "Two more and you have all the Harbor films", [part(4, True), part(5, False), part(6, False)]),
     ]
     return {"at": int(time.time()), "new": False, "building": False, "picks": picks, "sets": sets}
@@ -147,7 +150,7 @@ def manga(i):
 
 
 def anime(i):
-    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "TV", "year": 2026, "score": 80, "malScore": 8.1, "episodes": 12,
+    return {"id": i + 1, "idMal": i + 1, "titles": [f"Anime {i + 1}"], "format": "MOVIE" if i % 5 == 3 else "TV", "year": 2026 - i % 4, "score": 80, "malScore": 7.6 + i % 3 / 2, "episodes": 12,
             "status": "RELEASING", "cover": cover(i), "banner": None, "story": "A story.", "age": "R+" if i % 7 == 4 else "PG-13"}
 
 
@@ -156,14 +159,25 @@ def lists(path, query):
     if path == "/api/music/discover":
         return {"songs": songs(1, 20), "trending": [{"id": 1, "genre": "Rock", "songs": songs(30, 20)}], "new": [], "picks": [], "artists": [], "albums": [],
                 "because": [{"artist": "The Band 1", "played": True, "song": "Song 1", "songs": songs(60, 6)}], "genres": [{"id": 1, "name": "Rock"}, {"id": 2, "name": "Pop"}, {"id": 3, "name": "Jazz"}]}
+    if path == "/api/music/genre":
+        albums = [{"id": 500 + i, "title": f"Album {i + 1}", "artist": "The Band 2", "cover": cover(i + 3), "year": "2025", "type": "album", "songs": 11} for i in range(12)]
+        return {"genre": {"id": 2, "name": "Pop"}, "songs": songs(200, 20), "albums": albums, "new": albums[6:], "artists": [{"id": 900 + i, "name": f"The Band {i + 1}", "picture": cover(i)} for i in range(8)]}
     if path == "/api/music/status":
-        return {"requests": [], "playlists": [], "problems": []}
+        song = {"artist": "The Band 1", "album": "An album", "bar": 0, "bad": False, "can_retry": True, "why": ""}
+        return {"requests": [
+            dict(song, id="m1", kind="album", title="Low Season", cover=cover(4), words="Looking for a good copy", pill="looking", who="demo", days=2, ready=False, waiting=False),
+            dict(song, id="m2", kind="song", title="Night Drive", cover=cover(7), words="Ready to play", pill="ready", state="ready", who="demo", days=1, ready=True, waiting=False),
+            dict(song, id="m3", kind="song", title="Static", cover=cover(2), words="Asked", pill="asked", who="Ann", days=0, ready=False, waiting=True)],
+            "playlists": [], "problems": []}
     if path == "/api/books/discover":
         return {"hero": book(0), "top10": [dict(book(i), rank=i + 1) for i in range(10)], "rows": [
             {"key": "series", "title": "Series to finish", "items": [book(i) for i in range(10, 18)]}, {"key": "authors", "title": "By authors you read", "items": [book(i) for i in range(20, 28)]},
             {"key": "genres", "title": "Genres", "genres": [{"slug": "f", "name": "Fantasy", "color": "#333344"}, {"slug": "r", "name": "Romance", "color": "#443333"}]}]}
+    if path.startswith("/api/books/discover/genre/"):
+        return {"name": "Fantasy", "hero": book(30), "top10": [dict(book(i), rank=i + 1) for i in range(30, 40)], "rows": [{"key": "more", "title": "More to read", "items": [book(i) for i in range(40, 55)]}]}
     if path in ("/api/books/requests", "/api/books/manga/requests"):
-        return {"mine": [], "waiting": [], "others": [], "connected": True}
+        mine = [] if "manga" in path else [{"id": "k1", "key": "b3", "name": "Iron Lake", "author": "Writer 1", "cover": cover(6), "types": ["ebook"], "state": "waiting", "words": "Asked, waiting", "who": "demo"}]
+        return {"mine": mine, "waiting": [], "others": [], "connected": True}
     if path == "/api/books/manga/discover":
         return {"rows": [{"name": "Trending", "items": [manga(i) for i in range(20)]}, {"name": "Popular", "items": [manga(i) for i in range(20, 40)]}], "genres": ["Action", "Comedy", "Romance"]}
     if path == "/api/books/manga/genre":
@@ -196,8 +210,15 @@ class Front(BaseHTTPRequestHandler):
             path = at.path.split("/JellyfinEnhanced/", 1)[1]
             got = answer(path[len("jellyseerr"):], parse_qs(at.query)) if path.startswith("jellyseerr") else {}
             return self.say(200 if got is not None else 404, json.dumps(got or {}).encode(), [("Content-Type", "application/json")])
+        if at.path.startswith("/pretend/picks/"):  # (the robot chooses)
+            HAS["picks"] = at.path.rsplit("/", 1)[1]
+            return self.say(200, b"{}", [])
+        if at.path == "/api/requests/foryou" and HAS["picks"] != "own":
+            return self.say(404, b'{"error": "Tower\'s helper isn\'t up to date yet."}', [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou":
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
+        if at.path == "/api/requests/foryou/no" and self.command == "GET":
+            return self.say(200, b'{"items": [{"key": "movie:13", "title": "Forrest Gump", "at": 5}, {"key": "films:9", "title": "The Lake films", "at": 3}]}', [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no":
             return self.say(200, b'{"ok": true}', [("Content-Type", "application/json")])
         listed = lists(at.path, parse_qs(at.query)) if self.command == "GET" else None

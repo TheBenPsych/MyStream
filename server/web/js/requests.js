@@ -583,15 +583,15 @@ B.route(/^\/requests/, async (m, nav) => {
   if (browse) { try { localStorage.setItem("bf-rq-tab", tab); } catch (e) { /* private window */ } }
   // Light Trails (Ben 2026-12-26): one line of words, Manage with how many wait for Ben.
   // The top half is Home's: the picture stands on the lines and only the rows scroll.
-  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou";
+  const canFilter = tab === "movies" || tab === "shows", door = canFilter || tab === "anime" || tab === "manga" || tab === "foryou" || tab === "yours";
   const place = browse ? "browse" : tab, words = RQ_PLACES.filter(([k]) => k !== "manage" || B.me.admin);
   // (a phone or tablet has no pointing, so nothing at the top describes a cover and the page scrolls as one)
   const touch = B.touchScreen();
-  const rowsBox = `<div class="rows" id="rows">${B.spinner(lists ? "list" : "rows")}</div>`, head = browse ? B.browseHead(tab) : "";
+  const rowsBox = `<div class="rows" id="rows">${B.spinner(tab === "manage" ? "list" : "rows")}</div>`, head = browse ? B.browseHead(tab) : "";
   B.page().innerHTML = B.top("Requests", null, { solid: false }) + `<nav class="ptabs rqtabs" aria-label="Requests places"><span class="rqline">${words.map(([k, l]) => `<a class="${k === place ? "on" : ""}" href="#/requests?tab=${k}">${l}${k === "manage" ? '<b class="rqwaitn" id="rqwaitn" hidden></b>' : ""}</a>`).join("")}</span>
-    </nav>${door ? `<div class="home ghome rqhome${browse ? " choosing" : " rqyou"}">${head}${touch ? "" : B.doorTop(true)}${rowsBox}</div>` : browse ? `<div class="rqstage choosing">${head}${B.rqCoverTop(tab !== "music")}</div>${rowsBox}` : rowsBox}`;
+    </nav>${door ? `<div class="home ghome rqhome${browse ? " choosing" : tab === "yours" ? " rqasks" : " rqyou"}">${head}${touch ? "" : B.doorTop(true)}${rowsBox}</div>` : browse ? `<div class="rqstage choosing">${head}${B.rqCoverTop(tab !== "music")}</div>${rowsBox}` : rowsBox}`;
   if (door && !touch) $("#doorTop").insertAdjacentHTML("beforeend", B.LIGHT_LINES);
-  if (!lists) B.lightLeave();
+  if (tab !== "manage") B.lightLeave();
   B.wireTop();
   if (browse) { B.wireBrowseHead(); B.wireSeeAll(nav); }
   // The word you're on is always in view (on a phone Manage, or Your asks, sat off the side of the screen)
@@ -616,7 +616,8 @@ B.route(/^\/requests/, async (m, nav) => {
   if (tab === "music") return B.musicTab(nav).catch(tabFail);
   if (tab === "books") return B.booksTab(nav).catch(tabFail);
   if (tab === "manga") return B.mangaTab(nav).catch(tabFail);
-  if (lists) return B.asksTab(nav, tab === "yours").catch(tabFail);
+  if (tab === "yours") return B.yourAsksTab(nav).catch(tabFail);
+  if (tab === "manage") return B.manageTab(nav).catch(tabFail);
   const me = await B.seerrMe();
   if (!B.alive(nav)) return;
   // Full check 4H: no answer is not the same as "not turned on for you"
@@ -1001,11 +1002,7 @@ B.seerrLine = (r, answer) => {
 };
 
 // ---------- Manage (Ben only, 2026-11-21): every request from everyone, sorted by what needs doing ----------
-// Light Trails (Ben 2026-12-26): the groups are at the left, everything is one long list with a line of light on each row,
-// and one fixed place at the bottom explains the row you're on and has its buttons. Your asks is the same page with only
-// your own. Phones have no fixed place: there the buttons are on the rows.
-// Ben 2026-12-17: Auto-yes lists every request Tower said yes to by itself, newest first, so he can check them
-const MG_LANES = [["needs", "Needs you"], ["way", "On its way"], ["stuck", "Stuck"], ["ready", "Ready"], ["no", "Said no"], ["auto", "Auto-yes"]];
+// The two pages themselves (Your asks and Manage) are in js/asks.js.
 const MG_KINDS = ["Movies", "Shows", "Anime", "Music", "Books"];
 const MG_STUCK_DAYS = 5;
 const mgTime = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -1049,267 +1046,6 @@ const mgAsk = (o) => new Promise((done) => {
   document.body.appendChild(m);
   $("button", m).focus();
 });
-B.asksTab = async (nav, mine) => {
-  const rows = $("#rows"), admin = B.me.admin;
-  let who = "", kind = "", all = [], picking = false, onKey = null, onAt = 0;
-  const ticks = new Set(), holds = {};
-  const saveReason = (key, reason) => (reason ? B.call("POST", "api/asks/reason", { key, reason }).then(() => { B.reasons[key] = reason; }).catch(() => {}) : null);
-  const load = async () => {
-    const me = await B.seerrMe();
-    const [sr, mus, bks, auto] = await Promise.all([
-      me && me.active ? seerr(`/request?take=100&skip=0&sort=added${mine ? `&requestedBy=${me.jellyseerrUserId}` : ""}`).catch(() => null) : null,
-      B.call("GET", "api/music/status").catch(() => null),
-      B.call("GET", "api/books/requests").catch(() => null),
-      mine ? null : B.call("GET", "api/asks/auto").catch(() => null),
-    ]);
-    const [named] = await Promise.all([B.seerrNamed(sr), B.loadReasons()]);
-    const out = [];
-    named.forEach((r) => {
-      const md = r.media || {}, at = Date.parse(r.createdAt || "") || 0;
-      const seasons = (r.seasons || []).map((x) => x.seasonNumber);
-      const l = r.status === 1 ? "needs" : r.status === 3 ? "no" : md.status === 5 ? "ready" : r.status === 4 || (md.status !== 4 && stuckDays(r) >= MG_STUCK_DAYS) ? "stuck" : "way";
-      out.push({
-        key: "seerr:" + r.id, src: "seerr", id: r.id, lane: l, at, title: md.title || md.name || "Name not found",
-        who: (r.requestedBy && (r.requestedBy.displayName || r.requestedBy.jellyfinUsername)) || "Someone",
-        kind: md.anime ? "Anime" : r.type === "movie" ? "Movies" : "Shows",
-        what: r.type === "movie" ? "Movie" : seasons.length === 1 ? "Season " + seasons[0] : seasons.length ? seasons.length + " seasons" : "Show",
-        cover: md.poster ? tmdbImg(md.poster, "w185") : "", type: r.type, tmdb: md.tmdbId,
-        wide: md.backdrop ? tmdbImg(md.backdrop, "w300") : "", story: md.overview || "",
-        where: B.askWhere(r),
-        why: l === "no" && B.reasons["seerr:" + r.id] ? B.reasons["seerr:" + r.id] : "",
-      });
-    });
-    ((mus && mus.requests) || []).filter((r) => !mine || !admin || !r.who || r.who === B.me.name).forEach((r) => {
-      const p = B.musicPill(r);
-      const l = r.waiting ? "needs" : p.k === "ready" ? "ready" : p.k === "cant" || (r.days || 0) >= MG_STUCK_DAYS ? "stuck" : "way";
-      out.push({ key: "music:" + r.id, src: "music", id: r.id, lane: l, at: 0, title: r.title, who: r.who || "Ben", kind: "Music", what: [r.kind, r.artist].filter(Boolean).join(" · "),
-        cover: r.cover, square: true, where: B.askWhereOf(p, r.waiting), why: r.why || "", retry: !!r.can_retry });
-    });
-    if (bks) {
-      const seen = new Set();
-      const add = (r, waiting) => {
-        if (!r || seen.has(r.id)) return;
-        seen.add(r.id);
-        const p = B.bookPill(r) || { k: "asked", w: "Asked" };
-        const l = waiting ? "needs" : r.state === "no" ? "no" : p.k === "ready" ? "ready" : p.k === "cant" ? "stuck" : "way";
-        out.push({ key: "book:" + r.id, src: "book", id: r.id, lane: l, at: 0, title: r.name, who: r.who || "Ben", kind: "Books", what: ["Book", r.author].filter(Boolean).join(" · "),
-          cover: r.cover, where: l === "no" ? { p: 0, w: admin ? "You said no" : "Ben said no", m: "stuck" } : B.askWhereOf(p, waiting), book: r.state === "ready" && r.title ? r.title : "" });
-      };
-      const own = new Set((bks.mine || []).map((r) => r.id));
-      (bks.waiting || []).filter((r) => !mine || !admin || own.has(r.id)).forEach((r) => add(r, true));
-      [].concat(bks.mine || [], mine ? [] : bks.others || []).forEach((r) => add(r, false));
-    }
-    // Auto-yes: Tower's own log of what it said yes to. Each line shows where that request is now when it's still in
-    // Seerr's list, and the same request in the other boxes gets a small Auto-yes mark.
-    ((auto && auto.items) || []).forEach((a) => {
-      if (!a || !a.id || !a.at) return;
-      const base = out.find((r) => r.key === "seerr:" + a.id);
-      const at = a.at * 1000, seasons = a.seasons || [];
-      if (base) base.auto = at;
-      out.push(Object.assign({}, base || {}, {
-        key: "auto:" + a.id, src: "seerr", id: a.id, lane: "auto", autoAt: at, base: base ? base.lane : "",
-        title: (base && base.title) || a.title || "Name not found",
-        who: (base && base.who) || a.who || "Someone",
-        kind: base ? base.kind : a.anime ? "Anime" : a.type === "movie" ? "Movies" : "Shows",
-        what: base ? base.what : a.type === "movie" ? "Movie" : seasons.length === 1 ? "Season " + seasons[0] : seasons.length ? seasons.length + " seasons" : "Show",
-        cover: (base && base.cover) || (a.poster ? tmdbImg(a.poster, "w185") : ""), type: a.type, tmdb: a.tmdb,
-        where: base ? base.where : null, why: "",
-      }));
-    });
-    if ((!me || (me.active && !sr)) && (all.length || !out.length)) throw new Error("Requests didn't answer.");
-    // (your own list needs fewer groups: everything that isn't here yet is on its way)
-    if (mine) out.forEach((r) => { if (r.lane === "needs" || r.lane === "stuck") r.lane = "way"; });
-    all = out;
-    Array.from(ticks).forEach((k) => { if (!all.some((r) => r.key === k && r.lane === "needs")) ticks.delete(k); });
-  };
-  const shown = () => all.filter((r) => (!who || r.who === who) && (!kind || r.kind === kind));
-  const acts = (r) => {
-    const open = r.src === "seerr" && r.tmdb ? `<button class="btn small" data-ask="${esc(r.type)}:${esc(r.tmdb)}">Details</button>` : r.book ? `<a class="btn small" href="#/book/${enc(r.book)}">Open</a>` : "";
-    if (mine) return open;
-    if (r.lane === "needs") return `<button class="btn small" data-mg="yes">Say yes</button><button class="btn small" data-mg="no">Say no</button>${open}`;
-    if (r.lane === "way") return `${open}<button class="btn small" data-mg="stop">Stop</button>`;
-    if (r.lane === "stuck") return `${r.src !== "music" || r.retry ? `<button class="btn small" data-mg="again">Look again</button>` : ""}${open}<button class="btn small" data-mg="stop">Stop</button>`;
-    if (r.lane === "no") return `${open}${r.src === "seerr" ? `<button class="btn small" data-mg="undo">Change to yes</button>` : ""}`;
-    if (r.lane === "auto") return `${open}${r.base === "way" || r.base === "stuck" ? `<button class="btn small" data-mg="stop">Stop</button>` : ""}`;
-    return open;
-  };
-  const lanes = () => MG_LANES.map(([k, name]) => {
-    const list = shown().filter((r) => r.lane === k);
-    list.sort((a, b) => (k === "auto" ? b.autoAt - a.autoAt : 0));
-    return { k, name, list, hot: list.length > 0 && (k === "needs" || k === "stuck") };
-  }).filter((g) => (mine ? g.list.length : true));
-  const under = (r) => {
-    const asked = mine ? mgAgo(r.at) : `${r.who} ${mgAgo(r.at) || "asked"}`;
-    if (r.autoAt) return `${asked} · Tower said yes ${mgDay(r.autoAt).toLowerCase()} ${mgTime(r.autoAt)}`;
-    const words = r.where && r.lane !== "needs" && r.lane !== "ready" ? r.where.w : "";
-    return [words, asked || r.what].filter(Boolean).join(" · ");
-  };
-  const why = (r) => {
-    const no = r.where && /said no$/.test(r.where.w);
-    if (no) return r.why ? `${r.where.w}: ${r.why}` : r.where.w + ".";
-    const auto = r.auto && !r.autoAt ? `Tower said yes by itself ${mgDay(r.auto).toLowerCase()} ${mgTime(r.auto)}. ` : "";
-    return auto + (r.why || holds[r.key] || (r.where && r.where.m === "stuck" ? "No good copy found yet. Tower keeps looking." : r.story || r.what || ""));
-  };
-  const pics = (r) => `<span class="ak-pic ${r.wide ? "" : r.square ? "sq" : "tall"}"${r.wide || r.cover ? ` style="background-image:url('${esc(r.wide || r.cover)}')"` : ""}></span>`;
-  const line = (r) => `<div class="ak-row ${r.key === onKey ? "on" : ""} ${r.where ? r.where.m : ""}" data-key="${esc(r.key)}" role="button" tabindex="0">${picking && r.lane === "needs" ? `<span class="ak-tick" role="checkbox" aria-checked="${ticks.has(r.key)}">${ticks.has(r.key) ? "✓" : ""}</span>` : ""}
-    ${pics(r)}<span class="ak-say"><b>${esc(r.title)}</b><small>${esc(under(r))}</small></span>${r.where ? B.askTrack(r.where) : ""}<span class="ak-acts">${acts(r)}</span></div>`;
-  // The fixed place at the bottom
-  const strip = () => {
-    const box = $("#akstrip"), r = all.find((x) => x.key === onKey);
-    if (!box) return;
-    box.hidden = !r;
-    if (!r) return;
-    const needs = shown().filter((x) => x.lane === "needs");
-    const many = r.lane === "needs" && needs.length > 1 ? `<button class="btn small" data-mg="everyyes">Yes to all ${needs.length}</button><button class="btn small" data-mg="pickon">Pick several</button>` : "";
-    box.innerHTML = picking
-      ? `<div class="ak-why"><b>Pick several</b><p>Click a row to pick it.</p></div><div class="ak-btns"><button class="btn small" data-mg="yesall" ${ticks.size ? "" : "disabled"}>Yes to ${ticks.size}</button><button class="btn small" data-mg="noall" ${ticks.size ? "" : "disabled"}>No to ${ticks.size}</button><button class="btn small" data-mg="pickall">Pick all</button><button class="btn small" data-mg="pickoff">Done picking</button></div>`
-      : `<div class="ak-why" data-key="${esc(r.key)}"><b>${esc(r.title)}</b><p>${esc(why(r))}</p></div><div class="ak-btns" data-key="${esc(r.key)}">${acts(r)}${many}</div>`;
-  };
-  // Stuck ones say why (Radarr / Sonarr, at home only); it's asked once you're on the row
-  const hold = (r) => {
-    if (mine || !r || r.lane !== "stuck" || r.src !== "seerr" || !r.tmdb || r.key in holds) return;
-    holds[r.key] = "";
-    B.call("GET", `api/admin/holdup?kind=${r.type}&tmdb=${r.tmdb}`).then((h) => { if (h && h.line && B.alive(nav)) { holds[r.key] = h.line; strip(); } }).catch(() => {});
-  };
-  const EMPTY = { needs: "Nobody is waiting on you right now.", way: "Nothing is on its way right now.", stuck: "Nothing is stuck. Good.", ready: "Nothing has arrived yet.", no: "You haven't said no to anything.", auto: "Tower hasn't said yes to anything for you yet." };
-  const draw = () => {
-    const gs = lanes(), list = gs.flatMap((g) => g.list), hadFocus = document.activeElement && document.activeElement.closest(".ak-row, #akstrip");
-    if (mine && !list.length) { rows.innerHTML = `<div class="wrap empty">Nothing asked for yet. Pick a cover on any tab and ask for it.</div>`; return; }
-    // (an ask you answered leaves its group: you land on the one that took its place)
-    if (!list.some((r) => r.key === onKey)) onKey = list.length ? list[Math.min(onAt, list.length - 1)].key : null;
-    onAt = Math.max(0, list.findIndex((r) => r.key === onKey));
-    const people = Array.from(new Set(all.map((r) => r.who))).sort((a, b) => a.localeCompare(b));
-    const pick = (id, now, first, names) => `<select id="${id}" class="ak-pick" aria-label="${first}"><option value="">${first}</option>${names.map((n) => `<option ${n === now ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-    const top = rows.querySelector(".ak-list") ? window.scrollY : null;
-    rows.innerHTML = `<div class="ak"><nav class="ak-groups" aria-label="Groups">${gs.map((g) => `<button data-lane="${g.k}" class="${g.hot ? "hot" : ""}">${g.name}<i>${g.list.length}</i></button>`).join("")}
-        ${mine ? "" : pick("akwho", who, "Everyone", people) + pick("akkind", kind, "All kinds", MG_KINDS.filter((k) => all.some((r) => r.kind === k))) + '<button data-autoyes>Who gets an auto-yes</button>'}</nav>
-      <div class="ak-list"><div class="ak-places">${B.ASK_PLACES.map((x) => `<span>${x}</span>`).join("")}</div>${gs.map((g) => `<section id="ak-${g.k}"><h3>${g.name}</h3>${g.list.map(line).join("") || `<p class="dim">${esc(who || kind ? "Nothing here with these choices." : EMPTY[g.k])}</p>`}</section>`).join("")}</div></div>
-      <div class="ak-strip" id="akstrip" hidden></div>`;
-    if (top != null) window.scrollTo(0, top);
-    strip();
-    hold(list[onAt]);
-    lightGroup();
-    if (hadFocus) { const el = rows.querySelector(".ak-row.on"); if (el) el.focus({ preventScroll: true }); }
-  };
-  const lightGroup = () => {
-    const on = all.find((r) => r.key === onKey);
-    $$(".ak-groups [data-lane]", rows).forEach((b) => b.classList.toggle("on", !!on && b.dataset.lane === on.lane));
-  };
-  const land = (key) => {
-    onKey = key;
-    $$(".ak-row", rows).forEach((x, i) => { const on = x.dataset.key === key; x.classList.toggle("on", on); if (on) onAt = i; });
-    strip(); lightGroup();
-    hold(all.find((r) => r.key === key));
-  };
-  const answer = async (r, yes) => {
-    if (r.src === "seerr") await (yes ? B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/approve`) : B.sayNo(r.id));
-    else if (r.src === "music") await B.call("POST", `api/music/request/${r.id}/${yes ? "approve" : "decline"}`);
-    else await B.call("POST", "api/books/answer", { id: r.id, yes });
-  };
-  const stop = async (r) => {
-    if (r.src === "music") return B.call("POST", `api/music/request/${r.id}/remove`).then(() => "Stopped.");
-    if (r.src === "book") return B.call("DELETE", `api/books/request/${r.id}`).then(() => "Stopped.");
-    return null;
-  };
-  const again = async (r) => {
-    if (r.src === "music") return B.call("POST", `api/music/request/${r.id}/retry`).then(() => "Looking again.");
-    if (r.src === "book") return B.call("POST", `api/books/retry/${r.id}`).then(() => "Looking again.");
-    const a = await B.call("POST", `api/admin/holdup/search?kind=${r.type}&tmdb=${r.tmdb}`);
-    return (a && a.message) || "Looking again.";
-  };
-  const reload = async () => { await load(); if (B.alive(nav) && !$(".modal")) draw(); };
-  // Up and Down go along the rows and Enter goes to the buttons, like the remote on a TV
-  rows.onkeydown = (e) => {
-    const row = e.target.closest(".ak-row");
-    if (e.key === "Escape" && e.target.closest("#akstrip")) { const on = rows.querySelector(".ak-row.on"); if (on) on.focus(); e.preventDefault(); return; }
-    if (!row || e.target !== row) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const list = $$(".ak-row", rows), next = list[list.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)];
-      if (next) { e.preventDefault(); e.stopPropagation(); next.focus(); }
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (picking) return row.click();
-      const b = $("#akstrip .btn");
-      if (b) b.focus();
-    }
-  };
-  const focused = (e) => { const row = e.target.closest(".ak-row"); if (row && row.dataset.key !== onKey) land(row.dataset.key); };
-  rows.addEventListener("focusin", focused);
-  rows.onchange = (e) => { if (e.target.id === "akwho") { who = e.target.value; draw(); } else if (e.target.id === "akkind") { kind = e.target.value; draw(); } };
-  B.onLeave(() => { rows.removeEventListener("focusin", focused); });
-  rows.onclick = (e) => {
-    if (e.target.closest("[data-autoyes]")) return B.autoYes();
-    const t = e.target.closest("[data-lane]");
-    if (t) {
-      const first = all.length && lanes().find((g) => g.k === t.dataset.lane), at = $("#ak-" + t.dataset.lane);
-      if (first && first.list[0]) land(first.list[0].key);
-      if (at) at.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    const at = e.target.closest(".ak-row");
-    if (at && !e.target.closest("button, a")) {
-      const r = all.find((x) => x.key === at.dataset.key);
-      if (picking && r && r.lane === "needs") { if (ticks.has(r.key)) ticks.delete(r.key); else ticks.add(r.key); onKey = r.key; return draw(); }
-      return land(at.dataset.key);
-    }
-    const b = e.target.closest("[data-mg]");
-    if (!b) return;
-    const act = b.dataset.mg, item = b.closest("[data-key]"), r = item ? all.find((x) => x.key === item.dataset.key) : null;
-    if (act === "pickon") { picking = true; ticks.add(onKey); return draw(); }
-    if (act === "pickoff") { picking = false; ticks.clear(); return draw(); }
-    if (act === "pickall") { shown().filter((x) => x.lane === "needs").forEach((x) => ticks.add(x.key)); return draw(); }
-    if (act === "yesall" || act === "noall" || act === "everyyes") {
-      const yes = act !== "noall";
-      const todo = shown().filter((x) => x.lane === "needs" && (act === "everyyes" || ticks.has(x.key)));
-      if (!todo.length) return;
-      return B.busy(b, async () => {
-        let reason = "";
-        if (!yes) {
-          const a = await mgAsk({ title: `Say no to ${todo.length}?`, text: "Pick one reason for all of them, or leave it empty. Each person sees it next to their request.", reasons: true, yes: `No to ${todo.length}`, back: "Go back" });
-          if (!a) return "";
-          reason = a.reason;
-        }
-        let ok = 0;
-        for (const x of todo) {
-          try { await answer(x, yes); if (!yes && x.src === "seerr") await saveReason(x.key, reason); ok++; } catch (err) { /* the count below says so */ }
-        }
-        ticks.clear(); picking = false;
-        await reload();
-        return ok === todo.length ? (yes ? `Said yes to ${ok}. Tower starts looking now.` : `Said no to ${ok}.`) : `${ok} of ${todo.length} done. Try the rest again.`;
-      });
-    }
-    if (!r) return;
-    B.busy(b, async () => {
-      let msg = "";
-      if (act === "yes") { await answer(r, true); msg = "Said yes. Tower starts looking now."; }
-      if (act === "no") { await answer(r, false); if (r.src === "seerr") await B.whyNo(r.key); msg = "Said no."; }
-      if (act === "again") msg = await again(r);
-      if (act === "undo") {
-        const a = await B.call("POST", "api/asks/undo", { id: r.id }).catch(() => null);
-        if (!a) await B.jf("POST", `/JellyfinEnhanced/arr/requests/${r.id}/approve`);
-        msg = (a && a.message) || "Back to a yes. Tower starts looking now.";
-      }
-      if (act === "stop") {
-        const seerrRow = r.src === "seerr";
-        const a = await mgAsk({ title: `Stop ${r.title}?`, text: seerrRow ? `Tower stops looking and ${r.who} sees it as a no. Pick a reason for ${r.who}, or leave it empty.` : `Tower stops looking for it and it leaves the list.`,
-          reasons: seerrRow, del: seerrRow ? "Also delete what already arrived" : "", yes: "Stop it", back: "Keep looking" });
-        if (!a) return "";
-        if (seerrRow) {
-          const done = await B.call("POST", "api/asks/stop", { id: r.id, delete: a.del });
-          await saveReason(r.key, a.reason);
-          msg = (done && done.message) || "Stopped.";
-        } else msg = await stop(r);
-      }
-      await reload();
-      return msg;
-    });
-  };
-  await load();
-  if (!B.alive(nav)) return;
-  draw();
-  B.every(20000, () => { if (!picking) reload().catch(() => {}); });
-};
-
 // ---------- Music (only Ben): ask for songs and albums, playlists, the Music Drop folder, tidy-up ----------
 // Talks to the helper's /api/music (benflix_music.py), which hands the downloading to Lidarr on Tower.
 const music = (method, path, body) => B.call(method, "api/music" + path, body);
@@ -1318,14 +1054,13 @@ const songLine = (s, n) => `<div class="item">${n ? `<b class="dim" style="min-w
   <div class="acts">${B.previewBtn(s.id)}${s.asked || s.have ? B.rqPillHtml(s.have ? { k: "ready", w: "Ready to play" } : B.musicPill({ words: s.asked })) : `<button class="btn small white" data-msong="${s.id}" data-malbum="${s.album_id}" data-mname="${esc(s.title)}" data-maname="${esc(s.album)}">Ask for it</button>`}</div></div>`;
 const albumCard = (a) => `<button class="poster" data-mopen="album:${a.id}" title="${esc(a.title)}"><div class="im" style="aspect-ratio:1;${a.cover ? `background-image:url('${esc(a.cover)}')` : ""}"></div>
   <div class="cap">${esc(a.title)}<small>${esc(a.asked || [a.year, a.type === "single" ? "Single" : a.type === "ep" ? "EP" : ""].filter(Boolean).join(" · "))}</small></div></button>`;
-const genreCard = (g) => `<button class="poster" data-mgenre="${g.id}" title="${esc(g.name)}"><div class="im" style="aspect-ratio:1;${g.picture ? `background-image:url('${esc(g.picture)}')` : ""}"></div><div class="cap">${esc(g.name)}</div></button>`;
 const songCard = (s, n) => `<div class="pvcard">${B.previewBtn(s.id, "on-card")}<button class="poster" ${s.asked || s.have ? "" : `data-msong="${s.id}" data-malbum="${s.album_id}" data-mname="${esc(s.title)}" data-maname="${esc(s.album)}"`} title="${esc(s.title)}"><div class="im" style="aspect-ratio:1;${s.cover ? `background-image:url('${esc(s.cover)}')` : ""}"></div>
   <div class="cap">${n ? n + ". " : ""}${esc(s.title)}<small>${esc(s.asked ? B.musicPill({ words: s.asked }).w : s.have ? "Ready to play" : s.artist)}</small></div></button></div>`;
 const artistCard = (a) => `<button class="poster" data-mopen="artist:${a.id}" title="${esc(a.name)}"><div class="im" style="aspect-ratio:1;border-radius:50%;${a.picture ? `background-image:url('${esc(a.picture)}')` : ""}"></div><div class="cap">${esc(a.name)}</div></button>`;
 
 // Glowfin new look (Requests > Music and Books, Ben approved 2026-11-22): the cover you point at stands at the top
 // right with its own colours glowing behind the page, its name, facts and status on the left (like the Music tab)
-B.rqCoverTop = (tall) => (B.isCalm() ? "" : B.coverGlowHtml()) + `<section class="mtop rqctop${tall ? " tall" : ""}" id="rqTop"><div class="art"></div><div class="info"></div></section>`;
+B.rqCoverTop = (tall) => (B.isCalm() ? "" : B.coverGlowHtml()) + `<section class="mtop rqctop${tall ? " tall" : ""}" id="rqTop"><div class="art"></div>${B.LIGHT_LINES || ""}<div class="info"></div></section>`;
 B.wireRqCoverTop = (describe, coverOf) => {
   const top = $("#rqTop");
   if (!top) return () => {};
@@ -1410,8 +1145,8 @@ B.musicTab = async (nav) => {
     const tag = it._k === "artist" ? "Click to see their songs and albums" : it.have ? "In your music" : it.asked ? B.musicPill({ words: it.asked }).w : it._k === "song" ? "Click to hear 30 seconds and ask" : "Not in your music yet";
     return `<h1>${esc(it.title || it.name || "")}</h1><p>${esc(facts.filter(Boolean).join(" · "))}</p><span class="mtop-kick">${esc(tag)}</span>`;
   };
-  const coverOf = (it) => it.cover || it.picture || "";
-  const draw = () => {
+  const coverOf = (it) => B.bigCover(it.cover || it.picture);
+  const draw = (fresh) => {
     const box = $("#msplit");
     if (!box) return;
     const reqs = (st && st.requests) || [];
@@ -1435,14 +1170,16 @@ B.musicTab = async (nav) => {
     const ls = lists();
     const own = reqs.filter((r) => (!admin || !r.who || r.who === B.me.name)).map((r) => ({ r, pill: B.musicPill(r) })).filter((x) => x.pill.k !== "ready");
     const ownRow = B.askWides(own.map(({ r, pill }) => ({ id: "ask:m" + r.id, title: r.title, facts: [r.artist, r.kind], cover: r.cover || "", square: true, story: r.why || "", where: B.askWhereOf(pill, r.waiting) })));
-    box.innerHTML = notes + ownRow + ls.filter((l) => l.songs).map(songsRow).join("")
+    box.innerHTML = genre ? genreRows() : notes + ownRow + ls.filter((l) => l.songs).map(songsRow).join("")
       + B.row("New this week", (disc.new || []).map(mAlbum)) + B.row("Editors' picks", (disc.picks || []).map(mAlbum))
       + B.row("Artists", (disc.artists || []).map(mArtist))
       + (admin ? B.rqPillsRow("Bring in a playlist", [`<button class="chip on" data-rqpick="playlist">Bring in a playlist ›</button>`]) : "")
       + B.rqPillsRow("Your music asks", [`<button class="chip" data-rqpick="yours">Asked for <b>${mine.length}</b></button>`].concat(admin ? [`<button class="chip" data-rqpick="waiting">Waiting for you <b>${waiting.length}</b></button>`] : []));
-    B.browseWords([{ label: "Everything", on: true }].concat((disc.genres || []).map((g) => ({ label: g.name, pick: () => openGenre(g.id) }))));
-    if (!described) {
-      described = B.wireRqCoverTop(describe, coverOf);
+    B.browseWords([{ label: "Everything", on: !genre, pick: () => pickGenre(null) }].concat((disc.genres || []).map((g) => ({ label: g.name, on: !!genre && genre.id === g.id, pick: () => pickGenre(g) }))));
+    const isNew = !described || fresh === true || (genre && genre.d && !genre.shown);
+    if (genre && genre.d) genre.shown = true;
+    if (!described) described = B.wireRqCoverTop(describe, coverOf);
+    if (isNew) {
       const first = $("#msplit [data-id]");
       if (first) described(B.items[first.dataset.id]);
     }
@@ -1490,7 +1227,7 @@ B.musicTab = async (nav) => {
   const fromPage = (el) => { const sd = el.closest(".side"); return sd && page ? { ...page, scroll: sd.scrollTop } : null; };
   const reopen = async (bk) => {
     if (!bk || !B.alive(nav)) return;
-    const p = bk.kind === "genre" ? await openGenre(bk.id) : await openPage(bk.kind, bk.id, bk.back);
+    const p = await openPage(bk.kind, bk.id, bk.back);
     if (p && p.isConnected) p.scrollTop = bk.scroll || 0;
   };
   // Ben 2026-11-16: an album opened from an artist's panel has a Back button to that artist
@@ -1520,19 +1257,21 @@ B.musicTab = async (nav) => {
     }
     return p;
   };
-  const openGenre = async (id) => {
-    const p = B.side(B.spinner(), closed);
-    page = { kind: "genre", id };
-    try {
-      const d = await music("GET", "/genre?id=" + id);
-      p.innerHTML = `<button class="circle x" data-close title="Close">${I("x")}</button><h3>${esc(d.genre.name)}</h3>
-        ${d.songs.length ? `<h4 class="dim" style="margin:12px 0 8px">Top ${esc(d.genre.name)} songs</h4><div class="list">${d.songs.map((x, i) => songLine(x, i + 1)).join("")}</div>` : ""}
-        ${[["New releases", d.new], ["Top albums", d.albums]].filter(([, l]) => l && l.length).map(([t, l]) => `<h4 class="dim" style="margin:12px 0 8px">${t}</h4><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">${l.map(albumCard).join("")}</div>`).join("")}
-        ${d.artists.length ? `<h4 class="dim" style="margin:12px 0 8px">Artists</h4><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">${d.artists.map(artistCard).join("")}</div>` : ""}`;
-    } catch (e) {
-      p.innerHTML = `<button class="circle x" data-close>${I("x")}</button><h3>Couldn't open that</h3><p class="dim">${esc(B.say(e))}</p>`;
-    }
-    return p;
+  // A genre word fills the page with that genre, as the other kinds do; another word picked meanwhile wins
+  let genre = null;
+  const loadGenre = async () => {
+    const g = genre;
+    try { g.d = await music("GET", "/genre?id=" + g.id); g.err = ""; } catch (e) { if (!g.d) g.err = B.say(e); }
+    if (B.alive(nav) && genre === g) draw();
+  };
+  const pickGenre = (g) => { genre = g && { id: g.id, name: g.name }; draw(true); if (genre) loadGenre(); };
+  const genreRows = () => {
+    const d = genre.d, name = genre.name;
+    if (genre.err) return `<div class="wrap"><p class="dim">Couldn't load ${esc(name)}. ${esc(genre.err)}</p><button class="btn" data-mgenreagain>Try again</button></div>`;
+    if (!d) return B.spinner("rows");
+    const list = B.row(`Top ${name} songs`, (d.songs || []).filter((x) => !x.have).map(mSong)) + B.row(`New in ${name}`, (d.new || []).map(mAlbum))
+      + B.row(`Top ${name} albums`, (d.albums || []).map(mAlbum)) + B.row(`${name} artists`, (d.artists || []).map(mArtist));
+    return list || `<div class="wrap"><p class="dim">Nothing new in ${esc(name)} right now.</p></div>`;
   };
   const ask = async (kind, id, name, bk) => {
     await music("POST", "/request", { kind, id: +id });
@@ -1543,6 +1282,7 @@ B.musicTab = async (nav) => {
     reopen(bk);
     loadStatus();
     drawDiscover(true);
+    if (genre) loadGenre();
     return admin ? `Asked for ${name}. You can follow it in Manage.` : `Asked Ben for ${name}. He says yes before it downloads.`;
   };
   // One click handler for the whole page and its side panels
@@ -1550,7 +1290,7 @@ B.musicTab = async (nav) => {
     if (!B.alive(nav)) return document.removeEventListener("click", onClick);
     const pick = e.target.closest("#msplit [data-rqpick]");
     if (pick) { picked = pick.dataset.rqpick || null; return draw(); }
-    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenre],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
+    const b = e.target.closest("[data-msong],[data-malbumonly],[data-mopen],[data-mback],[data-mgenreagain],[data-mretry],[data-mremove],[data-myes],[data-mno],[data-mplremove],[data-mfolder],[data-mtidy],#mplaylist");
     if (!b) return;
     const d = b.dataset;
     if (d.msong) {
@@ -1561,7 +1301,7 @@ B.musicTab = async (nav) => {
     } else if (d.malbumonly) { const bk = fromPage(b); B.busy(b, () => ask("album", d.malbumonly, d.maname, bk)); }
     else if (d.mopen) { const [k, id] = d.mopen.split(":"); openPage(k, id, k === "album" && b.closest(".side") && shownArtist ? shownArtist : null); }
     else if (d.mback) openPage("artist", d.mback);
-    else if (d.mgenre) openGenre(d.mgenre);
+    else if ("mgenreagain" in d) pickGenre(genre);
     else if (d.mretry) B.busy(b, async () => { await music("POST", `/request/${d.mretry}/retry`); loadStatus(); return "Looking again."; });
     else if (d.mremove) B.busy(b, async () => { await music("POST", `/request/${d.mremove}/remove`); loadStatus(); });
     else if (d.myes || d.mno) B.busy(b, async () => { await music("POST", `/request/${d.myes || d.mno}/${d.myes ? "approve" : "decline"}`); loadStatus(); return d.myes ? "Said yes. Tower starts looking now." : "Said no."; });

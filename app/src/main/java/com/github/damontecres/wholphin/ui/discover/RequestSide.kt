@@ -95,6 +95,8 @@ internal data class AskLine(
     val why: String = "",
     /** Who asked (Ben's lists): their picture shows beside the Yes / No */
     val who: String? = null,
+    /** Days since it was asked for, when known */
+    val days: Int? = null,
 )
 
 /** Your requests (grouped by the five pills, Ready first) or Waiting for you (flat, with Approve / Decline) */
@@ -252,6 +254,7 @@ internal fun com.github.damontecres.wholphin.services.MusicRequest.toAskLine(
         onRemove = onRemove,
         why = why,
         who = who.takeIf { showWho && it.isNotBlank() },
+        days = days,
     )
 
 /** A book request as a line. [onAnswer] set = it's waiting for Ben's yes. */

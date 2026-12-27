@@ -111,11 +111,7 @@
    "colour": 1
   },
   "discover/CantFind.kt": {
-   "colour": 5
-  },
-  "discover/ManageBoard.kt": {
-   "colour": 7,
-   "text size": 4
+   "colour": 3
   },
   "discover/RequestLook.kt": {
    "colour": 9
