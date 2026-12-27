@@ -1445,7 +1445,7 @@ fun BenflixRequestsPage(
     // Steady Search (Ben 2026-12-09: "the search area gets behind top tabs"): Search on any Requests tab opens the
     // one search page, full screen with no tabs over it. It finds movies, shows, anime, music, books and manga
     // together, and Back comes home to the tab you were on.
-    OnRequestsSearch { viewModel.navigationManager.navigateTo(Destination.Search(requests = true)) }
+    OnRequestsSearch { viewModel.navigationManager.navigateTo(Destination.Search()) }
     val admin = viewModel.isAdmin
     // Ben 2026-12-08: Ben's covers say "Needs your OK" where others see "Asked"
     RqViewer.admin = admin

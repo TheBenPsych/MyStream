@@ -572,7 +572,7 @@ B.route(/^\/requests/, async (m, nav) => {
   if (B.me.kids) return B.go("#/home");
   // Words to look for: there is one search now
   const typed = B.q("q");
-  if (typed) return location.replace(`#/search?q=${enc(typed)}&rq=1`);
+  if (typed) return location.replace(`#/search?q=${enc(typed)}`);
   // It always opens on For you; Browse opens on the kind you looked at last. (tab = the place, or the kind in Browse)
   const isKind = (k) => B.RQ_KINDS.some(([x]) => x === k) && ((k !== "books" && k !== "manga") || !!B.booksTab);
   let tab = B.q("tab") || "foryou";

@@ -542,6 +542,9 @@
     who();
   };
 
+  // Solitaire draws the same cards
+  B.cardFace = face;
+
   B.cardTable = { games: Object.keys(GAMES), play };
   // The rules on their own, for tests
   B.cardRules = { CrazyEights, GoFish, Blackjack };

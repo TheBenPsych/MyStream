@@ -130,6 +130,11 @@ try:  # Sub and dub for every anime show and movie, one list for the app and the
 except ImportError:
     subdub = None
 
+try:  # The name someone meant when they typed it wrong in Search (benflix_spelling.py, 2026-12-26)
+    import benflix_spelling as spelling
+except ImportError:
+    spelling = None
+
 try:  # Old sea friend drawings on people's accounts become the new pictures (benflix_seafriends.py, 2026-12-23)
     import benflix_seafriends as seafriends
 except ImportError:
@@ -2015,6 +2020,12 @@ class Handler(BaseHTTPRequestHandler):
                 if subdub is None:
                     raise HelperError(503, "Sub and dub isn't on the server yet. It arrives with Tower's next hourly update.")
                 status, answer = subdub.route(method, path)
+                return self.send(status, answer)
+            if path == "/api/search/spelling":
+                # Search from scratch (Ben 2026-12-26): "avengrs" -> The Avengers, also when it isn't on Glowfin yet
+                if is_kids or spelling is None:
+                    return self.send(200, {"name": "", "off": 0})
+                status, answer = spelling.route(method, path, query)
                 return self.send(status, answer)
             if method == "GET" and path == "/api/anime/tmdb":
                 # AniList / MyAnimeList numbers -> TMDB numbers, so the Anime tab opens exactly the right title
@@ -5422,6 +5433,8 @@ if __name__ == "__main__":
             jellyfin_call,
             lambda: ((getattr(skips, "_admin", None) or {}).get("token"), (getattr(skips, "_admin", None) or {}).get("user")) if skips is not None else (None, None),
         )
+    if spelling is not None:
+        spelling.start()
     if seafriends is not None and web is not None:
         seafriends.start(
             jellyfin_call,
