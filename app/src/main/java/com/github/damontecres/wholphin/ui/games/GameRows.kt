@@ -112,7 +112,7 @@ internal fun GameRows(
             },
         ) +
             MovieGame.entries
-                .filter { it.group == MovieGameGroup.PARTY && it.visibleNow(kids) }
+                .filter { it.party != null && it.visibleNow(kids) }
                 .map { g ->
                     RowGame(
                         g.name,
@@ -141,7 +141,24 @@ internal fun GameRows(
                 playWith = listOf(PlayWith.REMOTE, PlayWith.PHONE),
             )
         }
-    val oneRemote = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.partyGames)
+    val quizzes =
+        MovieGame.entries
+            .filter { it.group == MovieGameGroup.PARTY && it.party == null && it.visibleNow(kids) }
+            .map { g ->
+                RowGame(
+                    g.name,
+                    g.title,
+                    g.short,
+                    g.colors,
+                    g.icon,
+                    g.players,
+                    onClick = { open("movie:${g.name}") },
+                    kind = "Party game · ${g.players}",
+                    boardId = g.boardKey,
+                    playWith = listOf(PlayWith.REMOTE, PlayWith.PHONE),
+                )
+            }
+    val oneRemote = quizzes + tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.partyGames)
     val tableCards = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.cardGames)
     val tableBoards = tableRow(com.github.damontecres.wholphin.ui.games.table.TableGame.boardGames)
 

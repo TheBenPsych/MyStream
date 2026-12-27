@@ -159,6 +159,9 @@
     return deck.splice(far >= 0 ? far : Math.max(0, gaps.indexOf(Math.max(...gaps))), 1)[0];
   };
 
+  // The logo's five lines run together at the moment you are at, which moves to the left
+  const timeLine = (share) => { const x = 864 * share; return LINES.map((c, i) => { const y = 12 + (i - 2) * 4.6; return `<path d="M0 ${y}C${(x * 0.55).toFixed(1)} ${y} ${(x * 0.8).toFixed(1)} 12 ${x.toFixed(1)} 12" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join("") + `<path d="M${x.toFixed(1)} 12H864" stroke="#2b2e3b" stroke-width="2" vector-effect="non-scaling-stroke"/>`; };
+
   const PUZ = {};
 
   // Scene by scene: 400 / 300 / 200 / 100 points for each scene shown; out of scenes ends the run
@@ -447,8 +450,6 @@
       const shown = yes ? real : pickN(off, 1)[0] || real;
       return { t, text: `${t.name} came out in the ${shown}s`, truth: shown === real };
     };
-    // The logo's five lines run together at the moment you are at, which moves to the left
-    const timeLine = (share) => { const x = 864 * share; return LINES.map((c, i) => { const y = 12 + (i - 2) * 4.6; return `<path d="M0 ${y}C${(x * 0.55).toFixed(1)} ${y} ${(x * 0.8).toFixed(1)} 12 ${x.toFixed(1)} 12" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }).join("") + `<path d="M${x.toFixed(1)} 12H864" stroke="#2b2e3b" stroke-width="2" vector-effect="non-scaling-stroke"/>`; };
     const play = (players, change) => {
       const tb = table(players, false), again = () => play(players, change);
       const before = () => (tb.at > 0 ? `${players[tb.at - 1].name} got ${tb.scores[tb.at - 1]}` : "");
@@ -495,6 +496,9 @@
     };
     ask(ctx, play);
   };
+
+  // What Quiz night, Closest wins and Name that intro use too (js/bquiz.js)
+  B.puz = { PUZ, titles, tip, notEnough, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME };
 
   B.bgPuzzle = async (ctx) => {
     const fn = PUZ[ctx.game.key];
