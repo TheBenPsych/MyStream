@@ -581,9 +581,38 @@ private class AnimeRowSpec(
     val ask: AnimeDiscover.Ask,
     val ranked: Boolean = false,
     val keep: ((AnimeCard) -> Boolean)? = null,
+    /** More lists that say the same thing, dealt into this row in turn */
+    val also: List<AnimeDiscover.Ask> = emptyList(),
 ) {
-    fun copyKeep(keep: (AnimeCard) -> Boolean) = AnimeRowSpec(key, title, note, ask, ranked, keep)
+    val asks: List<AnimeDiscover.Ask> get() = listOf(ask) + also
+
+    fun copyKeep(keep: (AnimeCard) -> Boolean) = AnimeRowSpec(key, title, note, ask, ranked, keep, also)
 }
+
+/** Everything a row's lists have so far, one from each in turn and each anime once; null while there is nothing yet */
+private fun animeAll(
+    spec: AnimeRowSpec,
+    lists: Map<String, AnimeListState>,
+): List<AnimeCard>? {
+    val loaded = spec.asks.mapNotNull { lists[it.key]?.items }
+    if (loaded.isEmpty() || (loaded.all { it.isEmpty() } && loaded.size < spec.asks.size)) return null
+    if (loaded.size == 1) return loaded.first()
+    val seen = HashSet<Int>()
+    return (0 until loaded.maxOf { it.size })
+        .flatMap { i -> loaded.mapNotNull { it.getOrNull(i) } }
+        .filter { card -> seen.add(card.malId?.let { -it } ?: card.id) }
+}
+
+/** What a row shows: not what is on Glowfin already, and never hentai */
+private fun animeShown(
+    spec: AnimeRowSpec,
+    lists: Map<String, AnimeListState>,
+    owned: OwnedAnime,
+): List<AnimeCard> =
+    animeAll(spec, lists)
+        .orEmpty()
+        .filter { spec.keep?.invoke(it) != false && !owned.has(it) && !isExplicitAge(it.age) }
+        .distinctBy { it.id }
 
 /**
  * Benflix: the Requests > Anime tab. Glowfin new look (Ben approved 2026-11-22): it lands straight on a row, like
@@ -600,7 +629,6 @@ internal fun AnimeShelf(
     onMenu: (DiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
     top: Dp = 0.dp,
-    yourAsks: List<AskCard> = emptyList(),
     viewModel: AnimeRequestsViewModel = hiltViewModel(),
 ) {
     val nowSeason = remember { AnimeSeasonPick.now() }
@@ -614,11 +642,12 @@ internal fun AnimeShelf(
             ANIME_FEELS.filter { f -> catalog.isEmpty() || f.tags.all { AniListService.resolveName(it, catalog) != null } }
         }
     var feelName by rememberSaveable { mutableStateOf<String?>(null) }
-    val feel = feels.firstOrNull { it.name == feelName } ?: feels.firstOrNull()
-    val quickPicks =
-        remember(catalog) {
-            ANIME_QUICK_PICKS.mapNotNull { label -> AniListService.resolveName(label, catalog)?.let { label to it } }
-        }
+    val feel = feels.firstOrNull { it.name == feelName }
+    BrowseWords(
+        listOf(BrowseWord(EVERYTHING, on = feel == null) { feelName = null }) +
+            feels.map { f -> BrowseWord(f.name, on = f.name == feel?.name) { feelName = f.name } } +
+            BrowseWord(MORE_CHOICES, on = false) { viewModel.navigationManager.navigateTo(Destination.AnimeGenres(emptyList())) },
+    )
     LaunchedEffect(Unit) { viewModel.loadWeek() }
     val dubs = dubState
     val firstRows =
@@ -645,15 +674,15 @@ internal fun AnimeShelf(
         remember(nowSeason) {
             listOf(AnimeRowSpec("season", "This season", "${nowSeason.label} · airing now", viewModel.seasonAsk(nowSeason)))
         }
-    val trendRows =
+    // Ben 2026-12-26: the three Trending rows (AniList, MyAnimeList, Kitsu) are one, MyAnimeList's first
+    val trendRow =
         remember {
-            listOf(
-                // Ben 2026-12-07: the Top 10 is MyAnimeList's Top airing list now, so its own row would repeat it
-                AnimeRowSpec("tr-al", "Trending on AniList", null, viewModel.trendingAsk),
-                // Ben 2026-12-07: "we should have that and one for MAL" (both leave out what the Top 10 shows)
-                AnimeRowSpec("tr-mal", "Trending on MyAnimeList", null, viewModel.malTrendingAsk),
-                // Ben 2026-12-07: "also give a top 10 to Kitsu as well"
-                AnimeRowSpec("tr-kitsu", "Trending on Kitsu", null, viewModel.kitsuTrendingAsk),
+            AnimeRowSpec(
+                "trending",
+                "Trending",
+                "On MyAnimeList, AniList and Kitsu",
+                viewModel.malTrendingAsk,
+                also = listOf(viewModel.trendingAsk, viewModel.kitsuTrendingAsk),
             )
         }
     val laterRows =
@@ -676,11 +705,11 @@ internal fun AnimeShelf(
                 AnimeRowSpec("last", "Last season", nowSeason.previous().label, viewModel.seasonAsk(nowSeason.previous())),
             )
         }
-    val feelRow = feel?.let { f -> viewModel.feelAsk(f)?.let { AnimeRowSpec("feel-${f.name}", "Mood: ${f.name}", f.recipe, it) } }
+    val feelRow = feel?.let { f -> viewModel.feelAsk(f)?.let { AnimeRowSpec("feel-${f.name}", f.name, f.recipe, it) } }
     // Ben 2026-12-08 (TV: only the first rows showed, the rest took a minute or more): every row starts loading as the
     // page opens, all at once, instead of one by one as you scroll to it (a row still spinning can't be moved past)
-    LaunchedEffect(firstRows, seasonRows, trendRows, laterRows) {
-        (firstRows + seasonRows + trendRows + laterRows).forEach { viewModel.load(it.ask) }
+    LaunchedEffect(firstRows, seasonRows, trendRow, laterRows) {
+        (firstRows + seasonRows + trendRow + laterRows).flatMap { it.asks }.forEach { viewModel.load(it) }
     }
 
     // The anime the top describes: follows focus once you've stopped on a cover for a moment
@@ -691,7 +720,7 @@ internal fun AnimeShelf(
         (firstRows + seasonRows).firstNotNullOfOrNull { spec ->
             lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) }
         }
-    val first = yourAsks.firstOrNull()?.let { OnAnime(ask = it) } ?: firstCard?.let { OnAnime(it) }
+    val first = firstCard?.let { OnAnime(it) }
     val described = { shown.value ?: first }
     // The rows further down leave out what the two Top 10s already show
     val topIds =
@@ -718,9 +747,7 @@ internal fun AnimeShelf(
                 RequestTop(page = page, top = top, picture = { described()?.picture }) { place ->
                     val on = described()
                     val card = on?.card
-                    if (on?.ask != null) {
-                        AskTopWords(on.ask, place)
-                    } else if (card != null) {
+                    if (card != null) {
                         RequestTopText(
                             title = card.title,
                             facts =
@@ -764,9 +791,24 @@ internal fun AnimeShelf(
             }
             val defaultSpec = LocalBringIntoViewSpec.current
             val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
+            val skipTop: (AnimeCard) -> Boolean = { c ->
+                val mal = c.malId
+                c.id !in topIds && (mal == null || -mal !in topIds)
+            }
+            // A mood you picked comes first; the calendar stands after This season
+            val before = listOfNotNull(feelRow) + firstRows + seasonRows.map { it.copyKeep(skipTop) }
+            val after = listOf(trendRow.copyKeep(skipTop)) + laterRows
+            val list = rememberLazyListState()
+            val head = LocalBrowseHead.current
+            val wall =
+                rememberWall(list) { key ->
+                    val order = before.map { it.key } + "week" + after.map { it.key }
+                    order.indexOf(key) + if (isTv) 0 else 1
+                }
+            val open = (before + after).firstOrNull { it.key == wall.open }
             CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
                 LazyColumn(
-                    state = rememberRowsUnderAsks(yourAsks.isNotEmpty(), litRow),
+                    state = list,
                     verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
@@ -774,65 +816,26 @@ internal fun AnimeShelf(
                     fun rows(list: List<AnimeRowSpec>) {
                         items(list, key = { "anrow-${it.key}" }) { spec ->
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow(spec.key, litRow) { AnimeRow(spec, isTv, viewModel, onMenu, onFocus) }
-                            }
-                        }
-                    }
-                    val skipTop: (AnimeCard) -> Boolean = { c ->
-                        val mal = c.malId
-                        c.id !in topIds && (mal == null || -mal !in topIds)
-                    }
-                    if (yourAsks.isNotEmpty()) {
-                        item(key = "anrow-asks") {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow(YOUR_ASKS, litRow) {
-                                    AskCardsRow(yourAsks, isTv, onFocus = { if (isTv) focused.value = OnAnime(ask = it) })
+                                DimmedRow(spec.key, litRow, Modifier.wallRow(wall, spec.key)) {
+                                    AnimeRow(spec, isTv, viewModel, onMenu, onFocus, onAll = { wall.show(spec.key) })
                                 }
                             }
                         }
                     }
-                    rows(firstRows)
-                    rows(seasonRows.map { it.copyKeep(skipTop) })
+                    if (open != null) {
+                        coverWall(wall, open.title, animeShown(open, lists, owned), isTv) { card, place ->
+                            Box(place.focusGroup()) { AnimeCover(card, isTv, viewModel, onMenu, onFocus) }
+                        }
+                        return@LazyColumn
+                    }
+                    browseHeadItem(head, isTv)
+                    rows(before)
                     item(key = "anrow-week") {
                         CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                             DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu) }
                         }
                     }
-                    // Trending on AniList and on MyAnimeList leave out the Top 10 (crash fix 2026-12-07: rows by key, no fixed places)
-                    rows(trendRows.map { it.copyKeep(skipTop) })
-                    if (feels.isNotEmpty()) {
-                        item(key = "anrow-moods") {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                RequestChipRow("Moods") {
-                                    items(feels, key = { "mood-${it.name}" }) { f ->
-                                        RequestsChip(f.name, f.name == feel?.name, { feelName = f.name })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    feelRow?.let { rows(listOf(it)) }
-                    item(key = "anrow-tags") {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                            RequestChipRow("Mix and match tags") {
-                                item(key = "tags-all") {
-                                    RequestsChip(
-                                        "Every genre and tag ›",
-                                        true,
-                                        { viewModel.navigationManager.navigateTo(Destination.AnimeGenres(emptyList())) },
-                                    )
-                                }
-                                items(quickPicks, key = { "tag-${it.first}" }) { (label, name) ->
-                                    RequestsChip(
-                                        label,
-                                        false,
-                                        { viewModel.navigationManager.navigateTo(Destination.AnimeGenres(listOf(name))) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    rows(laterRows)
+                    rows(after)
                 }
             }
         }
@@ -847,16 +850,15 @@ private fun AnimeRow(
     viewModel: AnimeRequestsViewModel,
     onMenu: (DiscoverItem) -> Unit,
     onFocus: (AnimeCard) -> Unit,
+    onAll: () -> Unit,
 ) {
-    LaunchedEffect(spec.ask.key) { viewModel.load(spec.ask) }
+    LaunchedEffect(spec.ask.key) { spec.asks.forEach { viewModel.load(it) } }
     val lists by viewModel.lists.collectAsState()
     val owned by viewModel.owned.collectAsState()
-    val dubs by viewModel.dubs.collectAsState()
-    val opening by viewModel.opening.collectAsState()
     val state = lists[spec.ask.key]
-    val all = state?.items?.let { l -> spec.keep?.let { l.filter(it) } ?: l }
-    val shown = remember(all, owned) { all?.filterNot { owned.has(it) } }
-    val here = (all?.size ?: 0) - (shown?.size ?: 0)
+    val all = animeAll(spec, lists)?.let { l -> spec.keep?.let { l.filter(it) } ?: l }
+    val shown = if (all == null) null else animeShown(spec, lists, owned)
+    val here = all.orEmpty().count { owned.has(it) }
     val line = listOfNotNull(spec.note, if (here > 0) "$here already on Glowfin" else null).joinToString(" · ")
     val width = 104.dp
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
@@ -871,7 +873,7 @@ private fun AnimeRow(
             state?.failed == true && shown.isEmpty() -> {
                 LoadFailed(
                     state.note ?: "These didn't load. ${spec.ask.source} may be busy.",
-                    onRetry = { viewModel.load(spec.ask, again = true) },
+                    onRetry = { spec.asks.forEach { viewModel.load(it, again = true) } },
                 )
             }
 
@@ -885,7 +887,7 @@ private fun AnimeRow(
             }
 
             else -> {
-                val list = shown.distinctBy { it.id }.let { if (spec.ranked) it.take(10) else it }
+                val list = shown.take(if (spec.ranked) 10 else ROW_SHOWS)
                 CoverRowMotion(if (spec.ranked) rankedLead(16.dp, width * 1.5f) else 16.dp) {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -893,25 +895,42 @@ private fun AnimeRow(
                     ) {
                         itemsIndexed(list, key = { _, c -> "an-${spec.key}-${c.id}" }) { index, card ->
                             val poster: @Composable () -> Unit = {
-                                AnimeCardPoster(
-                                    card = card,
-                                    width = width,
-                                    rank = null,
-                                    dub = dubWord(card, dubs),
-                                    busy = opening == card.id,
-                                    onClick = { if (isTv) viewModel.openOrAsk(card, onMenu) else viewModel.open(card) },
-                                    onLongClick = { viewModel.open(card, onMenu) },
-                                    onFocus = { onFocus(card) },
-                                )
+                                AnimeCover(card, isTv, viewModel, onMenu, onFocus)
                             }
                             // Glowfin Top 10 rule: each number fully beside its poster
                             if (spec.ranked) GlowRanked(rank = index + 1, posterHeight = width * 1.5f) { poster() } else poster()
+                        }
+                        if (!spec.ranked && shown.size > ROW_SHOWS) {
+                            item(key = "an-${spec.key}-all") { SeeAllCover(width, width * 1.5f, onAll) }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** One anime of a row or of a row's page */
+@Composable
+private fun AnimeCover(
+    card: AnimeCard,
+    isTv: Boolean,
+    viewModel: AnimeRequestsViewModel,
+    onMenu: (DiscoverItem) -> Unit,
+    onFocus: (AnimeCard) -> Unit,
+) {
+    val dubs by viewModel.dubs.collectAsState()
+    val opening by viewModel.opening.collectAsState()
+    AnimeCardPoster(
+        card = card,
+        width = 104.dp,
+        rank = null,
+        dub = dubWord(card, dubs),
+        busy = opening == card.id,
+        onClick = { if (isTv) viewModel.openOrAsk(card, onMenu) else viewModel.open(card) },
+        onLongClick = { viewModel.open(card, onMenu) },
+        onFocus = { onFocus(card) },
+    )
 }
 
 @Composable

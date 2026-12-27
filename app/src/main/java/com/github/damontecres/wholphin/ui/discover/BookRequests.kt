@@ -271,7 +271,16 @@ fun BooksShelf(
             }
         }
     }
+    BrowseWords(
+        listOf(BrowseWord(EVERYTHING, on = true) {}) +
+            shelves
+                ?.rows
+                .orEmpty()
+                .flatMap { it.genres }
+                .map { g -> BrowseWord(g.name, on = false) { shelvesViewModel.openGenre(g) } },
+    )
     if (isTv && searchOpen) {
+        CoverBrowseHead()
         BackHandler { searchOpen = false }
         searchList(Modifier.fillMaxSize().padding(top = top))
         return
@@ -331,6 +340,7 @@ fun BooksShelf(
         }
     }
     if (mode != null) {
+        CoverBrowseHead()
         BackHandler { mode = null }
         Column(Modifier.fillMaxSize().padding(top = top)) {
             notes()
@@ -348,13 +358,6 @@ fun BooksShelf(
                         },
                 )
             }
-        }
-        return
-    }
-    if (!isTv && query.trim().length >= 2) {
-        Column(Modifier.fillMaxSize().padding(top = top)) {
-            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any book or author")
-            searchList(Modifier.fillMaxWidth().weight(1f))
         }
         return
     }
@@ -431,7 +434,7 @@ fun BooksShelf(
                     val botw = listOf(d.hero) + (nytFiction?.items ?: d.top10).filter { it.key != d.hero.key }
                     add(RqCoverRow.Covers("botw", "Book of the week", botw.filter { it.have == null }.map(bookCard)))
                 }
-                if (d.top10.isNotEmpty()) add(RqCoverRow.Covers("top10", "Top 10", d.top10.map(bookCard), ranked = true))
+                if (d.top10.any { it.have == null }) add(RqCoverRow.Covers("top10", "Top 10", d.top10.filter { it.have == null }.map(bookCard), ranked = true))
                 d.rows.forEach { row ->
                     when {
                         row.genres.isNotEmpty() -> {
@@ -485,10 +488,7 @@ fun BooksShelf(
 
                 else -> null
             },
-        above = {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any book or author")
-            notes()
-        },
+        above = { notes() },
     )
 }
 

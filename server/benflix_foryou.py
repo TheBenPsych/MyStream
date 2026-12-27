@@ -10,7 +10,7 @@ How it works, in plain words:
 - Someone new (fewer than three things watched) gets popular titles, and the page says so.
 - Worked out once a day for each person and kept on disk, so the page opens at once. Not on Kids.
 
-GET  /api/requests/foryou     {"at", "new", "busy", "picks": [...], "sets": [...]}
+GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": [...]}
 POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back)
 
 Saved beside the skip times (/skips/foryou). Only uses the Python standard library.
@@ -537,8 +537,8 @@ def route(method, path, token, user_id, is_kids, read_json):
         if not page or time.time() - page["at"] > KEEP:
             threading.Thread(target=build, args=(user_id,), daemon=True, name="foryou").start()
         if not page:
-            return 200, {"at": 0, "new": False, "busy": True, "picks": [], "sets": []}
-        return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), busy=False)
+            return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
+        return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), building=False)
     if path == "/api/requests/foryou/no" and method == "POST":
         body = read_json() or {}
         key = str(body.get("key") or "")

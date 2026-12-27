@@ -468,7 +468,12 @@ private fun MusicShelfContent(
         )
     }
     val onSong: (MusicSong) -> Unit = { if (it.asked == null && !it.have) askSong = it }
+    BrowseWords(
+        listOf(BrowseWord(EVERYTHING, on = true) {}) +
+            discover?.genres.orEmpty().map { g -> BrowseWord(g.name, on = false) { viewModel.openGenre(g) } },
+    )
     page?.let { p ->
+        CoverBrowseHead()
         BackHandler { viewModel.closePage() }
         MusicPageView(
             page = p,
@@ -482,6 +487,7 @@ private fun MusicShelfContent(
         return
     }
     if (isTv && searchOpen) {
+        CoverBrowseHead()
         BackHandler { searchOpen = false }
         MusicSearchScreen(
             query = query,
@@ -524,6 +530,7 @@ private fun MusicShelfContent(
         }
     val waitingLines = waiting.map { r -> r.toAskLine(showWho = true, onAnswer = { yes -> viewModel.answer(r, yes) }) }
     if (mode != null) {
+        CoverBrowseHead()
         BackHandler { mode = null }
         Column(Modifier.fillMaxSize().padding(top = top)) {
             note?.let { NoteLine(it) }
@@ -744,19 +751,6 @@ private fun MusicShelfContent(
                 )
             }
         }
-    if (!isTv && query.trim().length >= 2) {
-        Column(Modifier.fillMaxSize().padding(top = top)) {
-            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Songs, albums, artists")
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            ) {
-                musicResults(results, onSong, viewModel::openAlbum, viewModel::openArtist)
-            }
-        }
-        return
-    }
     RequestCoverRows(
         rows = rows,
         isTv = isTv,
@@ -769,7 +763,6 @@ private fun MusicShelfContent(
                 else -> "Loading what's popular…"
             },
         above = {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Songs, albums, artists")
             note?.let { NoteLine(it) }
             problem?.let { WarningLine(it) }
             if (admin) s?.problems?.forEach { line -> WarningLine(line) }

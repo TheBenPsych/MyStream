@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -136,6 +137,9 @@ internal fun RequestCoverRows(
     loading: String? = null,
     above: @Composable () -> Unit = {},
 ) {
+    // On Browse the genres are the words over the covers, and your asks have a page of their own
+    val head = LocalBrowseHead.current
+    val rows = if (head == null) rows else rows.filterNot { it is RqCoverRow.Asks || it.key in BROWSE_ELSEWHERE }
     val focused = remember { mutableStateOf<RqCoverCard?>(null) }
     val shown = rememberStoppedOn(focused, COVER_WAIT_MS)
     val litRow = remember { LitRow() }
@@ -144,7 +148,9 @@ internal fun RequestCoverRows(
             (it as? RqCoverRow.Covers)?.cards?.firstOrNull() ?: (it as? RqCoverRow.Asks)?.cards?.firstOrNull()?.asCover()
         }
     Column(modifier.fillMaxSize().padding(top = if (isTv) 0.dp else top)) {
-        if (isTv && firstCard != null) {
+        if (isTv && browseHeadShows()) {
+            Spacer(Modifier.height(top + CALM_TOP_WORDS))
+        } else if (isTv && firstCard != null) {
             OwnPart {
                 val described = shown.value ?: firstCard
                 // The page takes the colours of the cover, and there is no second copy of it
@@ -165,13 +171,24 @@ internal fun RequestCoverRows(
         above()
         val defaultSpec = LocalBringIntoViewSpec.current
         val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
+        val list = rememberRowsUnderAsks(rows.any { it is RqCoverRow.Asks }, litRow)
+        val before = (if (loading != null) 1 else 0) + (if (!isTv && head != null) 1 else 0)
+        val wall = rememberWall(list) { key -> before + rows.indexOfFirst { it.key == key } }
+        val open = rows.firstOrNull { it.key == wall.open } as? RqCoverRow.Covers
         CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
             LazyColumn(
-                state = rememberRowsUnderAsks(rows.any { it is RqCoverRow.Asks }, litRow),
+                state = list,
                 verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
             ) {
+                if (open != null) {
+                    coverWall(wall, open.title, open.cards, isTv) { card, place ->
+                        RqCover(card, coverWidth(isTv, ratio), ratio, !isTv, onFocus = { focused.value = it }, modifier = place)
+                    }
+                    return@LazyColumn
+                }
+                browseHeadItem(head, isTv)
                 if (loading != null) {
                     item(key = "rq-loading") {
                         Text(
@@ -192,7 +209,9 @@ internal fun RequestCoverRows(
                             }
 
                             is RqCoverRow.Covers -> {
-                                DimmedRow(row.key, litRow) { CoverRowView(row, isTv, ratio, onFocus = { focused.value = it }) }
+                                DimmedRow(row.key, litRow, Modifier.wallRow(wall, row.key)) {
+                                    CoverRowView(row, isTv, ratio, onFocus = { focused.value = it }, onAll = { wall.show(row.key) })
+                                }
                             }
 
                             is RqCoverRow.Pills -> {
@@ -210,14 +229,20 @@ internal fun RequestCoverRows(
     }
 }
 
+private fun coverWidth(
+    isTv: Boolean,
+    ratio: Float,
+) = if (isTv) (if (ratio >= 1f) 120.dp else 108.dp) else 100.dp
+
 @Composable
 private fun CoverRowView(
     row: RqCoverRow.Covers,
     isTv: Boolean,
     ratio: Float,
     onFocus: (RqCoverCard) -> Unit,
+    onAll: () -> Unit,
 ) {
-    val width = if (isTv) (if (ratio >= 1f) 120.dp else 108.dp) else 100.dp
+    val width = coverWidth(isTv, ratio)
     Column(Modifier.fillMaxWidth().scrollAsOneBlock()) {
         androidx.compose.foundation.layout.Row(
             verticalAlignment = Alignment.Bottom,
@@ -243,12 +268,15 @@ private fun CoverRowView(
         }
         CoverRowMotion(if (row.ranked) rankedLead(16.dp, width / ratio) else 16.dp) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                itemsIndexed(row.cards, key = { i, c -> "${row.key}-$i-${c.key}" }) { i, c ->
+                itemsIndexed(row.cards.take(ROW_SHOWS), key = { i, c -> "${row.key}-$i-${c.key}" }) { i, c ->
                     if (row.ranked && i < 10) {
                         GlowRanked(rank = i + 1, posterHeight = width / ratio) { RqCover(c, width, ratio, !isTv, onFocus) }
                     } else {
                         RqCover(c, width, ratio, !isTv, onFocus)
                     }
+                }
+                if (row.cards.size > ROW_SHOWS) {
+                    item(key = "${row.key}-all") { SeeAllCover(width, width / ratio, onAll) }
                 }
             }
         }
@@ -263,6 +291,7 @@ private fun RqCover(
     /** Phones: the name under it (on a TV the top says it) */
     named: Boolean,
     onFocus: (RqCoverCard) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = if (c.round) CircleShape else BenflixShapes.Card
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.width(width)) {
@@ -280,7 +309,7 @@ private fun RqCover(
                 border = coverBorder(shape),
                 scale = coverScale(),
                 modifier =
-                    Modifier
+                    modifier
                         .coverLift(shape)
                         .size(width, if (c.round) width else width / ratio)
                         .onFocusChanged { if (it.isFocused) onFocus(c) },
@@ -335,6 +364,9 @@ private fun RqCover(
 }
 
 private const val COVER_WAIT_MS = 450L
+
+/** Rows of buttons Browse leaves out: its own words and Your asks do the same */
+private val BROWSE_ELSEWHERE = setOf("genres", "asks")
 
 /** The cover's word for a song, album or book (Ben 2026-12-08): none until it's asked for, none once it's here */
 internal fun askLabel(

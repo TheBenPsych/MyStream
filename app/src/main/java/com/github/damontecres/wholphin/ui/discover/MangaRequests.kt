@@ -258,8 +258,18 @@ fun MangaShelf(
         }
     }
     val rows = d?.rows.orEmpty()
+    BrowseWords(
+        listOf(BrowseWord(EVERYTHING, on = genre == null) { genre = null }) +
+            d?.genres.orEmpty().map { g ->
+                BrowseWord(g, on = g == genre) {
+                    genre = g
+                    viewModel.loadGenre(g)
+                }
+            },
+    )
     // Your asks and Waiting open over the rows, like a page of their own (Back comes home to the rows)
     if (picked == PICK_YOURS || picked == PICK_WAITING) {
+        CoverBrowseHead()
         BackHandler { picked = "r0" }
         Column(Modifier.fillMaxSize().padding(top = top)) {
             if (picked == PICK_YOURS) {
@@ -303,38 +313,21 @@ fun MangaShelf(
             label = askLabel(c.asked, c.have != null, AskKind.READ),
         )
     }
-    if (!isTv && query.trim().length >= 2) {
-        Column(Modifier.fillMaxSize().padding(top = top)) {
-            RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
-            searchList(Modifier.fillMaxWidth().weight(1f))
-        }
-        return
-    }
     // Manga lands straight on a row, like Music and Books. Rows from Tower (Trending on AniList, Trending on MyAnimeList,
     // ...), then the genres with the picked one's row under them.
     val page =
         buildList<RqCoverRow> {
             val mine = r.mine.map { line(it, false) }.askCards()
             if (mine.isNotEmpty()) add(RqCoverRow.Asks(mine))
-            rows.forEachIndexed { i, row -> add(RqCoverRow.Covers("m-$i-${row.first}", row.first, row.second.map(coverCard))) }
-            val genres = d?.genres.orEmpty()
-            if (genres.isNotEmpty()) {
-                add(
-                    RqCoverRow.Pills(
-                        "genres",
-                        "Genres",
-                        genres.map { g ->
-                            RqPill(g, {
-                                genre = g
-                                viewModel.loadGenre(g)
-                            }, on = g == genre)
-                        },
-                    ),
-                )
-            }
+            // The word you picked over the covers comes first (Ben 2026-12-26: what you have already isn't offered)
             genre?.let { g ->
                 val items = genreItems
-                add(RqCoverRow.Covers("genre-row", g, items.orEmpty().map(coverCard), note = if (items == null) "Loading…" else null))
+                val left = items.orEmpty().filter { it.have == null }
+                add(RqCoverRow.Covers("genre-row", g, left.map(coverCard), note = if (items == null) "Loading…" else null))
+            }
+            rows.forEachIndexed { i, row ->
+                val left = row.second.filter { it.have == null }
+                if (left.isNotEmpty()) add(RqCoverRow.Covers("m-$i-${row.first}", row.first, left.map(coverCard)))
             }
             if (isTv) {
                 add(RqCoverRow.Pills("search", "Looking for one?", listOf(RqPill("Search any manga", RequestsSearch::ask))))
@@ -363,7 +356,6 @@ fun MangaShelf(
                 else -> "Loading the manga lists…"
             },
         above = {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = viewModel::search, placeholder = "Search any manga")
             (note ?: problem)?.let {
                 Text(
                     it,

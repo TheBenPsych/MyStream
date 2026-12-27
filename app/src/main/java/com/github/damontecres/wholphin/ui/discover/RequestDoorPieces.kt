@@ -242,19 +242,5 @@ fun RequestPoster(
     }
 }
 
-/** Rows in the approved order; anything else (like Popular) goes after */
-fun orderRequestRows(rows: List<FindRow>): List<FindRow> =
-    rows.sortedBy { row ->
-        val t = row.title
-        when {
-            t.startsWith("Trending") -> 0
-            t.startsWith("Coming soon") -> 1
-            t.startsWith("Because") -> 2
-            t.startsWith("Finish") -> 3
-            t.startsWith("Top rated") -> 4
-            else -> 5
-        }
-    }
-
 private val POSTER_SHAPE get() = com.github.damontecres.wholphin.ui.theme.BenflixShapes.Card
 private val SIDE_ROW = 16.dp

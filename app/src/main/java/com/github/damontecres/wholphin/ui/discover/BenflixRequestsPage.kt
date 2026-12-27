@@ -90,7 +90,9 @@ import com.github.damontecres.wholphin.ui.components.UNSET
 import com.github.damontecres.wholphin.ui.detail.discover.AdultContentFlags
 import com.github.damontecres.wholphin.ui.detail.discover.askFailedWords
 import com.github.damontecres.wholphin.ui.detail.discover.askedAlready
+import com.github.damontecres.wholphin.ui.detail.discover.ExplicitFlags
 import com.github.damontecres.wholphin.ui.detail.discover.isAdultContent
+import com.github.damontecres.wholphin.ui.detail.discover.isExplicitContent
 import com.github.damontecres.wholphin.ui.detail.discover.isGrownUpTag
 import com.github.damontecres.wholphin.ui.detail.discover.movieAgeRating
 import com.github.damontecres.wholphin.ui.detail.discover.str
@@ -746,308 +748,46 @@ class BenflixRequestsViewModel
                 null
             }
 
-        private val _special = MutableStateFlow<Map<FindSection, List<FindRow>>>(emptyMap())
-
-        /** Benflix: "Because you watched ..." and "Finish the collection" rows for the Movies and Shows tabs */
-        val special: StateFlow<Map<FindSection, List<FindRow>>> =
-            combine(_special, requestedIds) { all, requested ->
-                all.mapValues { (_, shelves) ->
-                    shelves.map { row -> row.copy(items = row.items.map { markRequested(it, requested) }) }
+        /** The next page of a row whose list goes on (See all), added to its end. Twelve pages is plenty. */
+        fun loadMore(
+            section: FindSection,
+            filters: FindFilters,
+            row: String,
+        ) {
+            val list =
+                when {
+                    filters.narrowed -> filters
+                    row.startsWith("Trending") -> filters.copy(sort = FindSort.POPULAR)
+                    row.startsWith("Top rated") -> filters.copy(sort = FindSort.RATED)
+                    else -> return
                 }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-
-        fun loadSpecial(section: FindSection) {
-            if (section == FindSection.ANIME || _special.value.containsKey(section)) return
-            _special.update { it + (section to emptyList()) }
+            val into = if (row.startsWith("Trending")) "Popular" else row
+            val key = key(section, filters)
+            val asked = "$key-$into"
+            if (!morePages.add(asked)) return
             viewModelScope.launch(WholphinDispatchers.IO) {
-                val userId = serverRepository.currentUser?.id ?: return@launch
-                // Speed batch 7 (G2): Because you watched, Finish the collection and New seasons from last time show
-                // at once (they ask Seerr about 20 shows), then the fresh ones swap in
-                val diskKey = "find-special-$userId-${section.name}"
-                val rowsSerializer = kotlinx.serialization.builtins.ListSerializer(FindRow.serializer())
-                diskCache.read(diskKey, rowsSerializer, FIND_SAVED_MS)?.takeIf { it.isNotEmpty() }?.let { saved ->
-                    _special.update { if (it[section].isNullOrEmpty()) it + (section to saved) else it }
-                }
-                val movies = section == FindSection.MOVIES
-                val rows =
-                    coroutineScope {
-                        val because = async { becauseRows(userId, movies) }
-                        val collection = async { if (movies) finishCollectionRow(userId) else null }
-                        val newSeasons = async { if (movies) null else newSeasonsRow(userId) }
-                        because.await() + listOfNotNull(collection.await(), newSeasons.await())
+                try {
+                    val page = (lastPage[asked] ?: if (filters.narrowed || into == "Popular") POPULAR_PAGES else 1) + 1
+                    if (page > MOST_PAGES) return@launch
+                    val found = narrowedPage(section, list, page) ?: return@launch
+                    lastPage[asked] = page
+                    _rows.update { all ->
+                        val rows =
+                            all[key].orEmpty().map { r ->
+                                if (r.title == into) r.copy(items = (r.items + found).distinctBy { it.id }) else r
+                            }
+                        all + (key to rows)
                     }
-                // Issue hunt 2026-12-07 (R2): the fresh answer always wins, even when it's empty (the collection is
-                // finished, every new season is here), so last time's shelf never stays up offering things you have
-                _special.update { it + (section to rows) }
-                diskCache.write(diskKey, rowsSerializer, rows)
-            }
-        }
-
-        /** Things like the last two movies or shows you watched, that aren't on Benflix */
-        private suspend fun becauseRows(
-            userId: UUID,
-            movies: Boolean,
-        ): List<FindRow> =
-            try {
-                val sources: List<Pair<String, String>> =
-                    if (movies) {
-                        api.itemsApi
-                            .getItems(
-                                GetItemsRequest(
-                                    enableTotalRecordCount = false,
-                                    userId = userId,
-                                    includeItemTypes = listOf(BaseItemKind.MOVIE),
-                                    recursive = true,
-                                    isPlayed = true,
-                                    sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                                    sortOrder = listOf(SortOrder.DESCENDING),
-                                    fields = listOf(ItemFields.PROVIDER_IDS),
-                                    limit = 2,
-                                ),
-                            ).content.items
-                            .mapNotNull { dto -> dto.providerIds?.get("Tmdb")?.let { (dto.name ?: "") to it } }
-                    } else {
-                        val seriesIds =
-                            api.itemsApi
-                                .getItems(
-                                    GetItemsRequest(
-                                        enableTotalRecordCount = false,
-                                        userId = userId,
-                                        includeItemTypes = listOf(BaseItemKind.EPISODE),
-                                        recursive = true,
-                                        isPlayed = true,
-                                        sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                                        sortOrder = listOf(SortOrder.DESCENDING),
-                                        limit = 30,
-                                    ),
-                                ).content.items
-                                .mapNotNull { it.seriesId }
-                                .distinct()
-                                .take(2)
-                        if (seriesIds.isEmpty()) {
-                            emptyList()
-                        } else {
-                            api.itemsApi
-                                .getItems(
-                                    GetItemsRequest(
-                                        enableTotalRecordCount = false,
-                                        userId = userId,
-                                        ids = seriesIds,
-                                        fields = listOf(ItemFields.PROVIDER_IDS),
-                                    ),
-                                ).content.items
-                                .mapNotNull { dto -> dto.providerIds?.get("Tmdb")?.let { (dto.name ?: "") to it } }
-                        }
-                    }
-                val kind = if (movies) "movie" else "tv"
-                val fallback = if (movies) SeerrItemType.MOVIE else SeerrItemType.TV
-                sources.mapNotNull { (name, tmdbId) ->
-                    val items =
-                        rawResults("/$kind/$tmdbId/recommendations", "results", fallback)
-                            .filter { it.availability != SeerrAvailability.AVAILABLE }
-                            .take(20)
-                    if (items.isEmpty() || name.isBlank()) null else FindRow("Because you watched $name", items)
+                } finally {
+                    morePages.remove(asked)
                 }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Because you watched rows failed")
-                emptyList()
-            }
-
-        /**
-         * Glowfin new look (Ben approved 2026-11-22): shows you've been watching that have a newer season out than
-         * Glowfin has, and nobody has asked for it yet. Like the "Season 4 is out" button on a show's page.
-         */
-        private suspend fun newSeasonsRow(userId: UUID): FindRow? =
-            try {
-                val seriesIds =
-                    api.itemsApi
-                        .getItems(
-                            GetItemsRequest(
-                                enableTotalRecordCount = false,
-                                userId = userId,
-                                includeItemTypes = listOf(BaseItemKind.EPISODE),
-                                recursive = true,
-                                isPlayed = true,
-                                sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                                sortOrder = listOf(SortOrder.DESCENDING),
-                                limit = 300,
-                            ),
-                        ).content.items
-                        .mapNotNull { it.seriesId }
-                        .distinct()
-                        .take(NEW_SEASON_SHOWS)
-                if (seriesIds.isEmpty()) {
-                    null
-                } else {
-                    val shows =
-                        api.itemsApi
-                            .getItems(
-                                GetItemsRequest(userId = userId, ids = seriesIds, fields = listOf(ItemFields.PROVIDER_IDS)),
-                            ).content.items
-                    val today = LocalDate.now()
-                    val semaphore = Semaphore(4)
-                    val found =
-                        coroutineScope {
-                            shows
-                                .map { dto ->
-                                    async { semaphore.withPermit { newerSeasonOf(dto.id, dto.providerIds?.get("Tmdb"), userId, today) } }
-                                }.mapNotNull { it.await() }
-                        }
-                    if (found.isEmpty()) null else FindRow(NEW_SEASONS_ROW, found)
-                }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "New seasons row failed")
-                null
-            }
-
-        /** The show, with "Season 4 is out" on it, when a season newer than Glowfin's has aired and isn't asked for */
-        private suspend fun newerSeasonOf(
-            seriesId: UUID,
-            tmdb: String?,
-            userId: UUID,
-            today: LocalDate,
-        ): DiscoverItem? {
-            if (tmdb?.toIntOrNull() == null) return null
-            return try {
-                val json = seerrService.api.getRaw("/tv/$tmdb")?.let { Json.parseToJsonElement(it).jsonObject } ?: return null
-                val lastHere =
-                    api.tvShowsApi
-                        .getSeasons(seriesId = seriesId, userId = userId)
-                        .content.items
-                        .mapNotNull { it.indexNumber }
-                        .filter { it > 0 }
-                        .maxOrNull() ?: return null
-                // Seerr status per season: 1 unknown, 2 asked for, 3 on its way, 4 some, 5 here
-                val statusBySeason =
-                    ((json["mediaInfo"] as? JsonObject)?.get("seasons") as? JsonArray)
-                        .orEmpty()
-                        .mapNotNull { it as? JsonObject }
-                        .mapNotNull { o ->
-                            val n = o["seasonNumber"].str()?.toIntOrNull() ?: return@mapNotNull null
-                            n to (o["status"].str()?.toIntOrNull() ?: 1)
-                        }.toMap()
-                val newer =
-                    (json["seasons"] as? JsonArray)
-                        .orEmpty()
-                        .mapNotNull { it as? JsonObject }
-                        .mapNotNull { o ->
-                            val n = o["seasonNumber"].str()?.toIntOrNull() ?: return@mapNotNull null
-                            val aired =
-                                o["airDate"]
-                                    .str()
-                                    ?.take(10)
-                                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                                    ?.let { !it.isAfter(today) } ?: false
-                            if (n > lastHere && aired && (statusBySeason[n] ?: 1) <= 1) n else null
-                        }.sorted()
-                if (newer.isEmpty()) return null
-                val words = if (newer.size == 1) "Season ${newer.first()} is out" else "Seasons ${newer.first()} to ${newer.last()} are out"
-                itemFromJson(json, SeerrItemType.TV)?.copy(type = SeerrItemType.TV, subtitle = words)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Couldn't check new seasons of %s", tmdb)
-                null
             }
         }
 
-        /** Movies missing from collections you partly have, like the one Alien movie you don't have yet */
-        private suspend fun finishCollectionRow(userId: UUID): FindRow? =
-            try {
-                val collectionIds =
-                    api.itemsApi
-                        .getItems(
-                            GetItemsRequest(
-                                enableTotalRecordCount = false,
-                                userId = userId,
-                                includeItemTypes = listOf(BaseItemKind.BOX_SET),
-                                recursive = true,
-                                sortBy = listOf(ItemSortBy.RANDOM),
-                                fields = listOf(ItemFields.PROVIDER_IDS),
-                                limit = 25,
-                            ),
-                        ).content.items
-                        .mapNotNull { it.providerIds?.get("Tmdb") ?: it.providerIds?.get("TmdbCollection") }
-                        .distinct()
-                val semaphore = Semaphore(4)
-                val today = LocalDate.now()
-                val missing =
-                    coroutineScope {
-                        collectionIds
-                            .map { id ->
-                                async {
-                                    semaphore.withPermit {
-                                        val parts = rawResults("/collection/$id", "parts", SeerrItemType.MOVIE)
-                                        val haveSome = parts.any { it.availability == SeerrAvailability.AVAILABLE }
-                                        if (!haveSome) {
-                                            emptyList()
-                                        } else {
-                                            parts.filter {
-                                                it.availability != SeerrAvailability.AVAILABLE &&
-                                                    it.releaseDate?.isAfter(today) == false
-                                            }
-                                        }
-                                    }
-                                }
-                            }.awaitAll()
-                    }.flatten()
-                        .distinctBy { it.id }
-                        .take(30)
-                if (missing.isEmpty()) null else FindRow("Finish your sets", missing)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Finish the collection row failed")
-                null
-            }
-
-        /** Reads a list of titles straight from Seerr's JSON (for lists the generated client doesn't cover) */
-        private suspend fun rawResults(
-            path: String,
-            field: String,
-            fallback: SeerrItemType,
-        ): List<DiscoverItem> =
-            try {
-                val json = seerrService.api.getRaw(path)?.let { Json.parseToJsonElement(it).jsonObject }
-                (json?.get(field) as? JsonArray)
-                    ?.mapNotNull { (it as? JsonObject)?.let { o -> itemFromJson(o, fallback) } }
-                    .orEmpty()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Could not read %s", path)
-                emptyList()
-            }
-
-        private suspend fun itemFromJson(
-            o: JsonObject,
-            fallback: SeerrItemType,
-        ): DiscoverItem? {
-            val id = o["id"].str()?.toIntOrNull() ?: return null
-            val mediaInfo = o["mediaInfo"] as? JsonObject
-            val status = mediaInfo?.get("status").str()?.toIntOrNull()
-            val jellyfinId =
-                (mediaInfo?.get("jellyfinMediaId4k").str() ?: mediaInfo?.get("jellyfinMediaId").str())?.toUUIDOrNull()
-            val date = o["releaseDate"].str() ?: o["firstAirDate"].str()
-            return DiscoverItem(
-                id = id,
-                type = SeerrItemType.fromString(o["mediaType"].str(), fallback),
-                title = o["title"].str() ?: o["name"].str(),
-                subtitle = null,
-                overview = o["overview"].str(),
-                availability = SeerrAvailability.from(status) ?: SeerrAvailability.UNKNOWN,
-                releaseDate = date?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() },
-                posterUrl = seerrService.createImageUrl(ImageType.PRIMARY, o["posterPath"].str(), null),
-                backDropUrl = seerrService.createImageUrl(ImageType.BACKDROP, o["backdropPath"].str(), null),
-                logoUrl = null,
-                jellyfinItemId = jellyfinId,
-                score = o["voteAverage"].str()?.toDoubleOrNull()?.takeIf { it > 0 },
-            )
-        }
+        private val morePages: MutableSet<String> =
+            java.util.concurrent.ConcurrentHashMap
+                .newKeySet()
+        private val lastPage = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
         private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -1166,6 +906,7 @@ class BenflixRequestsViewModel
                                                     val age = if (movie) movieAgeRating(o) else tvAgeRating(o)
                                                     val adult = isAdultContent(o, age)
                                                     if (adult) AdultContentFlags.mark(item.requestKey())
+                                                    if (isExplicitContent(o, age)) ExplicitFlags.mark(item.requestKey())
                                                     ItemRating(
                                                         age = age,
                                                         adultTags = o["adult"].str() == "true" || tags(o).any(::isGrownUpTag),
@@ -1235,46 +976,6 @@ class BenflixRequestsViewModel
                 }
             }
         }
-
-        /** What's typed in the search box */
-        val searchQuery = MutableStateFlow("")
-
-        /** Which search results are anime (by their TMDB id) */
-        val searchAnime = MutableStateFlow<Set<Int>>(emptySet())
-
-        @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-        private val searchRaw: StateFlow<List<DiscoverItem>?> =
-            searchQuery
-                .debounce(450)
-                .map { it.trim() }
-                .distinctUntilChanged()
-                .mapLatest { query ->
-                    if (query.length < 2) {
-                        null
-                    } else {
-                        try {
-                            val raw = seerrService.search(query)
-                            // Benflix redesign: search splits Movies, Shows and Anime (Japanese animation)
-                            searchAnime.value =
-                                raw
-                                    .filter { it.genreIds?.contains(16) == true && it.originalLanguage == "ja" }
-                                    .map { it.id }
-                                    .toSet()
-                            raw.map { seerrService.createDiscoverItem(it) }
-                        } catch (ex: CancellationException) {
-                            throw ex
-                        } catch (ex: Exception) {
-                            Timber.w(ex, "Search failed")
-                            emptyList()
-                        }
-                    }
-                }.flowOn(WholphinDispatchers.IO)
-                .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-        /** Search results, with what's already asked for marked */
-        val searchResults: StateFlow<List<DiscoverItem>?> =
-            combine(searchRaw, requestedIds) { list, requested -> list?.map { markRequested(it, requested) } }
-                .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         private val _seasonPick = MutableStateFlow<SeasonPick?>(null)
 
@@ -1771,44 +1472,42 @@ fun BenflixRequestsPage(
             if (admin) REQUEST_TABS + MANAGE_TAB else REQUEST_TABS
         }
     val waitingCount = rememberWaitingCount(viewModel, admin)
-    val tabsId = "benflix-requests"
+    val tabsId = "benflix-requests-portal"
     val tabViewModel =
         hiltViewModel<TabViewModel, TabViewModel.Factory>(
             key = "$tabsId-${tabs.size}",
             creationCallback = { it.create(tabsId, tabs.size) },
         )
-    // Requests opens on the tab you used last (always, whatever the "remember tabs" setting says).
-    // "Ask for music" on the Music door and "Ask for a book" on the Books door still jump to their tab.
+    // Requests opens on For you. "Ask for music" on the Music door and "Ask for a book" on the Books door open Browse on
+    // their own kind; Browse itself remembers the kind you were on.
     val context = LocalContext.current
     val tabState by tabViewModel.state.collectAsState()
-    var startPicked by remember { mutableStateOf(false) }
+    var startPicked by rememberSaveable { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(LastBrowseKind.get(context, viewModel.userKey)) }
+    val onKind: (BrowseKind) -> Unit = {
+        kind = it
+        LastBrowseKind.set(context, viewModel.userKey, it)
+    }
     LaunchedEffect(tabState) {
         // Wait for the tab page to be ready, then pick the starting tab once
         if (tabState == UNSET) return@LaunchedEffect
-        if (!startPicked) {
-            startPicked = true
-            val jump =
-                when {
-                    RequestsJump.music -> 3
-                    RequestsJump.books -> 4
-                    else -> null
-                }
-            RequestsJump.music = false
-            RequestsJump.books = false
-            // Ben 2026-12-09 ("Requests always opens on manage for me"): Your asks and Manage are never the ones it
-            // remembers, so Requests always opens on a browsing tab. With nothing remembered: Movies.
-            val start = jump ?: RequestsLastTab.get(context, viewModel.userKey)?.takeIf { it in 0 until BROWSE_TABS } ?: 0
-            if (start != tabState) {
-                tabViewModel.updateSelectedTabIndex(start)
-                return@LaunchedEffect
+        val jump =
+            when {
+                RequestsJump.music -> BrowseKind.MUSIC
+                RequestsJump.books -> BrowseKind.BOOKS
+                else -> null
             }
-        }
-        if (tabState in 0 until BROWSE_TABS) RequestsLastTab.set(context, viewModel.userKey, tabState)
+        RequestsJump.music = false
+        RequestsJump.books = false
+        val start = if (jump != null) BROWSE else FOR_YOU
+        jump?.let(onKind)
+        // (coming back from a title's page keeps the word you were on)
+        if ((jump != null || !startPicked) && start != tabState) tabViewModel.updateSelectedTabIndex(start)
+        startPicked = true
     }
     // The words are in the header's own row on a TV, with the page going up behind them. Phones: a sideways row under it.
     val isTv = rememberIsTv()
     val selected = tabState
-    val showFilters = selected == 0 || selected == 1
     val waiting = if (admin) waitingCount else null
     val onWaiting = { tabViewModel.updateSelectedTabIndex(tabs.lastIndex) }
     // (the Your asks row on the tabs and the lines at the top say where every ask is)
@@ -1822,13 +1521,12 @@ fun BenflixRequestsPage(
             tabs = tabs,
             selected = selected,
             onTab = tabViewModel::updateSelectedTabIndex,
-            showFilters = showFilters,
             waitingCount = waiting,
             page = page,
             modifier = modifier,
         ) { top ->
             if (selected in tabs.indices) {
-                RequestTab(selected, viewModel, top = top)
+                RequestTab(selected, viewModel, kind, onKind, isTv, top = top)
             } else {
                 DelayedLoadingPage(focusEnabled = false)
             }
@@ -1839,25 +1537,18 @@ fun BenflixRequestsPage(
                 tabs = tabs,
                 selected = selected,
                 onTab = tabViewModel::updateSelectedTabIndex,
-                showFilters = showFilters,
                 waitingCount = waiting,
                 onWaiting = onWaiting,
                 wide = false,
                 modifier =
                     Modifier
                         .padding(vertical = 8.dp)
-                        .height(
-                            if (GlowfinTheme.calm && (showFilters || (waiting ?: 0) > 0)) {
-                                40.dp + CALM_TOOLS_LINE
-                            } else {
-                                40.dp
-                            },
-                        ),
+                        .height(if (GlowfinTheme.calm) 40.dp + CALM_TOOLS_LINE else 40.dp),
                 down = page,
             )
             Box(Modifier.weight(1f).fillMaxWidth().focusRequester(page)) {
                 if (selected in tabs.indices) {
-                    RequestTab(selected, viewModel, top = 0.dp)
+                    RequestTab(selected, viewModel, kind, onKind, isTv, top = 0.dp)
                 } else {
                     DelayedLoadingPage(focusEnabled = false)
                 }
@@ -1875,7 +1566,6 @@ internal fun RequestsTvLayout(
     tabs: List<String>,
     selected: Int,
     onTab: (Int) -> Unit,
-    showFilters: Boolean,
     waitingCount: Int?,
     page: FocusRequester,
     modifier: Modifier = Modifier,
@@ -1899,7 +1589,6 @@ internal fun RequestsTvLayout(
             tabs = tabs,
             selected = selected,
             onTab = onTab,
-            showFilters = showFilters,
             waitingCount = waitingCount,
             onWaiting = {},
             wide = true,
@@ -1955,74 +1644,35 @@ private fun rememberWaitingCount(
 private fun RequestTab(
     index: Int,
     viewModel: BenflixRequestsViewModel,
+    kind: BrowseKind,
+    onKind: (BrowseKind) -> Unit,
+    isTv: Boolean,
     /** TV: how far down the header (and the words in it) reach */
     top: Dp,
 ) {
     when (index) {
-        0 -> {
-            FindShelf(FindSection.MOVIES, viewModel, top)
+        FOR_YOU -> {
+            RequestsForYou(viewModel, isTv, top)
         }
 
-        1 -> {
-            FindShelf(FindSection.SHOWS, viewModel, top)
-        }
-
-        2 -> {
-            FindShelf(FindSection.ANIME, viewModel, top)
-        }
-
-        3 -> {
-            MusicShelf(top = top)
-        }
-
-        4 -> {
-            BooksShelf(top = top)
-        }
-
-        5 -> {
-            MangaShelf(top = top)
+        BROWSE -> {
+            RequestsBrowse(kind, onKind, viewModel, isTv, top)
         }
 
         else -> {
             Box(Modifier.fillMaxSize().padding(top = top)) {
                 // Your asks, then Ben's Manage: everyone's, with Yes and No
-                key(index) { RequestList(viewModel, mineOnly = index == BROWSE_TABS) }
+                key(index) { RequestList(viewModel, mineOnly = index == YOURS) }
             }
         }
     }
 }
 
-/** Requests tabs, in the order Ben kept (Movies, Shows, Anime, Music, Books), Manga (2026-11-22), then Your asks */
-private val REQUEST_TABS = listOf("Movies", "Shows", "Anime", "Music", "Books", "Manga", YOUR_ASKS)
-
-/** The tabs with things to ask for; after them come Your asks and Ben's Manage */
-private const val BROWSE_TABS = 6
-
-/** The Requests tab each person used last, on this device */
-internal object RequestsLastTab {
-    private const val PREFS = "benflix_requests_tab"
-
-    fun get(
-        context: Context,
-        user: String,
-    ): Int? =
-        context
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(user, -1)
-            .takeIf { it >= 0 }
-
-    fun set(
-        context: Context,
-        user: String,
-        tab: Int,
-    ) {
-        context
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(user, tab)
-            .apply()
-    }
-}
+/** The words along the top (Ben 2026-12-26: Requests as its own portal). Ben's own has Manage after them. */
+private val REQUEST_TABS = listOf("For you", "Browse", YOUR_ASKS)
+private const val FOR_YOU = 0
+private const val BROWSE = 1
+private const val YOURS = 2
 
 @Composable
 private fun NotConnected(
@@ -2167,27 +1817,21 @@ private fun NotConnected(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FindShelf(
+internal fun FindShelf(
     section: FindSection,
     viewModel: BenflixRequestsViewModel,
     /** TV: how far down the header reaches (the art goes up behind it, the words start under it) */
     top: Dp,
 ) {
     var filters by remember(section) { mutableStateOf(FindFilters()) }
-    // Redesign 2: titles already on Benflix never show in the lists; "N more are already on Benflix" at the
-    // end of a list opens them for that list only
-    var ownedOpen by rememberSaveable(section) { mutableStateOf<String?>(null) }
     var hideAsked by rememberSaveable { mutableStateOf(false) }
     // Glowfin new look: "Hide what's already on Glowfin" is a switch in the Filters panel (on by default)
     var hideOwned by rememberSaveable { mutableStateOf(true) }
-    // Benflix: family accounts start with Family-friendly only on (like their search), and can turn it off
-    var familyOnly by rememberSaveable { mutableStateOf(!viewModel.isAdmin) }
     var showFilters by remember { mutableStateOf(false) }
     var menuItem by remember { mutableStateOf<DiscoverItem?>(null) }
     val key = viewModel.key(section, filters)
     // Benflix: the Anime tab has its own lists from AniList (AnimeShelf), not TMDB's
     LaunchedEffect(key) { if (section != FindSection.ANIME) viewModel.loadSection(section, filters) }
-    LaunchedEffect(section) { viewModel.loadSpecial(section) }
     // Coming back from a details page: pick up anything just asked for
     LifecycleResumeEffect(Unit) {
         viewModel.refreshRequested()
@@ -2195,52 +1839,40 @@ private fun FindShelf(
     }
     val allRows by viewModel.rows.collectAsState()
     val failedRows by viewModel.failedRows.collectAsState()
-    val special by viewModel.special.collectAsState()
     val hidden by viewModel.hidden.collectAsState()
     val ratings by viewModel.ratings.collectAsState()
     val scores by viewModel.scores.collectAsState()
-    val query by viewModel.searchQuery.collectAsState()
-    val searchResults by viewModel.searchResults.collectAsState()
-    val searchAnime by viewModel.searchAnime.collectAsState()
-    // Glowfin new look: the round Filters pill opens the right-hand Filters panel
-    OnRequestsFilters { showFilters = true }
-    val baseRows = allRows[key]
-    // Benflix: "Because you watched" goes after the first row, "Finish the collection" after Popular
-    val rows =
-        remember(baseRows, special, section, filters) {
-            if (baseRows == null || filters.narrowed || filters.genre != null) {
-                baseRows
-            } else {
-                val extra = special[section].orEmpty()
-                val because = extra.filter { it.title.startsWith("Because") }
-                val collection = extra.filter { !it.title.startsWith("Because") }
-                // Approved order: Trending, Coming soon, Because you watched, Finish the collection, Top rated
-                orderRequestRows(baseRows + because + collection)
-            }
-        }
+    // Porn and hentai never show in a row; every other adult title does, with its "Adult" label (Ben 2026-12-26)
+    val explicit by ExplicitFlags.flagged.collectAsState()
+    if (section != FindSection.ANIME) {
+        BrowseWords(
+            listOf(BrowseWord(EVERYTHING, on = filters.isEmpty) { filters = FindFilters() }) +
+                browseGenres(section).map { (word, genre) ->
+                    BrowseWord(word, on = filters.genre == genre) { filters = filters.copy(genre = genre) }
+                } + BrowseWord(MORE_CHOICES, on = filters.narrowed) { showFilters = true },
+        )
+    }
+    val rows = allRows[key]
     // Benflix (Ben, 2026-11-16): anything already on Benflix is hidden (checked against Jellyfin itself, not
     // only Seerr). A show that's here but missing aired episodes stays, marked "MISSING EPISODES".
     val onBenflix by viewModel.onBenflix.collectAsState()
     val libraryKeys by viewModel.libraryKeys.collectAsState()
-    val visibleWith: (List<DiscoverItem>, Boolean) -> List<DiscoverItem> = { items, withOwned ->
+    val visible: (List<DiscoverItem>) -> List<DiscoverItem> = { items ->
         items.map { item -> markOnBenflix(item, onBenflix[item.requestKey()]) }.filter { item ->
             val here = onBenflix[item.requestKey()]
             // Found in Jellyfin but the show isn't checked yet: keep it out until we know it's missing episodes
             val stillChecking = here == null && item.requestKey() in libraryKeys
-            (withOwned || !hideOwned || (item.availability != SeerrAvailability.AVAILABLE && !stillChecking)) &&
+            (!hideOwned || (item.availability != SeerrAvailability.AVAILABLE && !stillChecking)) &&
                 (
                     !hideAsked ||
                         (item.availability != SeerrAvailability.PENDING && item.availability != SeerrAvailability.PROCESSING)
                 ) &&
                 item.requestKey() !in hidden &&
-                (!familyOnly || item.type == SeerrItemType.PERSON || ratings[item.requestKey()]?.familyFriendly(item.type) == true)
+                item.requestKey() !in explicit
         }
     }
-    val visible: (List<DiscoverItem>) -> List<DiscoverItem> = { items -> visibleWith(items, false) }
-    // Benflix: always look up details, for the Family-friendly switch and the "Adult content" banner
-    LaunchedEffect(rows, searchResults) {
-        viewModel.loadRatings(rows.orEmpty().flatMap { it.items } + searchResults.orEmpty())
-    }
+    // Benflix: always look up details, for what's here already and the "Adult" label
+    LaunchedEffect(rows) { viewModel.loadRatings(rows.orEmpty().flatMap { it.items }) }
     val openItem: (DiscoverItem) -> Unit = { viewModel.navigationManager.navigateTo(it.destination) }
     val scoreLine: (DiscoverItem) -> String? = { item ->
         listOfNotNull(
@@ -2251,14 +1883,12 @@ private fun FindShelf(
     if (showFilters) {
         RequestFiltersPanel(
             section = section,
-            state = RequestFilterState(filters, hideOwned = hideOwned, hideAsked = hideAsked, familyOnly = familyOnly),
-            isAdmin = viewModel.isAdmin,
+            state = RequestFilterState(filters, hideOwned = hideOwned, hideAsked = hideAsked),
             showLanguage = !viewModel.viaJellyfin,
             onChange = {
                 filters = it.filters
                 hideOwned = it.hideOwned
                 hideAsked = it.hideAsked
-                familyOnly = it.familyOnly
             },
             onDismiss = { showFilters = false },
         )
@@ -2328,25 +1958,11 @@ private fun FindShelf(
             },
         )
     }
-    val searching = query.trim().length >= 2
     val isTv = rememberIsTv()
     // Benflix redesign: on TV a Movies-door top area describes the poster you're on. Only the top area
     // reads this, so moving along a row doesn't redraw the whole page.
     val focusedItem = remember(section) { mutableStateOf<OnCover?>(null) }
     val litRow = remember(section) { LitRow() }
-    val yourAsks =
-        rememberAskCards(
-            viewModel,
-            if (section ==
-                FindSection.MOVIES
-            ) {
-                "Movies"
-            } else if (section == FindSection.SHOWS) {
-                "Shows"
-            } else {
-                "Anime"
-            },
-        )
     val onFocusPoster: (DiscoverItem) -> Unit =
         remember(section, isTv) {
             { item ->
@@ -2357,55 +1973,13 @@ private fun FindShelf(
     // Benflix (anime Requests design, Ben 2026-11-12): the Anime tab has its own side list of anime ways in
     if (section == FindSection.ANIME) {
         val onMenu: (DiscoverItem) -> Unit = { menuItem = it }
-        if (isTv) {
-            AnimeShelf(
-                isTv = true,
-                onAsk = viewModel::ask,
-                onMenu = onMenu,
-                top = top,
-                yourAsks = yourAsks,
-            )
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                RequestsSearchBox(
-                    query = query,
-                    onQuery = { viewModel.searchQuery.value = it },
-                    placeholder = "Search anime to ask for",
-                )
-                if (searching) {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                    ) {
-                        searchShelves(
-                            results = searchResults,
-                            anime = searchAnime,
-                            visible = visible,
-                            scoreLine = scoreLine,
-                            onOpen = openItem,
-                            onMenu = { menuItem = it },
-                            onFocusItem = onFocusPoster,
-                            isTv = false,
-                        )
-                    }
-                } else {
-                    AnimeShelf(
-                        isTv = false,
-                        onAsk = viewModel::ask,
-                        onMenu = onMenu,
-                        yourAsks = yourAsks,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
+        AnimeShelf(isTv = isTv, onAsk = viewModel::ask, onMenu = onMenu, top = top)
         return
     }
     // The lists that have something to show (Redesign 2 names and order). Trending is split into two ranked Top 10s
     // (Ben 2026-12-23: out now, and not out yet) and the rest; Popular joins the end of Trending so the wall stays long.
     val shownRows =
-        remember(rows, section, filters, hidden, ratings, hideAsked, familyOnly, ownedOpen, hideOwned) {
+        remember(rows, section, filters, hidden, ratings, onBenflix, hideAsked, hideOwned, explicit) {
             val base = rows.orEmpty()
             val popular = base.firstOrNull { it.title == "Popular" || it.title == "Popular anime shows" }?.items.orEmpty()
             val coming = base.firstOrNull { it.title.startsWith("Coming soon") }?.items.orEmpty()
@@ -2414,9 +1988,9 @@ private fun FindShelf(
             // Popular (and Coming soon, for what's not out yet) tops each one up to a full 10
             val (outNow, notOutYet) =
                 if (section == FindSection.ANIME) {
-                    visibleWith(trending, false).distinctBy { it.requestKey() }.take(10) to emptyList()
+                    visible(trending).distinctBy { it.requestKey() }.take(10) to emptyList()
                 } else {
-                    topTens(visibleWith(trending, false), visibleWith(popular, false), visibleWith(coming, false))
+                    topTens(visible(trending), visible(popular), visible(coming))
                 }
             // The rows further down leave out what the Top 10s already show
             val inTop = (outNow + notOutYet).mapTo(HashSet()) { it.requestKey() }
@@ -2430,14 +2004,8 @@ private fun FindShelf(
             ) {
                 val seen = HashSet<String>()
                 val unique = items.filter { seen.add(it.requestKey()) }
-                // (New seasons for shows you watch: those shows are on Glowfin, so they always stay)
-                val shown = visibleWith(unique, ownedOpen == title || title == NEW_SEASONS_ROW)
-                val owned = visibleWith(unique, true).count { it.availability == SeerrAvailability.AVAILABLE }
-                if (shown.isNotEmpty() ||
-                    owned > 0
-                ) {
-                    out += ShownRow(title, shown, comingSoon, ranked, ownedCount = if (hideOwned && title != NEW_SEASONS_ROW) owned else 0)
-                }
+                val shown = visible(unique)
+                if (shown.isNotEmpty()) out += ShownRow(title, shown, comingSoon, ranked)
             }
             base.forEach { row ->
                 val t = row.title
@@ -2475,14 +2043,13 @@ private fun FindShelf(
                     }
                 }
             }
-            // Ben 2026-12-23 order: Top 10 out now, Top 10 not out yet, New seasons, Coming soon, Trending, the rest
+            // Ben 2026-12-23 order: Top 10 out now, Top 10 not out yet, Coming soon, Trending, the rest
             out.sortedBy { r ->
                 when {
                     r.ranked -> 0
-                    r.title == NEW_SEASONS_ROW -> 1
-                    r.comingSoon -> 2
-                    r.title == "Trending" || r.title == "This season" -> 3
-                    else -> 4
+                    r.comingSoon -> 1
+                    r.title == "Trending" || r.title == "This season" -> 2
+                    else -> 3
                 }
             }
         }
@@ -2492,14 +2059,13 @@ private fun FindShelf(
         val page = maxWidth
         val stopped = rememberStoppedOn(focusedItem, COVER_REST_MS)
         val first =
-            yourAsks.firstOrNull()?.let { OnCover(ask = it) } ?: shownRows
+            shownRows
                 .firstOrNull()
                 ?.items
                 ?.firstOrNull()
                 ?.let { OnCover(it) }
         val described = { stopped.value ?: first }
         Column(Modifier.fillMaxSize()) {
-            if (!isTv) RequestsSearchBox(query = query, onQuery = { viewModel.searchQuery.value = it })
             if (isTv) {
                 RequestTop(
                     page = page,
@@ -2508,9 +2074,7 @@ private fun FindShelf(
                 ) { place ->
                     val on = described()
                     val shown = on?.item
-                    if (on?.ask != null) {
-                        AskTopWords(on.ask, place)
-                    } else if (shown != null) {
+                    if (shown != null) {
                         val asked = shown.availability == SeerrAvailability.PENDING || shown.availability == SeerrAvailability.PROCESSING
                         RequestTopWords(
                             item = shown,
@@ -2523,12 +2087,13 @@ private fun FindShelf(
                     }
                 }
             }
-            if (filters.narrowed || filters.genre != null) {
+            val worded = browseGenres(section).any { it.second == filters.genre }
+            if (filters.narrowed || (filters.genre != null && !worded)) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 ) {
-                    filters.genre?.let { g -> item { ActiveFilterChip(g.label) { filters = filters.copy(genre = null) } } }
+                    filters.genre?.takeIf { !worded }?.let { g -> item { ActiveFilterChip(g.label) { filters = filters.copy(genre = null) } } }
                     filters.decade?.let { d -> item { ActiveFilterChip(d.label) { filters = filters.copy(decade = null) } } }
                     filters.minScore?.let { m -> item { ActiveFilterChip("Score $m+") { filters = filters.copy(minScore = null) } } }
                     filters.sort?.let { o -> item { ActiveFilterChip(o.label) { filters = filters.copy(sort = null) } } }
@@ -2538,35 +2103,51 @@ private fun FindShelf(
             // Like Movies and Shows: the row you move to jumps up whole (name and all) right under the top area
             val defaultSpec = LocalBringIntoViewSpec.current
             val toTop = remember { ScrollToTopBringIntoViewSpec(0f) }
+            val list = rememberLazyListState()
+            val head = LocalBrowseHead.current
+            val wall = rememberWall(list) { title -> shownRows.indexOfFirst { it.title == title } + if (isTv) 0 else 1 }
+            val open = shownRows.firstOrNull { it.title == wall.open }
+            // Find it or ask for it (Ben 2026-12-12): OK on something that isn't on Glowfin opens the ask panel (a sheet on
+            // phones, Calm R14) instead of loading its page
+            val onCover: (DiscoverItem) -> Unit = { item ->
+                val person = item.type == SeerrItemType.PERSON
+                val here = item.availability == SeerrAvailability.AVAILABLE || item.jellyfinItemId != null
+                if (!person && ((isTv && !here) || (!isTv && GlowfinTheme.calm))) menuItem = item else openItem(item)
+            }
+            // Hold OK asks straight away: movies need no choice, shows pick seasons
+            val onHold: (DiscoverItem) -> Unit = { item ->
+                if (item.type == SeerrItemType.PERSON) openItem(item) else viewModel.ask(item)
+            }
             CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTop else defaultSpec) {
                 LazyColumn(
-                    state = rememberRowsUnderAsks(yourAsks.isNotEmpty(), litRow),
+                    state = list,
                     verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { if (!it.hasFocus) litRow.leave() },
                 ) {
-                    if (!isTv && searching) {
-                        searchShelves(
-                            results = searchResults,
-                            anime = searchAnime,
-                            visible = visible,
-                            scoreLine = scoreLine,
-                            onOpen = openItem,
-                            onMenu = { menuItem = it },
-                            onFocusItem = onFocusPoster,
-                            isTv = false,
-                        )
+                    if (open != null) {
+                        coverWall(
+                            wall = wall,
+                            title = open.title,
+                            covers = open.items,
+                            isTv = isTv,
+                            onNearEnd = { viewModel.loadMore(section, filters, open.title) },
+                        ) { item, place ->
+                            RequestPoster(
+                                item = item,
+                                width = LIGHT_COVER,
+                                showName = !isTv,
+                                subtitle = scoreLine(item),
+                                cornerNote = if (open.comingSoon) comingSoonNote(item) else null,
+                                onClick = { onCover(item) },
+                                onLongClick = { onHold(item) },
+                                onFocus = { onFocusPoster(item) },
+                                modifier = place,
+                            )
+                        }
                         return@LazyColumn
                     }
-                    if (yourAsks.isNotEmpty()) {
-                        item(key = "row-asks") {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow(YOUR_ASKS, litRow) {
-                                    AskCardsRow(yourAsks, isTv, onFocus = { if (isTv) focusedItem.value = OnCover(ask = it) })
-                                }
-                            }
-                        }
-                    }
+                    browseHeadItem(head, isTv)
                     when {
                         rows == null -> {
                             item(key = "loading") { LoadingPage(Modifier.height(240.dp), focusEnabled = false) }
@@ -2590,39 +2171,26 @@ private fun FindShelf(
                         else -> {
                             items(shownRows, key = { "row-${it.title}" }) { row ->
                                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                    DimmedRow(row.title, litRow) {
+                                    // More than a row's worth, or a list Seerr has more pages of
+                                    val more =
+                                        !row.ranked &&
+                                            (row.items.size > ROW_SHOWS || filters.narrowed || row.title in LONG_LISTS)
+                                    DimmedRow(row.title, litRow, Modifier.wallRow(wall, row.title)) {
                                         RequestDoorRow(
                                             title = row.title,
-                                            items = row.items,
+                                            items = row.items.take(ROW_SHOWS),
                                             isTv = isTv,
-                                            // Calm R14 (Ben 2026-12-02): on a phone a tap opens a sheet from the bottom with
-                                            // Ask for it right away
-                                            // Find it or ask for it (Ben 2026-12-12): on a TV, OK on something that isn't
-                                            // on Glowfin opens the ask panel on the right instead of loading its page
-                                            onClick = { item ->
-                                                val person = item.type == SeerrItemType.PERSON
-                                                val here = item.availability == SeerrAvailability.AVAILABLE || item.jellyfinItemId != null
-                                                if (!person && ((isTv && !here) || (!isTv && GlowfinTheme.calm))) {
-                                                    menuItem = item
-                                                } else {
-                                                    openItem(item)
-                                                }
-                                            },
-                                            onLongClick = { item ->
-                                                // Hold OK asks straight away: movies need no choice, shows pick seasons
-                                                if (item.type == SeerrItemType.PERSON) openItem(item) else viewModel.ask(item)
-                                            },
+                                            onClick = onCover,
+                                            onLongClick = onHold,
                                             onFocus = onFocusPoster,
                                             cornerNoteFor = { if (row.comingSoon) comingSoonNote(it) else null },
                                             subtitleFor = scoreLine,
                                             ranked = row.ranked,
                                             trailing =
-                                                if (row.ownedCount > 0) {
+                                                if (more) {
                                                     {
-                                                        item(key = "owned") {
-                                                            OwnedMoreButton(row.ownedCount, ownedOpen == row.title, onClick = {
-                                                                ownedOpen = if (ownedOpen == row.title) null else row.title
-                                                            })
+                                                        item(key = "all") {
+                                                            SeeAllCover(LIGHT_COVER, LIGHT_COVER * 1.5f, { wall.show(row.title) })
                                                         }
                                                     }
                                                 } else {
@@ -2679,13 +2247,9 @@ internal fun RequestChipRow(
     }
 }
 
-/** Glowfin new look: a Shows row, right under the two Top 10s (Ben 2026-12-23) */
-internal const val NEW_SEASONS_ROW = "New seasons for shows you watch"
-
-/** How many of the shows you watched last are checked for a newer season */
-private const val NEW_SEASON_SHOWS = 20
 private const val TRENDING_PAGES = 3
 private const val POPULAR_PAGES = 3
+private const val MOST_PAGES = 12
 
 /** The remote rests this long on a cover before the top describes it */
 private const val COVER_REST_MS = 450L
@@ -2695,9 +2259,27 @@ private class ShownRow(
     val items: List<DiscoverItem>,
     val comingSoon: Boolean,
     val ranked: Boolean = false,
-    /** Titles in this list already on Benflix (hidden unless opened) */
-    val ownedCount: Int = 0,
 )
+
+/** Rows Seerr always has more of than one page */
+private val LONG_LISTS = setOf("Trending", "Top rated")
+
+/** The plain words over the covers, each a genre (TMDB has no scary or romantic shows of their own) */
+private fun browseGenres(section: FindSection): List<Pair<String, FindGenre>> {
+    val movies = section == FindSection.MOVIES
+    val words =
+        if (movies) {
+            listOf("Funny", "Scary", "Exciting", "Romantic", "Mystery", "Family")
+        } else {
+            listOf("Funny", "Exciting", "Mystery", "Family", "Crime", "Drama")
+        }
+    return words.mapNotNull { word ->
+        val label = PLAIN_WORDS[word] ?: word
+        FindGenres.firstOrNull { it.label == label && (if (movies) it.movieId else it.tvId) != null }?.let { word to it }
+    }
+}
+
+private val PLAIN_WORDS = mapOf("Funny" to "Comedy", "Scary" to "Horror", "Exciting" to "Action", "Romantic" to "Romance")
 
 /** Benflix: quick picks on the Requests Anime tab; each opens the anime deep search with it picked */
 internal val ANIME_QUICK_PICKS =
@@ -2748,50 +2330,6 @@ internal fun LoadFailed(
         Button(onClick = onRetry, scale = ButtonDefaults.scale(focusedScale = 1f)) {
             Text("Try again", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-/** Search results as rows: Movies, Shows and People */
-private fun LazyListScope.searchShelves(
-    results: List<DiscoverItem>?,
-    anime: Set<Int> = emptySet(),
-    visible: (List<DiscoverItem>) -> List<DiscoverItem>,
-    scoreLine: (DiscoverItem) -> String?,
-    onOpen: (DiscoverItem) -> Unit,
-    onMenu: (DiscoverItem) -> Unit,
-    onFocusItem: (DiscoverItem) -> Unit,
-    isTv: Boolean,
-) {
-    if (results == null) {
-        item { LoadingPage(Modifier.height(200.dp), focusEnabled = false) }
-        return
-    }
-    // Benflix redesign: Movies, Shows and Anime kept apart; titles already on Benflix are left out
-    val (doors, people) = splitRequestResults(visible(results), anime)
-    val groups =
-        (doors.map { (door, list) -> door.title to list } + ("People" to people))
-            .filter { it.second.isNotEmpty() }
-    if (groups.isEmpty()) {
-        item {
-            Text(
-                text = "No matches. Check the spelling, or try a shorter name.",
-                fontSize = BenflixType.lead,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
-            )
-        }
-        return
-    }
-    items(groups, key = { "search-${it.first}" }) { (title, list) ->
-        RequestDoorRow(
-            title = title,
-            items = list,
-            isTv = isTv,
-            onClick = onOpen,
-            onLongClick = { if (it.type != SeerrItemType.PERSON) onMenu(it) },
-            onFocus = onFocusItem,
-            subtitleFor = { if (it.type == SeerrItemType.PERSON) null else scoreLine(it) },
-        )
     }
 }
 
