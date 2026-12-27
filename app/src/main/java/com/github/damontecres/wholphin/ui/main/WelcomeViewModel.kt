@@ -92,7 +92,7 @@ class WelcomeViewModel
             scope.launch { covers.value = wellKnown(newcomer.user.id) }
         }
 
-        /** Well-known titles that are here. Without Tower's list, some of the best rated. */
+        /** Well-known titles that are here. Without Tower's list, some of the best rated, or on a small server any. */
         private suspend fun wellKnown(userId: UUID): List<WelcomeCover> {
             val known =
                 quietly("Tower's well-known titles") {
@@ -101,14 +101,22 @@ class WelcomeViewModel
                     data.byIds(userId, ids).map { cover(it) }
                 }.orEmpty()
             if (known.size >= FEWEST) return known
-            return quietly("the best rated titles") {
+            return some(userId, GOOD_SCORE).takeIf { it.size >= FEWEST } ?: some(userId, null)
+        }
+
+        private suspend fun some(
+            userId: UUID,
+            score: Double?,
+        ): List<WelcomeCover> =
+            quietly("titles to pick from") {
                 api.itemsApi
                     .getItems(
                         GetItemsRequest(
                             userId = userId,
                             recursive = true,
                             includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                            minCommunityRating = GOOD_SCORE,
+                            imageTypes = listOf(ImageType.PRIMARY),
+                            minCommunityRating = score,
                             sortBy = listOf(ItemSortBy.RANDOM),
                             limit = COVERS,
                             enableTotalRecordCount = false,
@@ -116,7 +124,6 @@ class WelcomeViewModel
                     ).content.items
                     .map { cover(BaseItem(it)) }
             }.orEmpty()
-        }
 
         fun savePicture(
             newcomer: Newcomer,

@@ -936,7 +936,7 @@ def welcome_setup():
         name, _sentence, button = page
         if name not in seen:
             seen.append(name)
-            time.sleep(1.5)
+            time.sleep(4)
             shot(f"welcome-{name}")
         n = find(root, button)
         if n is not None:

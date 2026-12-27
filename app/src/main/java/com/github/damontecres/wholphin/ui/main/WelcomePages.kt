@@ -115,10 +115,13 @@ internal fun WelcomePages(
                 decorFitsSystemWindows = false,
             ),
     ) {
-        val page = WelcomePage.entries[at.coerceAtMost(WelcomePage.entries.lastIndex)]
+        // (a server with nothing on it yet has nothing to love)
+        val covers by viewModel.covers.collectAsState()
+        val pages = remember(covers?.isEmpty()) { WelcomePage.entries.filter { it != WelcomePage.LOVE || covers?.isEmpty() != true } }
+        val page = pages[at.coerceAtMost(pages.lastIndex)]
         QuietPage(
             color = QuietLook.page(picture.backdrop),
-            corner = if (page == WelcomePage.DONE) null else "${at + 1} of ${WelcomePage.DONE.ordinal}",
+            corner = if (page == WelcomePage.DONE) null else "${at + 1} of ${pages.lastIndex}",
         ) {
             when (page) {
                 WelcomePage.PICTURE -> {
@@ -137,7 +140,6 @@ internal fun WelcomePages(
                 }
 
                 WelcomePage.LOVE -> {
-                    val covers by viewModel.covers.collectAsState()
                     LovePage(
                         covers = covers,
                         loved = loved,
@@ -285,8 +287,6 @@ private fun BoxScope.LovePage(
     val isTv = rememberIsTv()
     val first = remember { FocusRequester() }
     if (isTv && !covers.isNullOrEmpty()) LaunchedEffect(Unit) { first.requestFocusWhenReady() }
-    // (a server with nothing on it yet)
-    if (covers?.isEmpty() == true) LaunchedEffect(Unit) { onSkip() }
     TwoSides(
         headline = "Pick a few you love",
         line = "Home starts with more like these, and so does Requests.",

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -244,13 +245,26 @@ private fun TypeKeys(
                 }
 
                 TypeKind.PASSWORD -> {
-                    TypeKey("abc", { set = KeySet.SMALL }, raised = true, picked = set == KeySet.SMALL)
-                    TypeKey("ABC", { set = KeySet.BIG }, raised = true, picked = set == KeySet.BIG)
-                    TypeKey("#@!", { set = KeySet.SIGNS }, raised = true, picked = set == KeySet.SIGNS)
+                    TypeKey("abc", { set = KeySet.SMALL }, raised = true, side = CLOSE, picked = set == KeySet.SMALL)
+                    TypeKey("ABC", { set = KeySet.BIG }, raised = true, side = CLOSE, picked = set == KeySet.BIG)
+                    TypeKey("#@!", { set = KeySet.SIGNS }, raised = true, side = CLOSE, picked = set == KeySet.SIGNS)
                 }
             }
             // (holding Delete clears all of it)
-            TypeKey("Delete", onDelete, raised = true, onLongClick = { onReplace("") })
+            TypeKey(
+                "Delete",
+                onDelete,
+                raised = true,
+                side =
+                    if (kind ==
+                        TypeKind.PASSWORD
+                    ) {
+                        CLOSE
+                    } else {
+                        ROOMY
+                    },
+                onLongClick = { onReplace("") },
+            )
             if (talk != null) TypeKey("Talk", talk, raised = true)
         }
         if (kind == TypeKind.ADDRESS) {
@@ -267,6 +281,7 @@ private fun TypeKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     raised: Boolean = false,
+    side: Dp = ROOMY,
     picked: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -293,7 +308,7 @@ private fun TypeKey(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = (if (raised) Modifier.padding(horizontal = 13.dp) else Modifier.fillMaxWidth()).fillMaxHeight(),
+            modifier = (if (raised) Modifier.padding(horizontal = side) else Modifier.fillMaxWidth()).fillMaxHeight(),
         ) {
             Text(
                 text = label,
@@ -411,6 +426,10 @@ internal fun QuietField(
 private val KEYS_START = 36.dp
 private val KEYS_TOP = 84.dp
 private val KEYS_WIDE = 246.dp
+
+/** Beside the word on a raised key. A password has one key more in its row, so they sit closer. */
+private val ROOMY = 13.dp
+private val CLOSE = 9.dp
 private val WORDS_GAP = 58.dp
 private val LINE_ROOM = 58.dp
 

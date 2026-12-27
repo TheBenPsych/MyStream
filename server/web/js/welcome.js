@@ -27,7 +27,7 @@
     } catch (e) { return false; }
   };
 
-  // Well-known titles that are here. Without Tower's list, some of the best rated.
+  // Well-known titles that are here. Without Tower's list, some of the best rated, or on a small server any.
   const titles = async () => {
     const fields = "&EnableImageTypes=Primary&EnableTotalRecordCount=false";
     const ids = ((await B.call("GET", "api/requests/foryou/start").catch(() => null)) || {}).titles || [];
@@ -35,7 +35,9 @@
       const got = (await B.get(`/Items?userId=${B.uid()}&Ids=${ids.join(",")}${fields}`)).Items || [];
       return ids.map((id) => got.find((x) => x.Id === id)).filter(Boolean);
     }
-    return (await B.get(`/Items?userId=${B.uid()}&Recursive=true&IncludeItemTypes=Movie,Series&MinCommunityRating=7&SortBy=Random&Limit=18${fields}`)).Items || [];
+    const some = async (score) => (await B.get(`/Items?userId=${B.uid()}&Recursive=true&IncludeItemTypes=Movie,Series&ImageTypes=Primary${score}&SortBy=Random&Limit=18${fields}`)).Items || [];
+    const best = await some("&MinCommunityRating=7");
+    return best.length >= 6 ? best : some("");
   };
   const cover = (it) => `api/web/jf/Items/${it.Id}/Images/Primary?tag=${enc((it.ImageTags || {}).Primary || "")}&fillHeight=420&quality=88&api_key=${enc(B.me.token)}`;
 
