@@ -24,14 +24,12 @@ B.describe = (it) => {
     else if (it.Type !== "Series" && it.RunTimeTicks) bits.push(B.len(B.minutes(it.RunTimeTicks)));
     if (it.Genres && it.Genres.length) bits.push(it.Genres[0]);
   }
-  // The tag: time left on something you started, else "New on Glowfin" for things added this week
+  // The tag: time left on something you started
   let tag = "";
   if (ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99) {
     const left = B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks);
     if (left > 0) tag = `${B.len(left)} left`;
   }
-  const added = Date.parse(it.DateLastMediaAdded || it.DateCreated || "");
-  if (!tag && !ud.Played && added && Date.now() - added < 7 * 864e5) tag = it.Type === "Series" ? "New episodes on Glowfin" : "New on Glowfin";
   const title = it.Type === "Episode" ? `${it.SeriesName || ""}` : it.Name;
   // Ben 2026-11-23 (logo plan): browsing pages always show the name in white text, never a logo (no flicker)
   const logo = null;
@@ -45,8 +43,8 @@ B.describe = (it) => {
     <div class="ov">${esc(it.Overview || "")}</div>`;
 };
 // Calm Home (Ben 2026-12-02, H4 H5 H8 D2): the name (2 lines at most, smaller past 24 letters), soft grey facts on one
-// line, the score icons, then where you are: 'S11 · E4 "Name" · 14 min left' beside a thin aqua bar, or a small aqua
-// dot and "New on Glowfin". The story is light and 2 lines at most. Every piece has a fixed size.
+// line, the score icons, then where you are: 'S11 · E4 "Name" · 14 min left' beside a thin aqua bar, or the episode
+// you'd land on. The story is light and 2 lines at most. Every piece has a fixed size.
 B.describeCalm = (it) => {
   const ud = it.UserData || {};
   const bits = [];
@@ -67,11 +65,8 @@ B.describeCalm = (it) => {
     const mins = B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks);
     const words = [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
     if (words) left = `<div class="dt-left"><b><i style="width:${Math.round(ud.PlayedPercentage)}%"></i></b><span>${esc(words)}</span></div>`;
-  } else {
-    const added = Date.parse(it.DateLastMediaAdded || it.DateCreated || "");
-    const fresh = !ud.Played && added && Date.now() - added < 7 * 864e5;
-    const words = where && !ud.Played ? where : fresh ? (it.Type === "Series" ? "New episodes on Glowfin" : "New on Glowfin") : "";
-    if (words) left = `<div class="dt-left"><i class="dot"></i><span>${esc(words)}</span></div>`;
+  } else if (where && !ud.Played) {
+    left = `<div class="dt-left"><span>${esc(where)}</span></div>`;
   }
   const title = it.Type === "Episode" ? `${it.SeriesName || ""}` : it.Name || "";
   const kids = B.me && B.me.kids;
@@ -501,7 +496,7 @@ B.route(/^\/movies$/, async (m, nav) => {
     loved: () => Promise.all([because(), loved()]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.rowOf(`Because you loved ${l.name}`, l.items, (it) => B.posterCard(it), ["movies", "loved", l.id]) : "")),
     kids: () => fewer ? B.kidsRows("movies").catch(() => "") : "",
     new: () => fromLibs(main.concat(standLibs), "Movie", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
-      .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/movies?anime=hide&title=All%20movies" })),
+      .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/movies?anime=hide&title=All%20movies" })),
     toprated: () => fewer ? "" : topRated(main, "Movie")
       .then((best) => B.rowOf("Top rated you haven't seen", best, (it) => B.posterCard(it), ["movies", "best"])),
     standup: () => fewer ? "" : fromLibs(standLibs, "Movie", "Random", "&IsPlayed=false", 30).then((stand) => B.rowOf("Stand-up", stand, (it) => B.posterCard(it), ["movies", "standup"])),
@@ -519,7 +514,7 @@ B.route(/^\/shows$/, async (m, nav) => {
   if (!B.alive(nav)) return;
   const notAnime = (ep) => !anime.has(ep.SeriesId || ep.Id);
   const fewer = B.me.kids;
-  // Keep watching and Up next share one look-up of their shows (for the pictures)
+  // Keep watching, New episodes for you and Up next share one look-up of their shows (for the pictures)
   const watching = fewer ? null : Promise.all([
     q(`/UserItems/Resume?userId=${u}&IncludeItemTypes=Episode&Limit=20&Fields=${F}`).then(B.keepResume).catch(() => []),
     q(`/Shows/NextUp?userId=${u}&Limit=40&Fields=${F}&enableResumable=false&enableRewatching=true`).then((l) => B.fixNextUp(l, F)).then(B.keep).catch(() => []),
@@ -530,20 +525,23 @@ B.route(/^\/shows$/, async (m, nav) => {
     const ids = [...new Set(cont.concat(nextUp).map((e) => e.SeriesId))];
     const series = ids.length ? await q(`/Items?userId=${u}&Ids=${ids.join(",")}&Fields=${F}`).catch(() => []) : [];
     const sById = {}; series.forEach((x) => { sById[x.Id] = x; });
-    // Glowfin Finish (B4): the same episode as a wide card with the show's wallpaper (Keep watching and Up next)
-    const epWide = (ep) => {
+    // Glowfin Finish (B4): the same episode as a wide card with the show's wallpaper (all three rows)
+    const epWide = (ep, note) => {
       const sh = sById[ep.SeriesId];
-      const card = B.keepCard(sh || ep, { href: `#/show/${ep.SeriesId}?ep=${ep.Id}`, ep });
+      const card = B.keepCard(sh || ep, { href: `#/show/${ep.SeriesId}?ep=${ep.Id}`, ep, note });
       B.items[ep.Id] = ep;
       return card.replace(`data-id="${esc((sh || ep).Id)}"`, `data-id="${esc(ep.Id)}"`);
     };
-    return { cont, nextUp, epWide };
+    // (no episode stands in two rows)
+    const fresh = B.newEpisodes(nextUp.filter((e) => !cont.some((c) => c.SeriesId === e.SeriesId)));
+    return { cont, fresh, nextUp: nextUp.filter((e) => !fresh.items.includes(e)), epWide };
   });
   const because = once(() => (fewer ? null : becauseRow("Series", (id) => !anime.has(id)).catch(() => null)));
   const loved = once(() => (fewer ? null : lovedRow("Series", (id) => !anime.has(id)).catch(() => null)));
   await rowsAsTheyCome(nav, await B.chosenRows("SHOWS", fewer ? [] : [
-    watching.then((w) => B.row("Keep watching", w.cont.map(w.epWide))),
-    watching.then((w) => B.row("Up next", w.nextUp.map(w.epWide))),
+    watching.then((w) => B.row("Keep watching", w.cont.map((e) => w.epWide(e)))),
+    watching.then((w) => B.row("New episodes for you", w.fresh.items.map((e) => w.epWide(e, w.fresh.lines[e.Id])))),
+    watching.then((w) => B.row("Up next", w.nextUp.map((e) => w.epWide(e)))),
   ], {
     top10: () => fewer ? "" : B.trending("Series").catch(() => []).then((top) => B.row("Top 10 shows this week", B.top10(top))),
     justreleased: () => fewer ? "" : B.justReleased({ shows: true, keep: (it) => !anime.has(it.Id) }).then((released) => B.rowOf("Just released", released, (card) => card, ["shows", "released"])),
@@ -551,7 +549,7 @@ B.route(/^\/shows$/, async (m, nav) => {
     loved: () => Promise.all([because(), loved()]).then(([b, l]) => (l && !(b && b.name === l.name) ? B.rowOf(`Because you loved ${l.name}`, l.items, (it) => B.posterCard(it), ["shows", "loved", l.id]) : "")),
     kids: () => fewer ? B.kidsRows("shows").catch(() => "") : "",
     new: () => fromLibs(main, "Series", "DateCreated").then((l) => l.sort(newestFirst("DateCreated")))
-      .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it, { markNew: true })), { seeAll: "#/grid/shows?anime=hide&sort=newshow&title=All%20shows" })),
+      .then((fresh) => B.row("Recently added", fresh.slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/shows?anime=hide&sort=newshow&title=All%20shows" })),
     toprated: () => fewer ? "" : topRated(main, "Series")
       .then((best) => B.rowOf("Top rated you haven't seen", best, (it) => B.posterCard(it), ["shows", "best"])),
     trendingmissing: () => fewer ? "" : B.trendingMissing("tv").then((missing) => B.row("Trending, not on Glowfin", missingCards(missing), { seeAll: "#/requests" })),
@@ -598,7 +596,7 @@ B.route(/^\/anime$/, async (m, nav) => {
       return B.row("Dubbed anime", fresh.concat(seen).slice(0, 20).map((it) => B.posterCard(it)), { seeAll: "#/grid/shows?anime=only&voices=dub&title=Dubbed%20anime" });
     }).catch(() => ""),
     new: () => Promise.all([fromLibs(showLibs, "Series", "DateCreated"), films()])
-      .then(([freshShows, l]) => B.rowOf("Recently added", freshShows.concat(l).sort(newestFirst("DateCreated")), (it) => B.posterCard(it, { markNew: true }), ["anime", "new"])),
+      .then(([freshShows, l]) => B.rowOf("Recently added", freshShows.concat(l).sort(newestFirst("DateCreated")), (it) => B.posterCard(it), ["anime", "new"])),
     trendingmissing: () => B.me.kids ? "" : B.trendingMissing("anime").then((missing) => B.row("Trending, not on Glowfin", missingCards(missing), { seeAll: "#/requests" })),
   }));
 });
@@ -945,7 +943,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
       const h = heading(it);
       if (h !== last) { if (open) html += "</div>"; html += `<div class="grid-head" data-h="${esc(h)}">${esc(h)}</div><div class="grid">`; open = true; last = h; }
       else if (!open) { html += `<div class="grid">`; open = true; }
-      html += B.posterCard(it, { markNew: true });
+      html += B.posterCard(it);
     });
     if (open) html += "</div>";
     body.insertAdjacentHTML("beforeend", html);

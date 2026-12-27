@@ -1487,7 +1487,8 @@ B.FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,Critic
 B.ROW_FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,DateCreated,PremiereDate,ChildCount,ProviderIds,Status,PrimaryImageAspectRatio";
 B.items = {}; // id -> item, for the focus line and clicks
 B.keep = (list) => { (list || []).forEach((it) => { B.items[it.Id] = it; }); return list || []; };
-B.isNew = (it) => it.DateCreated && Date.now() - new Date(it.DateCreated) < 7 * 86400000;
+// Arrived today or in the six days before it, counted in whole days as the app does (WatchingOrder.kt)
+B.isNew = (it) => !!it.DateCreated && new Date(it.DateCreated) >= new Date().setHours(0, 0, 0, 0) - 6 * 86400000;
 B.hrefOf = (it) => {
   if (it.Type === "Episode") return `#/show/${it.SeriesId}?ep=${it.Id}`;
   if (it.Type === "Series") return `#/show/${it.Id}`;
@@ -1615,7 +1616,6 @@ B.posterCard = (it, opts) => {
   const src = B.poster(it, B.posterH());
   const blur = src ? B.blurOf(it) : "";
   const pct = opts.progress && ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0;
-  const newCount = it.Type === "Series" && ud.UnplayedItemCount && opts.newCount ? opts.newCount : 0;
   const year = it.ProductionYear ? String(it.ProductionYear) : "";
   return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(it.Name)}">
     <div class="im"${blur ? ` style="background:url('${blur}') center/cover"` : ""}>${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
@@ -1623,7 +1623,6 @@ B.posterCard = (it, opts) => {
       ${ud.Played && !opts.noTick ? `<span class="tick">${I("check")}</span>` : ""}
       ${opts.chip ? `<span class="relchip${opts.chip === "Today" ? " today" : ""}">${esc(opts.chip)}</span>` : ""}
       ${opts.chip ? "" : B.sdTagHtml(B.sdTag(it))}
-      ${newCount ? `<span class="newp">${newCount > 9 ? "9+ NEW" : newCount > 1 ? newCount + " NEW" : "NEW"}</span>` : opts.markNew && B.isNew(it) && !ud.Played ? `<span class="newp">NEW</span>` : ""}
     </div>
     <div class="cap"><span class="nm">${esc(it.Type === "Episode" ? it.SeriesName : it.Name)}</span><small>${esc(opts.sub || year)}</small></div>
   </a>`;
@@ -1650,7 +1649,7 @@ B.keepCard = (it, opts) => {
   const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
   const run = (ep || it).RunTimeTicks;
   const mins = pct && run ? B.minutes(Math.max(0, run - (ud.PlaybackPositionTicks || 0))) : 0;
-  // Better rows (Ben 2026-12-26): a brand new episode says so here (Shows had a second row for them)
+  // Better rows (Ben 2026-12-26): a brand new episode says so here, where it has no row of its own (Anime)
   const fresh = !opts.note && !!ep && B.isNewEp(Object.assign({ Type: "Episode" }, ep));
   const line = opts.note || [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
   return `<a class="poster kw${src ? "" : " nowall"}" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">

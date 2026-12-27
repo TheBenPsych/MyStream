@@ -1187,7 +1187,7 @@ private const val PHONE_WIDE_ACROSS = .74f
 private val PHONE_WIDE_MOST = 300.dp
 
 /** Finish W1: the rows that are wide cards */
-private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEXT_UP)
+private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEW_EPISODES, DoorViewModel.NEXT_UP)
 
 /** The space between two covers in a row */
 private val COVER_GAP = 12.dp

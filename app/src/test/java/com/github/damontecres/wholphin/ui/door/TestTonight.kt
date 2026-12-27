@@ -38,7 +38,7 @@ class TestTonight {
     private fun List<DoorRowData>.shape() = filter { !it.isEmpty }.map { row -> row.title to row.items.map { it.title } }
 
     @Test
-    fun `three rows hold watching, arrived and coming up`() {
+    fun `four rows hold watching, new episodes, arrived and coming up`() {
         val asked = item("Asked", addedDaysAgo = 0)
         val soon = SoonShow(item("Fallout", BaseItemKind.SERIES), 2, 2, today.plusDays(1))
         val rows =
@@ -53,15 +53,18 @@ class TestTonight {
         assertEquals(
             listOf(
                 "Keep watching" to listOf("Severance", "Dune", "The Bear"),
-                "Arrived today" to listOf("Asked", "Dandadan", "Weapons"),
+                "New episodes for you" to listOf("Dandadan"),
+                "Arrived today" to listOf("Asked", "Weapons"),
                 "Coming up" to listOf("Fallout"),
             ),
             rows.shape(),
         )
-        assertEquals("You asked", rows[1].chips[asked.id.toString()])
-        assertEquals("New episode · S2 E4", rows[1].notes[rows[1].items[1].id.toString()])
-        assertEquals("Tomorrow", rows[2].days[soon.show.id.toString()])
-        assertEquals("Season 2, episode 2 · Tomorrow", rows[2].notes[soon.show.id.toString()])
+        val dandadan = rows[1].items[0].id.toString()
+        assertEquals("S2 · E4 · Today", rows[1].chips[dandadan])
+        assertEquals("S2 · E4 · arrived today", rows[1].notes[dandadan])
+        assertEquals("You asked", rows[2].chips[asked.id.toString()])
+        assertEquals("Tomorrow", rows[3].days[soon.show.id.toString()])
+        assertEquals("Season 2, episode 2 · Tomorrow", rows[3].notes[soon.show.id.toString()])
     }
 
     @Test
@@ -80,20 +83,54 @@ class TestTonight {
         assertEquals(16, rows.flatMap { it.items }.distinctBy { it.id }.size)
     }
 
+    private fun watching(
+        partWay: List<BaseItem> = emptyList(),
+        nextUp: List<BaseItem>,
+        withNewEpisodes: Boolean = true,
+    ) = Tonight.rows(
+        partWay = partWay,
+        nextUp = nextUp,
+        newest = emptyList(),
+        asked = emptySet(),
+        soon = emptyList(),
+        today = today,
+        withNewEpisodes = withNewEpisodes,
+    )
+
     @Test
-    fun `a busy day keeps the episodes that did not fit with what you are watching`() {
-        val asked = (1..10).map { item("Asked $it", addedDaysAgo = 0) }
+    fun `new episodes stand newest first for a week and then join keep watching`() {
         val rows =
-            Tonight.rows(
-                partWay = emptyList(),
-                nextUp = listOf(episode("Dandadan", addedDaysAgo = 0)),
-                newest = asked,
-                asked = asked.mapTo(HashSet()) { it.id },
-                soon = emptyList(),
-                today = today,
+            watching(
+                nextUp =
+                    listOf(
+                        episode("Six days", addedDaysAgo = 6),
+                        episode("A week", addedDaysAgo = 7),
+                        episode("Yesterday", addedDaysAgo = 1),
+                    ),
             )
-        assertEquals(listOf("Dandadan"), rows[0].items.map { it.title })
-        assertEquals(10, rows[1].items.size)
+        assertEquals(
+            listOf("Keep watching" to listOf("A week"), "New episodes for you" to listOf("Yesterday", "Six days")),
+            rows.shape(),
+        )
+        assertEquals(listOf("S2 · E4 · Yesterday", "S2 · E4 · Wednesday"), rows[1].items.map { rows[1].chips[it.id.toString()] })
+        assertEquals("S2 · E4 · arrived Wednesday", rows[1].notes[rows[1].items[1].id.toString()])
+    }
+
+    @Test
+    fun `a show you are part way through stays in keep watching only`() {
+        val series = UUID.randomUUID()
+        val rows =
+            watching(
+                partWay = listOf(episode("Severance", series = series)),
+                nextUp = listOf(episode("Severance", addedDaysAgo = 0, series = series)),
+            )
+        assertEquals(listOf("Keep watching" to listOf("Severance")), rows.shape())
+    }
+
+    @Test
+    fun `with the row switched off a new episode stands in keep watching`() {
+        val rows = watching(nextUp = listOf(episode("Dandadan", addedDaysAgo = 0)), withNewEpisodes = false)
+        assertEquals(listOf("Keep watching" to listOf("Dandadan")), rows.shape())
     }
 
     @Test

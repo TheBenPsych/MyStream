@@ -833,7 +833,7 @@
     return out;
   };
   const mangaCard = (c) => `<a class="poster" href="#/mangaask/${enc(c.id)}" title="${esc(c.name)}">
-    <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.name)}</span></div>`}${c.here ? '<span class="newp">On Glowfin</span>' : c.asked ? '<span class="newp">Asked</span>' : ""}</div>
+    <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.name)}</span></div>`}${c.here ? '<span class="relchip">On Glowfin</span>' : c.asked ? '<span class="relchip">Asked</span>' : ""}</div>
     <div class="cap">${esc(c.name)}<small>${esc([c.year, ...mangaScores(c).map((x) => x[1] + " " + x[0])].filter(Boolean).join(" · "))}</small></div></a>`;
   const mangaPill = (r) => ({ k: r.state === "ready" ? "ready" : r.state === "cant" || r.state === "no" ? "cant" : r.state === "waiting" ? "waiting" : "downloading", w: r.words });
   // Your own book or manga asks that aren't here yet, for the Your asks row
