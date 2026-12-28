@@ -31,9 +31,10 @@ class RideRulesTest {
                 ride.stops.all { stop ->
                     stop.walkers.isNotEmpty() &&
                         stop.walkers
+                            .filter { it.trick != Trick.TWIN }
                             .map { it.who }
                             .distinct()
-                            .size == stop.walkers.size
+                            .size == stop.walkers.count { it.trick != Trick.TWIN }
                 },
             )
         }
@@ -42,8 +43,8 @@ class RideRulesTest {
     @Test
     fun `everybody human can always be saved`() {
         // Half a second to see it, and then the doors still have to shut
-        val need = RidePlan.SHUT + .7f
         rides.flatMap { it.stops }.forEach { stop ->
+            val need = stop.shut + .7f
             val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
             stop.walkers.filter { it.monster }.forEach {
                 assertTrue("only ${it.arrives - people} after the last person", it.arrives - people >= need)
@@ -55,7 +56,13 @@ class RideRulesTest {
     @Test
     fun `paths run forward and end at the doors`() {
         rides.flatMap { it.stops }.flatMap { it.walkers }.forEach { walker ->
-            assertTrue(walker.path.toString(), walker.path.zipWithNext().all { (a, b) -> b.time > a.time && b.depth <= a.depth })
+            assertTrue(
+                walker.path.toString(),
+                walker.path.zipWithNext().all { (a, b) ->
+                    b.time > a.time &&
+                        (b.depth <= a.depth || walker.trick == Trick.BACK)
+                },
+            )
             assertEquals(1f, walker.path.last().depth, 0f)
             assertTrue(walker.path.toString(), walker.path.all { it.lane in -1f..1f })
             assertEquals(walker.monster, walker.looks.any { it.second != Look.HUMAN })
@@ -91,6 +98,27 @@ class RideRulesTest {
             val people = stops.flatMap { it.walkers }.map { it.who }
             assertEquals(Tenant.entries.filter { it <= Tenant.SINGER || it in building.staff }.toSet(), people.toSet())
             if (building.staff.isNotEmpty()) assertTrue(people.count { it in building.staff } > people.size / 2)
+        }
+    }
+
+    @Test
+    fun `every trick and every trouble comes by`() {
+        rides.forEach { ride -> assertEquals(Trouble.entries.toSet(), ride.stops.mapNotNull { it.trouble }.toSet()) }
+        val stops = rides.flatMap { it.stops }
+        val tricks =
+            stops
+                .flatMap { it.walkers }
+                .mapNotNull { it.trick }
+                .groupingBy { it }
+                .eachCount()
+        Trick.entries.forEach { assertTrue("$it $tricks", (tricks[it] ?: 0) > rides.size / 5) }
+        assertTrue("some hiding places are empty", stops.count { it.prop != 0 } > tricks.getValue(Trick.INSIDE) * 2)
+        stops.flatMap { it.walkers }.filter { it.disguised }.forEach { assertTrue(!it.monster && it.who.disguise != null) }
+        stops.forEach { stop ->
+            stop.walkers.filter { it.trick == Trick.DARK }.forEach { walker ->
+                assertTrue("in the light it stands still", !stop.dark(walker.path[1].time - .05f) && stop.dark(walker.path[1].time + .05f))
+            }
+            assertTrue(stop.prop == 0 || (stop.prop != stop.hall.side && stop.walkers.none { it.side == stop.prop }))
         }
     }
 

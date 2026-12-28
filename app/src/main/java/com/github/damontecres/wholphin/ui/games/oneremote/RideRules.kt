@@ -112,6 +112,42 @@ internal enum class Building(
     val halls: List<Hall> = Hall.entries.filter { it in looks }
 }
 
+/** What makes somebody human look like a monster for a moment. There is always a clue. */
+internal enum class Disguise { MASK, HELMET, BOXES }
+
+internal val Tenant.disguise: Disguise?
+    get() =
+        when (this) {
+            Tenant.HOOD, Tenant.PATIENT, Tenant.PIANIST, Tenant.COACH, Tenant.CAPTAIN -> Disguise.MASK
+            Tenant.WELDER -> Disguise.HELMET
+            Tenant.NURSE, Tenant.ORDERLY, Tenant.BELLHOP, Tenant.JANITOR, Tenant.STOKER -> Disguise.BOXES
+            else -> null
+        }
+
+/** The ways of a monster that isn't just walking up to the doors */
+internal enum class Trick {
+    /** Along the ceiling, upside down */
+    CEILING,
+
+    /** The same person twice, and only one is real */
+    TWIN,
+
+    /** Only moves while the lights blink off */
+    DARK,
+
+    /** Waits inside something that stands in the hallway */
+    INSIDE,
+
+    /** Crawls behind somebody's legs */
+    LOW,
+
+    /** Stops, goes back into the dark and comes back changed */
+    BACK,
+}
+
+/** What is wrong on a floor. The panel says so before the doors open. */
+internal enum class Trouble { POWER, SMOKE, SPRINKLERS, STICKY }
+
 /** At [time] seconds somebody is this far away (4 = the end of the hallway, 1 = the doors) and this far off the middle */
 internal data class Spot(
     val time: Float,
@@ -128,6 +164,9 @@ internal class Walker(
     /** Comes out of the side door on the left (-1) or right (1) instead of from the end of the hallway */
     val side: Int = 0,
     val way: Way = Way.WALK,
+    val trick: Trick? = null,
+    /** Somebody human in a mask, or behind too many boxes */
+    val disguised: Boolean = false,
 ) {
     val appears: Float get() = path.first().time
 
@@ -135,12 +174,24 @@ internal class Walker(
     val arrives: Float get() = path.last().time
 
     /** 0 = still inside the hole it comes out of, 1 = all of it is in the hallway */
-    fun out(time: Float): Float = if (way == Way.WALK) 1f else ((time - appears) / RidePlan.OUT).coerceIn(0f, 1f)
+    fun out(time: Float): Float = if (way == Way.WALK && trick != Trick.INSIDE) 1f else ((time - appears) / RidePlan.OUT).coerceIn(0f, 1f)
 
     /** From when anybody can see it's a monster */
     val shows: Float get() = maxOf(appears, looks.first { it.second != Look.HUMAN }.first)
 
     fun look(time: Float): Look = looks.last { it.first <= time || it === looks.first() }.second
+
+    /** Whether it gets any closer at this moment */
+    fun moves(time: Float): Boolean {
+        val next = path.indexOfFirst { it.time > time }
+        return next > 0 && path[next].depth != path[next - 1].depth
+    }
+
+    fun with(
+        path: List<Spot> = this.path,
+        trick: Trick? = this.trick,
+        disguised: Boolean = this.disguised,
+    ) = Walker(who, monster, path, looks, side, way, trick, disguised)
 
     fun spot(time: Float): Spot {
         if (time <= appears) return path.first()
@@ -158,8 +209,17 @@ internal class Stop(
     val floor: Int,
     val hall: Hall,
     val walkers: List<Walker>,
+    val trouble: Trouble? = null,
+    /** Something big enough to hide in stands on the left (-1) or right (1). Not every one has something in it. */
+    val prop: Int = 0,
 ) {
     val people: Int get() = walkers.count { !it.monster }
+
+    /** Seconds between pressing OK and the doors being shut */
+    val shut: Float get() = if (trouble == Trouble.STICKY) RidePlan.STICKY else RidePlan.SHUT
+
+    /** The lights go off for a moment, exactly when the one that only moves in the dark moves */
+    fun dark(time: Float): Boolean = walkers.any { it.trick == Trick.DARK && it.moves(time) }
 }
 
 /** Draws up the ride: 15 people over all the stops, easier at the top than near the ground */
@@ -186,9 +246,20 @@ internal class RidePlan(
             .forEach { people[it]++ }
         val floors = (2..TOP - 1).shuffled(random).take(count - 1).sortedDescending()
         val halls = halls(count)
+        // Each kind of trouble once, when everybody knows how it goes
+        val trouble = (CALM until count).shuffled(random).zip(Trouble.entries).toMap()
         return List(count) { i ->
-            Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers(people[i], i / (count - 1f), i == 0, halls[i]))
+            val walkers = walkers(people[i], i / (count - 1f), i == 0, halls[i], trouble[i], i >= CALM - 1)
+            Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers, trouble[i], if (i < CALM - 1) 0 else prop(walkers, halls[i]))
         }
+    }
+
+    private fun prop(
+        walkers: List<Walker>,
+        hall: Hall,
+    ): Int {
+        walkers.firstOrNull { it.trick == Trick.INSIDE }?.let { return if (it.path.first().lane < 0f) -1 else 1 }
+        return if (random.nextInt(4) == 0) free(walkers, hall).randomOrNull(random) ?: 0 else 0
     }
 
     /** Every look comes by before one comes back, and never twice in a row */
@@ -215,13 +286,17 @@ internal class RidePlan(
         hard: Float,
         first: Boolean = false,
         hall: Hall = Hall.AMBER,
+        trouble: Trouble? = null,
+        tricks: Boolean = false,
     ): List<Walker> {
         val cast = cast()
-        val walk = 4.6f - 1.4f * hard
+        // Everybody runs from the water, monsters too
+        val walk = (4.6f - 1.4f * hard) * if (trouble == Trouble.SPRINKLERS) .62f else 1f
         val think = 1.25f - .4f * hard
+        val shut = if (trouble == Trouble.STICKY) STICKY else SHUT
         // Everybody walks at their own speed (Ben: "the speed should vary")
         val pace = { who: Tenant -> walk * who.pace * between(.85f, 1.15f) }
-        val gap = { SHUT + think + between(0f, .3f) }
+        val gap = { shut + think + between(0f, .3f) }
         val out = mutableListOf<Walker>()
         var last = 0f
         var chased = false
@@ -240,6 +315,7 @@ internal class RidePlan(
 
                     else -> hallway(who, start, maxOf(next, start + pace(who)))
                 }
+            if (tricks && who.disguise != null && random.nextInt(10) < 3) out[i] = out[i].with(disguised = true)
             last = out.last().arrives
         }
         // Not every hole has something in it
@@ -263,6 +339,10 @@ internal class RidePlan(
                     through(who, maxOf(last, .8f) + space + between(0f, .8f), space, hall)
                 }
 
+                tricks && random.nextInt(100) < TRICKS -> {
+                    trick(who, out, space, start = pace(who), hall = hall, trouble = trouble)
+                }
+
                 // Right after somebody who runs for their life
                 lead != null && chased && lead.side == 0 && how < 6 -> {
                     val at = lead.arrives + space
@@ -277,7 +357,7 @@ internal class RidePlan(
 
                 // Close behind somebody, so it looks like one person
                 lead != null && lead.side == 0 && how < 6 -> {
-                    shadow(who, lead, lead.arrives + space)
+                    shadow(who, lead, lead.arrives + space, shut)
                 }
 
                 // Looks like the next person, and then it doesn't
@@ -290,7 +370,7 @@ internal class RidePlan(
                 // Stands at the far end, then sprints
                 how < 6 -> {
                     val at = maxOf(last + space, .5f + space + between(.6f, 1.8f))
-                    val run = maxOf(SHUT + .65f, 1.5f - .4f * hard)
+                    val run = maxOf(shut + .7f, 1.5f - .4f * hard)
                     val lane = between(-.5f, .5f)
                     Walker(
                         who,
@@ -316,11 +396,118 @@ internal class RidePlan(
 
     /** Nobody walks across a hole in the floor */
     private fun Walker.around(hall: Hall): Walker =
-        if (hall.broken != Way.FLOOR || side != 0 || way != Way.WALK) {
+        if (hall.broken != Way.FLOOR || side != 0 || way != Way.WALK || trick == Trick.INSIDE) {
             this
         } else {
-            Walker(who, monster, path.map { it.copy(lane = -hall.side * (.22f + abs(it.lane) * .45f)) }, looks)
+            with(path = path.map { it.copy(lane = -hall.side * (.22f + abs(it.lane) * .45f)) })
         }
+
+    /** One of the moves nobody expects. Like everything else it shows itself in time, and after the last person. */
+    private fun trick(
+        who: Tenant,
+        people: List<Walker>,
+        space: Float,
+        /** How long it would take to walk here */
+        start: Float,
+        hall: Hall,
+        trouble: Trouble?,
+    ): Walker {
+        val lead = people.lastOrNull()
+        val last = lead?.arrives ?: 0f
+        val behind = lead != null && lead.side == 0
+        val could =
+            Trick.entries.filter {
+                when (it) {
+                    Trick.TWIN -> behind && !lead.disguised
+                    Trick.LOW -> behind
+                    Trick.DARK -> trouble != Trouble.POWER
+                    Trick.INSIDE -> free(people, hall).isNotEmpty()
+                    else -> true
+                }
+            }
+        val full = listOf(0f to Look.FULL)
+        val lane = between(-.35f, .35f)
+        val soon = last + space
+        return when (val trick = could.random(random)) {
+            Trick.CEILING -> {
+                hallway(who, .2f, maxOf(soon, start), full).with(trick = trick)
+            }
+
+            Trick.TWIN -> {
+                val at = lead!!.arrives + space
+                val beside = if (lead.path.first().lane > 0f) -.45f else .45f
+                val path = lead.path.dropLast(1).map { Spot(it.time + .1f, it.depth, (it.lane + beside).coerceIn(-.9f, .9f)) }
+                Walker(
+                    lead.who,
+                    true,
+                    path + Spot(lead.arrives + .1f, 1.4f, beside) + Spot(at, 1f, beside * .5f),
+                    turning(lead.arrives, if (random.nextBoolean()) Look.FACE else Look.FULL),
+                    trick = trick,
+                )
+            }
+
+            Trick.DARK -> {
+                val at = maxOf(soon, 3.4f)
+                val step = (at - .4f - BLINK) / 3
+                val path =
+                    listOf(4f, 3.1f, 2.2f, 1.5f).flatMapIndexed { i, depth ->
+                        val from = .4f + step * i
+                        listOf(Spot(from, depth, lane), Spot(from + BLINK, listOf(3.1f, 2.2f, 1.5f, 1f)[i], lane))
+                    }
+                Walker(who, true, listOf(Spot(.1f, 4f, lane)) + path, full, trick = trick)
+            }
+
+            Trick.INSIDE -> {
+                val side = free(people, hall).random(random)
+                val at = maxOf(last, .9f) + space + between(.1f, .9f)
+                val from = at - space - OUT * .9f
+                Walker(
+                    who,
+                    true,
+                    listOf(
+                        Spot(from, PROP, side * PROP_LANE),
+                        Spot(from + OUT, PROP, side * PROP_LANE),
+                        Spot(from + OUT + .2f, 1.6f, side * .45f),
+                        Spot(at, 1f, side * abs(lane)),
+                    ),
+                    full,
+                    trick = trick,
+                )
+            }
+
+            Trick.LOW -> {
+                val at = lead!!.arrives + space
+                val path = lead.path.map { Spot(it.time + .12f, minOf(4f, it.depth + .22f), it.lane * (it.depth + .22f) / it.depth) }
+                Walker(who, true, path + Spot(at, 1f, lead.path.last().lane), full, trick = trick)
+            }
+
+            Trick.BACK -> {
+                val run = space + .15f
+                val at = maxOf(soon, 2.9f + run)
+                val takes = at - run - .65f
+                Walker(
+                    who,
+                    true,
+                    listOf(
+                        Spot(.2f, 4f, lane),
+                        Spot(.2f + takes * .5f, 2.3f, lane),
+                        Spot(.2f + takes * .65f, 2.3f, lane),
+                        Spot(.2f + takes, 3.6f, lane),
+                        Spot(at - run, 3.6f, lane),
+                        Spot(at, 1f, -lane),
+                    ),
+                    turning(at - run - .4f, Look.FULL),
+                    trick = trick,
+                )
+            }
+        }
+    }
+
+    /** The sides where nothing is broken and nobody comes out of a door */
+    private fun free(
+        walkers: List<Walker>,
+        hall: Hall,
+    ): List<Int> = listOf(-1, 1).filter { side -> side != hall.side && walkers.none { it.side == side } }
 
     /** Drops out of the ceiling, bursts through what is left of a door, or climbs out of the floor */
     private fun through(
@@ -412,13 +599,14 @@ internal class RidePlan(
         who: Tenant,
         lead: Walker,
         at: Float,
+        shut: Float,
     ): Walker {
         val beside = if (random.nextBoolean()) .16f else -.16f
         val path = lead.path.map { Spot(it.time + .12f, minOf(4f, it.depth + .3f), it.lane * (it.depth + .3f) / it.depth + beside) }
         return Walker(
             who,
             true,
-            path + Spot(at - SHUT - .1f, 1.22f, path.last().lane) + Spot(at, 1f, path.last().lane * .6f),
+            path + Spot(at - shut - .1f, 1.22f, path.last().lane) + Spot(at, 1f, path.last().lane * .6f),
             listOf(0f to Look.FACE, lead.arrives to Look.FULL),
         )
     }
@@ -445,6 +633,22 @@ internal class RidePlan(
 
         /** Seconds between pressing OK and the doors being shut */
         const val SHUT = .45f
+
+        /** The same on a floor where they stick */
+        const val STICKY = .95f
+
+        /** How long the lights are off when they blink */
+        const val BLINK = .32f
+
+        /** Where something to hide in stands */
+        const val PROP = 1.8f
+        const val PROP_LANE = .76f
+
+        /** The first stops are plain ones */
+        private const val CALM = 3
+
+        /** Out of 100 monsters that don't come through something broken, this many do something nobody expects */
+        private const val TRICKS = 60
 
         /** How much sooner the ones who work here have their turn */
         private const val STAFF = .4f
@@ -490,7 +694,7 @@ internal class RideGame(
     val last: Boolean get() = number == stops.lastIndex
 
     /** 0 = wide open, 1 = shut */
-    val doors: Float get() = shutAt?.let { (1 - (it - time) / RidePlan.SHUT).coerceIn(0f, 1f) } ?: 0f
+    val doors: Float get() = shutAt?.let { (1 - (it - time) / stop.shut).coerceIn(0f, 1f) } ?: 0f
 
     fun open() {
         if (step != Step.RIDING) return
@@ -503,7 +707,7 @@ internal class RideGame(
 
     /** OK. A second press changes nothing. */
     fun press() {
-        if (step == Step.HALL && shutAt == null) shutAt = time + RidePlan.SHUT
+        if (step == Step.HALL && shutAt == null) shutAt = time + stop.shut
     }
 
     /** True when somebody got in or the stop is over */

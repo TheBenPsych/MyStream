@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -131,6 +132,9 @@ private fun eased(part: Float): Float = part * part * (3 - 2 * part)
 private val Steps = listOf(1, 0, 2, 0)
 
 private val Lamp = Color(0xFFFF9A3C)
+private val Alarm = Color(0xFFFF2A18)
+private val Fog = Color(0xFF7D8078)
+private val Night = Color(0xFF020304)
 
 /**
  * A picture is a strip of frames: standing, one foot up, the other foot up, and then the turning. Around the feet each
@@ -143,14 +147,18 @@ internal enum class Strip(
     val height: Float,
     val turning: Int,
     val shadow: Float,
+    /** How many frames there are before the turning */
+    val still: Int = 3,
 ) {
     HUMAN(-110f, -505f, 220f, 525f, 0, 70f),
     FACE(-110f, -505f, 220f, 525f, 2, 70f),
     PART(-185f, -600f, 340f, 625f, 2, 70f),
     FULL(-230f, -610f, 460f, 665f, 4, 120f),
+    CRAWLER(-230f, -300f, 460f, 390f, 0, 170f),
+    PROP(-150f, -490f, 300f, 520f, 0, 120f, still = 2),
     ;
 
-    val frames: Int get() = 3 + turning
+    val frames: Int get() = still + turning
 }
 
 private val Look.strip: Strip
@@ -191,6 +199,21 @@ internal fun picture(
     look: Look,
 ): String = "${who.name}_${look.name}".lowercase()
 
+/** What shows somebody who looks like this */
+private fun Walker.picture(look: Look): String =
+    when {
+        trick == Trick.LOW -> "crawler"
+        disguised -> "${who.name}_odd".lowercase()
+        else -> picture(who, look)
+    }
+
+private fun Walker.strip(look: Look): Strip = if (trick == Trick.LOW) Strip.CRAWLER else look.strip
+
+private val Hall.building: Building get() = Building.entries.first { this in it.halls }
+
+/** What stands in a hallway of this building, big enough to hide in */
+private val Building.prop: String get() = "prop_$name".lowercase()
+
 internal val Hall.picture: String get() = "hall_$name".lowercase()
 
 private val Elevator = listOf("door", "slab", "side", "panel")
@@ -200,10 +223,11 @@ private fun picturesFor(stop: Stop): Set<String> =
     buildSet {
         addAll(Elevator)
         add(stop.hall.picture)
+        if (stop.prop != 0) add(stop.hall.building.prop)
         stop.walkers.forEach { walker ->
-            walker.looks.forEach { add(picture(walker.who, it.second)) }
+            walker.looks.forEach { add(walker.picture(it.second)) }
             // It shows in full when it gets in
-            if (walker.monster) add(picture(walker.who, Look.FULL))
+            if (walker.monster) add(walker.picture(Look.FULL))
         }
     }
 
@@ -216,9 +240,10 @@ private class Behind(
     val pictures: Set<String> =
         buildSet {
             add(stop.hall.picture)
+            if (stop.prop != 0) add(stop.hall.building.prop)
             stop.walkers.filter { shutAt != null && it.arrives > shutAt }.forEach { walker ->
-                add(picture(walker.who, walker.look(time)))
-                add(picture(walker.who, walker.looks.last().second))
+                add(walker.picture(walker.look(time)))
+                add(walker.picture(walker.looks.last().second))
             }
         }
 }
@@ -510,6 +535,10 @@ private fun Ride(
                                 if (game.number == 0) Said(null, hint)
                             }
 
+                            Phase.RIDING -> {
+                                game.stop.trouble?.let { Said(null, it.warning) }
+                            }
+
                             else -> {}
                         }
                     }
@@ -554,6 +583,50 @@ private fun Said(
     }
 }
 
+private val Trouble.warning: String
+    get() =
+        when (this) {
+            Trouble.POWER -> "The power is out on this floor"
+            Trouble.SMOKE -> "This floor is full of smoke"
+            Trouble.SPRINKLERS -> "The sprinklers are on, so everybody runs"
+            Trouble.STICKY -> "The doors stick here. They shut slowly, so press early"
+        }
+
+private val Building.hiding: String
+    get() =
+        when (this) {
+            Building.APARTMENTS -> "in the trash bin"
+            Building.HOSPITAL -> "under the sheet"
+            Building.HOTEL -> "in the trunk"
+            Building.SCHOOL -> "in the locker"
+            Building.SHIP -> "in the barrel"
+        }
+
+private val Disguise.clue: String
+    get() =
+        when (this) {
+            Disguise.MASK -> "It was only a paper mask."
+            Disguise.HELMET -> "It was only a welding mask."
+            Disguise.BOXES -> "Somebody human was behind those boxes."
+        }
+
+/** What a monster with a trick did */
+private fun Walker.told(
+    trick: Trick,
+    inside: Boolean,
+    building: Building,
+): String {
+    val name = who.called.replaceFirstChar { it.uppercase() }
+    return when (trick) {
+        Trick.CEILING -> if (inside) "It was on the ceiling the whole time." else "$name was on the ceiling."
+        Trick.TWIN -> if (inside) "There were two of them. That wasn't ${who.called}." else "Only one of them was ${who.called}."
+        Trick.DARK -> "It only moves when the lights are out."
+        Trick.INSIDE -> "It was hiding ${building.hiding}."
+        Trick.LOW -> if (inside) "It crawled in over the floor." else "Something was crawling over the floor."
+        Trick.BACK -> "$name came back changed."
+    }
+}
+
 /** What just happened, in two short lines */
 private fun verdict(game: RideGame): Pair<String, String> {
     val monster = game.stop.walkers.firstOrNull { it.monster }
@@ -570,9 +643,19 @@ private fun verdict(game: RideGame): Pair<String, String> {
             Way.FLOOR -> "came up through the floor"
             else -> null
         }?.let { "${name.replaceFirstChar { c -> c.uppercase() }} $it." }
+    val tricky = monster?.trick?.let { monster.told(it, game.monster != null, game.building) }
+    val odd =
+        game.stop.walkers
+            .lastOrNull { !it.monster }
+            ?.takeIf { it.disguised && game.left == 1 }
+            ?.who
+            ?.disguise
     return when {
+        game.monster != null && tricky != null -> "It got in!" to tricky
         game.monster != null -> "It got in!" to "That wasn't $name anymore."
+        odd != null -> "Too soon!" to "You left $late behind. ${odd.clue}"
         game.left > 0 -> "Too soon!" to "You left $late behind."
+        tricky != null -> (if (game.aboard > 0) "Just in time!" else "Good call!") to tricky
         game.aboard > 0 && monster != null -> "Just in time!" to (through ?: "${name.replaceFirstChar { it.uppercase() }} didn't get in.")
         game.aboard > 0 -> (if (game.aboard > 1) "Both are safe" else "Safe!") to "Nobody else was there."
         through != null -> "Good call!" to through
@@ -695,7 +778,7 @@ private fun DrawScope.elevator(
                 scale(z, z, Offset.Zero)
                 translate(sin(scene.age / 45f) * 4f, 0f)
             }) {
-                body(pictures[picture(monster.who, Look.FULL)], Strip.FULL, Steps[(scene.age / 130f).toInt() % Steps.size])
+                body(pictures[monster.picture(Look.FULL)], monster.strip(Look.FULL), Steps[(scene.age / 130f).toInt() % Steps.size])
             }
         }
     }
@@ -703,6 +786,11 @@ private fun DrawScope.elevator(
     put(side, 0f, 0f, HALL_LEFT, HIGH)
     mirrored { put(side, 0f, 0f, HALL_LEFT, HIGH) }
     put(pictures["panel"], 798f, 142f, 112f, 248f)
+    // Something is wrong on the next floor
+    if (behind != null && game.stop.trouble != null && (scene.age / 350f).toInt() % 2 == 1) {
+        drawCircle(Alarm, 24f, Offset(871f, 272f), alpha = .3f)
+        drawCircle(Alarm, 12f, Offset(871f, 272f))
+    }
 }
 
 private fun DrawScope.hall(
@@ -734,9 +822,23 @@ private fun DrawScope.storey(
         } else {
             WINDOW
         }
+    val tall = stop.hall.building == Building.SCHOOL
+    val smoky = stop.trouble == Trouble.SMOKE
+    var hidden = stop.prop == 0
+    var clear = !smoky
     stop.walkers
         .sortedByDescending { it.spot(time).depth }
         .forEach { walker ->
+            val depth = walker.spot(time).depth
+            // Whatever is inside comes up behind it, or steps out in front of a locker
+            if (!hidden && (depth < RidePlan.PROP || (tall && walker.trick == Trick.INSIDE))) {
+                hidden = true
+                prop(stop, time, pictures)
+            }
+            if (!clear && depth < 1.7f) {
+                clear = true
+                smoke(FarSmoke, time)
+            }
             val place = late.indexOf(walker)
             if (walker.way != Way.WALK) debris(walker, time)
             walker(
@@ -749,9 +851,111 @@ private fun DrawScope.storey(
                 } else {
                     -first
                 },
+                tall,
                 pictures,
             )
         }
+    if (!hidden) prop(stop, time, pictures)
+    if (!clear) smoke(FarSmoke, time)
+    if (smoky) smoke(NearSmoke, time)
+    if (stop.trouble == Trouble.SPRINKLERS) rain(time)
+    val blink = stop.dark(time)
+    if (blink || stop.trouble == Trouble.POWER) dark(stop, time, blink)
+}
+
+/** Something big enough to hide in. It shakes just before something comes out. */
+private fun DrawScope.prop(
+    stop: Stop,
+    time: Float,
+    pictures: Map<String, ImageBitmap>,
+) {
+    val wait = stop.walkers.firstOrNull { it.trick == Trick.INSIDE }?.let { it.appears - time } ?: 9f
+    val z = 1f / RidePlan.PROP
+    val shakes = if (wait > 0f && wait < 1.1f) sin(time * 60f) * 3f else 0f
+    withTransform({
+        translate(WIDE / 2 + stop.prop * RidePlan.PROP_LANE * 250f * z + shakes, 220f + 320f * z)
+        scale(z, z, Offset.Zero)
+    }) {
+        drawOval(Color.Black, Offset(-Strip.PROP.shadow, -14f), Size(Strip.PROP.shadow * 2, 28f), alpha = .5f)
+        body(pictures[stop.hall.building.prop], Strip.PROP, if (wait <= 0f) 1 else 0)
+    }
+}
+
+/** Where a cloud of smoke is, how big it is and how much of it you can't see through */
+private class Cloud(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Float,
+)
+
+private val FarSmoke =
+    listOf(Cloud(330f, 330f, 190f, .8f), Cloud(620f, 300f, 200f, .8f), Cloud(470f, 230f, 170f, .75f), Cloud(480f, 440f, 220f, .7f))
+private val NearSmoke = listOf(Cloud(340f, 520f, 170f, .45f), Cloud(640f, 500f, 160f, .4f))
+
+private fun DrawScope.smoke(
+    clouds: List<Cloud>,
+    time: Float,
+) = clouds.forEachIndexed { i, cloud ->
+    val at = Offset(cloud.x + sin(time * .5f + i * 2f) * 40f, cloud.y)
+    drawCircle(
+        Brush.radialGradient(
+            0f to Fog.copy(alpha = cloud.alpha),
+            .5f to Fog.copy(alpha = cloud.alpha * .7f),
+            1f to Fog.copy(alpha = 0f),
+            center = at,
+            radius = cloud.radius,
+        ),
+        cloud.radius,
+        at,
+    )
+}
+
+private fun DrawScope.rain(time: Float) {
+    for (i in 0 until 60) {
+        val x = 218f + i * 97 % 524
+        val y = (i * 61 + time * 900f) % 560f - 20f
+        drawLine(Color(0xFFCFE6EA), Offset(x, y), Offset(x - 3f, y + 22f + i % 4 * 8), 1.8f, alpha = .4f)
+    }
+}
+
+/** Lights out: for a moment, or with a flashlight that swings from side to side. Their eyes always show. */
+private fun DrawScope.dark(
+    stop: Stop,
+    time: Float,
+    blink: Boolean,
+) {
+    val all = Offset(HALL_LEFT, 0f)
+    if (blink) {
+        drawRect(Night, all, Size(HALL_WIDTH, HIGH), alpha = .93f)
+    } else {
+        drawRect(
+            Brush.radialGradient(
+                .33f to Night.copy(alpha = .1f),
+                1f to Night.copy(alpha = .95f),
+                center = Offset(WIDE / 2 + sin(time * 1.5f) * 150f, HIGH / 2),
+                radius = HIGH / 2,
+            ),
+            all,
+            Size(HALL_WIDTH, HIGH),
+        )
+    }
+    stop.walkers.filter { it.monster && time >= it.shows && time <= it.arrives && it.out(time) == 1f }.forEach { walker ->
+        val spot = walker.spot(time)
+        val z = 1f / spot.depth
+        val y =
+            when (walker.trick) {
+                Trick.CEILING -> 220f + 190f * z
+                Trick.LOW -> 220f + 226f * z
+                else -> 220f - 120f * z
+            }
+        listOf(-14f, 14f).forEach { beside ->
+            val eye = Offset(WIDE / 2 + (spot.lane * 250f + beside) * z, y)
+            drawCircle(Color(0xFFFFD45E), 20f * z, eye, alpha = .12f)
+            drawCircle(Color(0xFFFFD45E), 10f * z, eye, alpha = .3f)
+            drawCircle(Color(0xFFFFF0B0), 5f * z, eye)
+        }
+    }
 }
 
 /** The side door somebody comes out of stands open */
@@ -817,6 +1021,8 @@ private fun DrawScope.walker(
     time: Float,
     /** Where it stands in front of the shut doors, if it came too late */
     window: Float?,
+    /** What it hides in here is as tall as it is */
+    tall: Boolean,
     pictures: Map<String, ImageBitmap>,
 ) {
     val gone = time - walker.arrives
@@ -825,7 +1031,7 @@ private fun DrawScope.walker(
     val spot = walker.spot(time)
     val now = walker.looks.indexOfLast { it.first <= time }.coerceAtLeast(0)
     val look = walker.looks[now].second
-    val strip = look.strip
+    val strip = walker.strip(look)
     // Seconds since it began to look like this. Whoever starts out as a monster doesn't turn.
     val turned = if (now > 0) time - walker.looks[now].first else null
     val ahead = spot.depth - walker.spot(time + .1f).depth
@@ -854,22 +1060,30 @@ private fun DrawScope.walker(
     val out = walker.out(time)
     val landed = time - walker.appears - RidePlan.OUT
     val low = if (walker.way == Way.CEILING && landed >= 0f && landed < .25f) 1f - .22f * sin(landed / .25f * 3.1416f) else 1f
+    val inside = walker.trick == Trick.INSIDE && out < 1f
+    val over = walker.trick == Trick.CEILING
     val lift =
-        when (walker.way) {
-            Way.CEILING -> -600f * (1f - out * out)
-            Way.FLOOR -> 620f * (1f - out) * (1f - out)
+        when {
+            inside -> if (tall) 0f else 420f * (1f - out)
+            walker.way == Way.CEILING -> -600f * (1f - out * out)
+            walker.way == Way.FLOOR -> 620f * (1f - out) * (1f - out)
             else -> 0f
         }
-    val narrow = if (walker.way == Way.FLOOR) .6f + .4f * out else 1f
+    val narrow = if (walker.way == Way.FLOOR || inside) .6f + .4f * out else 1f
     // The near edge of the hole hides the rest of it
     val top = if (walker.way == Way.CEILING && out < 1f) CEILING_EDGE else -HIGH
-    val bottom = if (walker.way == Way.FLOOR && out < 1f) FLOOR_EDGE else HIGH * 2
+    val bottom =
+        when {
+            inside && !tall -> 220f + 260f * z
+            walker.way == Way.FLOOR && out < 1f -> FLOOR_EDGE
+            else -> HIGH * 2
+        }
     clipRect(0f, top, WIDE, bottom) {
         withTransform({
-            translate(WIDE / 2 + lane * 250f * z, 220f + 320f * z)
-            scale(z, z, Offset.Zero)
+            translate(WIDE / 2 + lane * 250f * z, if (over) 220f - 250f * z else 220f + 320f * z)
+            scale(z, if (over) -z else z, Offset.Zero)
         }) {
-            if (out == 1f) {
+            if (out == 1f && !over) {
                 drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
             }
             // A step lifts the body a little
@@ -877,7 +1091,7 @@ private fun DrawScope.walker(
                 translate(shakes, lift + if (step == 1 || step == 2) -7f else 0f)
                 scale(narrow, low, Offset.Zero)
             }) {
-                body(pictures[picture(walker.who, look)], strip, step, max(0f, alpha))
+                body(pictures[walker.picture(look)], strip, step, max(0f, alpha))
             }
         }
     }
