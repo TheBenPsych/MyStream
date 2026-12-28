@@ -213,7 +213,6 @@ internal fun ComingSoon(
         item = menuItem,
         song = null,
         isTv = isTv,
-        onNo = { forYou.no(it.towerKey(), it.title.orEmpty()) },
         onClose = { menuItem = null },
     )
 

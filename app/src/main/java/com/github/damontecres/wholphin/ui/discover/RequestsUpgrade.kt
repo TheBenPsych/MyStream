@@ -268,6 +268,8 @@ fun QuickMenuDialog(
     onInfo: () -> Unit,
     /** Null where there's no list to hide it from (Search) */
     onHide: (() -> Unit)?,
+    /** Admins: hide it for every profile (Ben 2026-12-27). Everyone else's "Hide this" is for their own profile. */
+    onHideForAll: (() -> Unit)? = null,
     /** The show's seasons are being fetched for the season picker (TV panel only; bug batch 1, N4) */
     busy: Boolean = false,
 ) {
@@ -279,11 +281,11 @@ fun QuickMenuDialog(
     val isTv = rememberIsTv()
     // Find it or ask for it (Ben 2026-12-12): a TV gets the panel on the right, in every theme
     if (isTv) {
-        AskSidePanel(item, canAsk, onDismiss, onAsk, onInfo, onHide, busy = busy, cantFind = cantFind)
+        AskSidePanel(item, canAsk, onDismiss, onAsk, onInfo, onHide, onHideForAll, busy = busy, cantFind = cantFind)
         return
     }
     if (com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm || onHide == null) {
-        CalmAskSheet(item, canAsk, onDismiss, onAsk, onInfo, onHide)
+        CalmAskSheet(item, canAsk, onDismiss, onAsk, onInfo, onHide, onHideForAll)
         return
     }
     BasicDialog(onDismissRequest = onDismiss) {
@@ -320,7 +322,10 @@ fun QuickMenuDialog(
                 }
                 Button(onClick = onInfo, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("More info") }
                 onHide?.let { hide ->
-                    Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Hide this") }
+                    Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text(hideWord(onHideForAll)) }
+                }
+                onHideForAll?.let { hide ->
+                    Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("Hide for everyone") }
                 }
             }
         }
@@ -339,6 +344,7 @@ private fun CalmAskSheet(
     onAsk: () -> Unit,
     onInfo: () -> Unit,
     onHide: (() -> Unit)?,
+    onHideForAll: (() -> Unit)?,
 ) {
     // Ben 2026-12-13: Ask for it / More info / Hide this did nothing on phones. The buttons are TV buttons that
     // only hear the remote; the app's own Dialog adds finger taps (touchTaps), the plain Compose one didn't. The
@@ -441,14 +447,22 @@ private fun CalmAskSheet(
                     }
                     onHide?.let { hide ->
                         Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.weight(1f)) {
-                            Text("Hide this")
+                            Text(hideWord(onHideForAll))
                         }
+                    }
+                }
+                onHideForAll?.let { hide ->
+                    Button(onClick = hide, scale = ButtonDefaults.scale(focusedScale = 1f), modifier = Modifier.fillMaxWidth()) {
+                        Text("Hide for everyone")
                     }
                 }
             }
         }
     }
 }
+
+/** An admin picks between hiding it for themselves and for everyone */
+private fun hideWord(forAll: Any?) = if (forAll == null) "Hide this" else "Hide for me"
 
 /** A heading between groups in the request lists */
 @Composable

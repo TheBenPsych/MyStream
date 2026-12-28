@@ -758,7 +758,7 @@ private fun ManageChoices(
                         BenflixChoice("Whose asks", { onOpen(WHO) }, value = picks.who ?: "Everyone"),
                         BenflixChoice("What kind", { onOpen(KIND) }, value = picks.kind ?: "All kinds"),
                         BenflixChoice("Who gets a yes by itself", picks.onAutoYes),
-                        BenflixChoice("Hidden titles", picks.onHidden, note = "What you hid from your picks"),
+                        BenflixChoice("Hidden titles", picks.onHidden, note = "What you hid, for you or for everyone"),
                     ),
                 onDismissRequest = { onOpen(null) },
             )
