@@ -1209,6 +1209,15 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   };
 
   // ---------- keyboard ----------
+  // A held skip key stops at the start or the end until it's let go, so it never runs on into the next episode
+  let skipOn = false;
+  const skipKey = (e, by) => {
+    if (!e.repeat) skipOn = true;
+    if (!skipOn) return;
+    const to = Math.max(0, Math.min(total(), v.currentTime + by));
+    if (to <= 0 || to >= total()) skipOn = false;
+    v.currentTime = to;
+  };
   const keys = (e) => {
     if (e.target.tagName === "INPUT" || $(".shade")) return;
     const k = e.key;
@@ -1229,12 +1238,12 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     // Space pauses when let go quickly, and plays at 2x for as long as it's held
     if (k === " ") { e.preventDefault(); if (!e.repeat && !spaceDown) { spaceDown = true; clearTimeout(holdTimer); holdTimer = setTimeout(holdStart, 400); } return; }
     if (k === "k") { e.preventDefault(); v.paused ? v.play() : v.pause(); return; } // play/pause set how long the controls stay
-    else if (k === "ArrowLeft") { v.currentTime = Math.max(0, v.currentTime - 10); }
-    else if (k === "ArrowRight") { v.currentTime = Math.min(total(), v.currentTime + 10); }
+    else if (k === "ArrowLeft") { skipKey(e, -10); }
+    else if (k === "ArrowRight") { skipKey(e, 10); }
     else if (k === "ArrowUp") { e.preventDefault(); v.muted = false; v.volume = Math.min(1, v.volume + 0.1); B.setWebSetting("volume", v.volume); }
     else if (k === "ArrowDown") { e.preventDefault(); v.volume = Math.max(0, v.volume - 0.1); B.setWebSetting("volume", v.volume); }
-    else if (k === "j") { v.currentTime = Math.max(0, v.currentTime - 10); }
-    else if (k === "l") { v.currentTime = Math.min(total(), v.currentTime + 10); }
+    else if (k === "j") { skipKey(e, -10); }
+    else if (k === "l") { skipKey(e, 10); }
     else if (k === "f" || k === "F") full();
     else if (k === "m" || k === "M") { v.muted = !v.muted; B.toast(v.muted ? "Sound off (M turns it back on)" : "Sound on"); }
     else if (k === "s" || k === "S" || k === "c" || k === "C") toggleSubs();
