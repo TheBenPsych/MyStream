@@ -89,6 +89,10 @@ object BenflixColors {
 
     /** Live TV: see-through cards that take the page's colour, quieter ones for later shows, and the line for how far along */
     val LiveCard = Color(0x17FFFFFF)
+
+    /** Behind a channel's logo where a show has no picture; the light one is for logos with dark letters */
+    val LiveSpot = Color(0xFF22252F)
+    val LiveSpotLight = Color(0xFFE6E8EF)
     val LiveCardLater = Color(0x0BFFFFFF)
     val LiveTrack = Color(0x38FFFFFF)
     val LiveTrackOnLight = Color(0x22000000)

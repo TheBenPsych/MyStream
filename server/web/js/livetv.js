@@ -83,9 +83,10 @@ const logo = (c, h) => (c.ImageTags && c.ImageTags.Primary ? B.img(c.Id, "Primar
 // Easier-to-see logos (2026-11-18): logos sit on white plates, but some stations (Bloomberg, CBS...)
 // send a white logo with a see-through background that vanished on white. Look at each logo once and
 // give the white ones a dark slate plate instead. Answers are remembered by picture address.
-const lightLogos = new Map();
+const logoTones = new Map();
 const LOGO_SPOTS = ".chcard .im img, .sideguide img, #pl .topline img.chlogo, .lv-pic img.logo";
-const isLightLogo = (img) => {
+// "light": mostly white marks, "dark": mostly near-black marks, both on a see-through background; "" = anything else
+const logoTone = (img) => {
   try {
     const w = 48, h = Math.max(1, Math.round(48 * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
     const cv = document.createElement("canvas");
@@ -93,12 +94,17 @@ const isLightLogo = (img) => {
     const cx = cv.getContext("2d", { willReadFrequently: true });
     cx.drawImage(img, 0, 0, w, h);
     const d = cx.getImageData(0, 0, w, h).data;
-    let solid = 0, light = 0;
+    let solid = 0, light = 0, dark = 0;
     for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] > 140) { solid++; if (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114 > 205000) light++; }
+      if (d[i + 3] <= 140) continue;
+      const seen = d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114;
+      solid++;
+      if (seen > 205000) light++;
+      if (seen < 70000) dark++;
     }
-    return solid > 0 && solid < (d.length / 4) * 0.92 && light > solid * 0.55;
-  } catch (e) { return false; }
+    if (!solid || solid >= (d.length / 4) * 0.92) return "";
+    return light > solid * 0.55 ? "light" : dark > solid * 0.4 ? "dark" : "";
+  } catch (e) { return ""; }
 };
 // V30 (Ben 2026-12-15): the logos come straight from Jellyfin, another address than this page, and a browser won't
 // let a page look at the dots of such a picture unless it was asked for with crossorigin (Jellyfin allows it). Without
@@ -114,17 +120,19 @@ document.addEventListener("error", (e) => {
 document.addEventListener("load", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.matches(LOGO_SPOTS)) return;
-  if (!lightLogos.has(img.src)) lightLogos.set(img.src, isLightLogo(img));
-  img.classList.toggle("lightlogo", lightLogos.get(img.src));
+  if (!logoTones.has(img.src)) logoTones.set(img.src, logoTone(img));
+  img.classList.toggle("lightlogo", logoTones.get(img.src) === "light");
+  img.classList.toggle("darklogo", logoTones.get(img.src) === "dark");
 }, true);
-// A show's picture always shows whole (Ben 2026-12-28: heads and logos were cut off). The place for it is as wide as most
-// of them; a squarer or an upright one stands whole in the middle, and a wide one on a movie's card gets a wide place.
-document.addEventListener("load", (e) => {
+// A picture that can't be had makes room for the channel's logo
+document.addEventListener("error", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.matches(".lv-pic img:not(.logo)")) return;
-  const shape = img.naturalWidth / (img.naturalHeight || 1);
-  if (img.closest(".cov")) img.parentElement.classList.toggle("wide", shape > 1.1);
-  else img.classList.toggle("whole", false);
+  const src = img.dataset.logo;
+  if (!src) return img.remove();
+  img.className = "logo";
+  img.crossOrigin = "anonymous";
+  img.src = src;
 }, true);
 const chCard = (c) => {
   const p = nowOn(c);
@@ -217,10 +225,11 @@ const liveReason = (kind, { c, p, k }) => {
   return `${left} left.${next ? ` ${tvShow(next) === tvShow(p) ? "Another one" : "The next show"} starts at ${B.clock(new Date(next.StartDate))}.` : ""}`;
 };
 const tvPic = (p, o) => (p && p.Id && p.ImageTags && p.ImageTags.Primary ? B.img(p.Id, "Primary", Object.assign({ tag: p.ImageTags.Primary }, o)) : "");
-// The show's own picture; without one the channel's logo on a quiet plain ground
+// The show's own picture fills one wide spot, the same for every show (Ben 2026-12-28: "Build it", no bars beside it);
+// without one it holds the channel's logo. src = an upright cover of a title you know from Glowfin.
 const tvPicture = (c, p, src) => {
-  const own = src || tvPic(p, { w: 420 });
-  return `<span class="lv-pic">${own ? `<img src="${esc(own)}" alt="" loading="lazy">` : logo(c, 120) ? `<img class="logo" crossorigin="anonymous" src="${logo(c, 120)}" alt="" loading="lazy">` : ""}</span>`;
+  const own = src || tvPic(p, { w: 420 }), plain = logo(c, 120);
+  return `<span class="lv-pic${src ? " up" : ""}">${own ? `<img src="${esc(own)}" data-logo="${esc(plain)}" alt="" loading="lazy">` : plain ? `<img class="logo" crossorigin="anonymous" src="${esc(plain)}" alt="" loading="lazy">` : ""}</span>`;
 };
 const tvBar = (p) => `<i class="lv-bar"><b style="width:${Math.round(Math.max(0, Math.min(1, (Date.now() - tvStart(p)) / (tvEnd(p) - tvStart(p)))) * 100)}%"></b></i>`;
 const tvLeftWords = (p) => (!p ? "On all day" : tvEnd(p) <= Date.now() ? "Just ended" : tvLeft(p));
@@ -307,7 +316,7 @@ const liveNow = async ({ nav, prefs, fresh, bare, shown }) => {
     const { c, p, k } = x, id = `${kind}|${c.Id}`;
     cards[id] = [kind, x];
     const start = `<a class="lvc ${kind === "movies" || kind === "known" ? "cov" : ""}" href="#/watch/${esc(c.Id)}" data-id="${esc(c.Id)}" data-p="${esc((p && p.Id) || "")}" data-lv="${esc(id)}">`;
-    if (kind === "movies") return `${start}${tvPicture(c, p, tvPic(p, { h: 320 }))}<span class="say"><b>${esc(tvShow(p))}</b><small>${tvLater(p) ? "Starts" : "Started"} ${esc(B.clock(new Date(p.StartDate)))}</small><small>Ends ${esc(B.clock(new Date(p.EndDate)))}</small></span></a>`;
+    if (kind === "movies") return `${start}${tvPicture(c, p)}<span class="say"><b>${esc(tvShow(p))}</b><small>${tvLater(p) ? "Starts" : "Started"} ${esc(B.clock(new Date(p.StartDate)))}</small><small>Ends ${esc(B.clock(new Date(p.EndDate)))}</small></span></a>`;
     if (kind === "known") return `${start}${tvPicture(c, p, B.img(k.id, "Primary", { h: 320 }))}<span class="say"><b>${esc(tvShow(p))}</b><small>${esc(c.Name)}</small><small>${esc(tvLeftWords(p))}</small></span></a>`;
     return `${start}<small>${esc(p ? c.Name : `channel ${c.ChannelNumber || ""}`)}</small><b>${esc(p ? tvShow(p) : c.Name)}</b><small class="end">${esc(tvLeftWords(p))}</small>${p ? tvBar(p) : ""}</a>`;
   };

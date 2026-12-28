@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -66,7 +64,6 @@ import com.github.damontecres.wholphin.ui.music.MusicRowName
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.TapAgainTop
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
-import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Glowfin
@@ -450,10 +447,10 @@ private fun OnNowTile(
     lit: Boolean,
 ) {
     Row(Modifier.fillMaxSize()) {
-        LivePicture(schedule, program, logo = 44.dp, modifier = Modifier.fillMaxHeight().aspectRatio(PICTURE_SHAPE))
+        LivePicture(schedule, program, Modifier.padding(7.dp).fillMaxHeight())
         Column(
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 7.dp, end = 14.dp),
         ) {
             NameLine(if (program.noGuide) "Live" else program.showName(), lines = 2)
             QuietLine(leftWords(program, now), Modifier.padding(top = 3.dp))
@@ -650,13 +647,7 @@ private fun PhoneChannel(
             LivePicture(
                 schedule,
                 on,
-                logo = 44.dp,
-                modifier =
-                    Modifier
-                        .padding(start = 12.dp)
-                        .width(PHONE_PICTURE)
-                        .aspectRatio(PICTURE_SHAPE)
-                        .clip(BenflixShapes.Small),
+                Modifier.padding(start = 12.dp).width(PHONE_PICTURE),
             )
             Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
@@ -755,7 +746,6 @@ private object WholeLines : BringIntoViewSpec {
 private const val LINES = 4
 private const val NOW_SHARE = 348f
 private const val LATER_SHARE = 160f
-private const val PICTURE_SHAPE = 16f / 9f
 private val CHANNEL_WIDE = 146.dp
 private val COLUMN_GAP = 10.dp
 private val LINE_GAP = 6.dp

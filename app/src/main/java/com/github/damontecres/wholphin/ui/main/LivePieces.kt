@@ -2,8 +2,8 @@ package com.github.damontecres.wholphin.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -12,14 +12,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.github.damontecres.wholphin.services.ChannelProgram
 import com.github.damontecres.wholphin.services.ChannelSchedule
 import com.github.damontecres.wholphin.services.LiveCard
@@ -114,53 +119,77 @@ internal fun ChannelProgram.hasPicture(): Boolean {
     return tags.containsKey(ImageType.PRIMARY)
 }
 
-/** The show's own picture; without one, the channel's logo on a quiet plain ground */
+/**
+ * The show's own picture. It fills one wide spot, the same for every show (Ben 2026-12-28: "Build it", no bars beside it);
+ * without one the spot holds the channel's logo.
+ */
 @Composable
 internal fun LivePicture(
     schedule: ChannelSchedule,
     program: ChannelProgram,
-    logo: Dp,
     modifier: Modifier = Modifier,
-    /** Its width for each 1 of height, once it's here */
-    onShape: (Float) -> Unit = {},
 ) {
     val images = LocalImageUrlService.current
-    // Always the whole picture (Ben 2026-12-28: heads and logos were cut off): one that has another shape than its place
-    // stands in the middle of it
-    var whole by remember(program.item.id) { mutableStateOf(false) }
     var plain by remember(program.item.id) { mutableStateOf(!program.hasPicture()) }
-    Box(modifier.background(BenflixColors.Raised), contentAlignment = Alignment.Center) {
-        if (plain) {
-            ChannelLogo(schedule, size = logo, wide = true)
-        } else {
-            AsyncImage(
-                model =
-                    remember(program.item.id) {
-                        images.getItemImageUrl(
-                            itemId = program.item.id,
-                            imageType = ImageType.PRIMARY,
-                            fillWidth = PICTURE_PIXELS_WIDE,
-                            fillHeight = PICTURE_PIXELS_TALL,
-                        )
-                    },
-                contentDescription = null,
-                contentScale = if (whole) ContentScale.Fit else ContentScale.Crop,
-                onSuccess = {
-                    val shape =
-                        it.result.image.width
-                            .toFloat() /
-                            it.result.image.height
-                                .coerceAtLeast(1)
-                    whole = shape !in NEARLY_WIDE
-                    onShape(shape)
+    val place = modifier.aspectRatio(PICTURE_SHAPE).clip(BenflixShapes.Small)
+    if (plain) {
+        LogoSpot(schedule, place)
+        return
+    }
+    AsyncImage(
+        model =
+            remember(program.item.id) {
+                images.getItemImageUrl(
+                    itemId = program.item.id,
+                    imageType = ImageType.PRIMARY,
+                    fillWidth = PICTURE_PIXELS_WIDE,
+                    fillHeight = PICTURE_PIXELS_TALL,
+                )
+            },
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        // The odd square picture loses its foot, not the heads
+        alignment = HeadsStay,
+        onError = {
+            noPicture += program.item.id
+            plain = true
+        },
+        modifier = place.background(BenflixColors.LiveSpot),
+    )
+}
+
+/** The channel's logo on a quiet spot; a light spot for a logo with dark letters */
+@Composable
+private fun LogoSpot(
+    schedule: ChannelSchedule,
+    modifier: Modifier,
+) {
+    val images = LocalImageUrlService.current
+    val context = LocalContext.current
+    val id = schedule.live.id
+    val url = remember(id) { images.getItemImageUrl(itemId = id, imageType = ImageType.PRIMARY, maxWidth = 300) }
+    var dark by remember(url) { mutableStateOf(url?.let { LogoTone.knownDark[it] } ?: false) }
+    Box(
+        modifier.background(if (dark) BenflixColors.LiveSpotLight else BenflixColors.LiveSpot),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            // (a software picture, so its colours can be read; logos are tiny)
+            model =
+                remember(url) {
+                    ImageRequest
+                        .Builder(context)
+                        .data(url)
+                        .allowHardware(false)
+                        .build()
                 },
-                onError = {
-                    noPicture += program.item.id
-                    plain = true
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                if (url != null) dark = LogoTone.knownDark.getOrPut(url) { LogoTone.isDarkLogo { state.result.image.toBitmap() } }
+            },
+            modifier = Modifier.fillMaxWidth(.68f).fillMaxHeight(.62f),
+        )
     }
 }
 
@@ -253,7 +282,7 @@ internal fun liveReason(
 
 private const val HARDLY_MISSED = 7
 
-/** Shapes close enough to 16:9 to fill its place */
-private val NEARLY_WIDE = 1.6f..2f
-private const val PICTURE_PIXELS_WIDE = 320
+private const val PICTURE_SHAPE = 16f / 9f
+private const val PICTURE_PIXELS_WIDE = 384
 private const val PICTURE_PIXELS_TALL = 216
+private val HeadsStay = BiasAlignment(0f, -.6f)
