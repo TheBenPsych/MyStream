@@ -23,8 +23,8 @@ object ChannelPrefs {
     private const val EVERY = "every"
     private const val RECENT_MAX = 10
     private const val COUNT = "count_"
-    private const val DECLINED = "declined"
-    private const val SUGGEST_AFTER = 3
+    private const val COUNTS = "counts"
+    private const val COUNTS_SAVED = 40
     private const val LIVE_KEY = "live:"
 
     @Volatile private var prefs: SharedPreferences? = null
@@ -36,6 +36,11 @@ object ChannelPrefs {
 
     /** Newest first */
     val recent: StateFlow<List<String>> = _recent
+
+    private val _counts = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** How often each channel was watched, by its key */
+    val counts: StateFlow<Map<String, Int>> = _counts
 
     private val _hidden = MutableStateFlow<Set<String>>(emptySet())
 
@@ -102,6 +107,7 @@ object ChannelPrefs {
         _favourites.value = read(p, FAVOURITES).filter { it.startsWith(LIVE_KEY) }
         _recent.value = read(p, RECENT).filter { it.startsWith(LIVE_KEY) }
         _hidden.value = read(p, HIDDEN).toSet()
+        _counts.value = readCounts(p)
         _everyTime.value = read(p, EVERY).toSet()
         val now = System.currentTimeMillis()
         _reminders.value = read(p, REMINDERS).mapNotNull { ChannelReminder.decode(it) }.filter { it.startMs > now - REMINDER_KEEP_MS }
@@ -132,24 +138,13 @@ object ChannelPrefs {
     fun addRecent(key: String) {
         _recent.value = (listOf(key) + _recent.value.filter { it != key }).take(RECENT_MAX)
         save(RECENT, _recent.value)
-        prefs?.let { p -> p.edit().putInt(COUNT + key, p.getInt(COUNT + key, 0) + 1).apply() }
     }
 
-    /**
-     * Approved Live TV "suggest" tile: a channel watched 3 or more times that isn't a favourite yet
-     * (and the person didn't say "No thanks" to). Null when there's nothing to suggest.
-     */
-    fun suggestion(recent: List<String>): String? {
-        val p = prefs ?: return null
-        val declined = read(p, DECLINED).toSet()
-        return recent.firstOrNull { key ->
-            key !in _favourites.value && key !in declined && p.getInt(COUNT + key, 0) >= SUGGEST_AFTER
-        }
-    }
-
-    fun declineSuggestion(key: String) {
-        val p = prefs ?: return
-        save(DECLINED, (read(p, DECLINED) + key).distinct().takeLast(50))
+    /** Watched for a while (not flipped past): counts for Your channels on Live TV's first page */
+    fun addWatched(key: String) {
+        val count = (_counts.value[key] ?: 0) + 1
+        _counts.value = _counts.value + (key to count)
+        prefs?.edit()?.putInt(COUNT + key, count)?.apply()
     }
 
     fun setHidden(
@@ -166,6 +161,15 @@ object ChannelPrefs {
             .put(FAVOURITES, JSONArray(_favourites.value))
             .put(RECENT, JSONArray(_recent.value))
             .put(HIDDEN, JSONArray(_hidden.value.toList().sorted()))
+            .put(
+                COUNTS,
+                JSONObject().apply {
+                    _counts.value.entries
+                        .sortedByDescending { it.value }
+                        .take(COUNTS_SAVED)
+                        .forEach { put(it.key, it.value) }
+                },
+            )
 
     /**
      * The browser used to save a channel by its plain name ("CNN") while the app saves "live:cnn", so neither saw the
@@ -194,12 +198,32 @@ object ChannelPrefs {
                 _hidden.value = it.strings().toSet()
                 save(HIDDEN, _hidden.value.toList())
             }
+            // Someone else's picks may still be here, so what's on the account takes their place
+            json.optJSONObject(COUNTS)?.let { saved ->
+                val counts =
+                    saved
+                        .keys()
+                        .asSequence()
+                        .associateWith { saved.optInt(it) }
+                        .filterValues { it > 0 }
+                prefs?.edit()?.apply {
+                    _counts.value.keys.forEach { remove(COUNT + it) }
+                    counts.forEach { (key, count) -> putInt(COUNT + key, count) }
+                    apply()
+                }
+                _counts.value = counts
+            }
         } catch (ex: Exception) {
             Timber.w(ex, "Could not read saved channel picks")
         }
     }
 
     private fun JSONArray.strings(): List<String> = (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotEmpty() } }
+
+    private fun readCounts(p: SharedPreferences): Map<String, Int> =
+        p.all.entries
+            .mapNotNull { (name, value) -> (value as? Int)?.takeIf { name.startsWith(COUNT) }?.let { name.removePrefix(COUNT) to it } }
+            .toMap()
 
     private fun read(
         p: SharedPreferences,
@@ -239,6 +263,3 @@ data class ChannelReminder(
 
 /** Old reminders are forgotten 10 minutes after their show started */
 private const val REMINDER_KEEP_MS = 10 * 60_000L
-
-/** The show's name for an episode, else the title (the same name the guide shows) */
-private fun ChannelProgram.showName(): String = item.data.seriesName ?: item.title.orEmpty()

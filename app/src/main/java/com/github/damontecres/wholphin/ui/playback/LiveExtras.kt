@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -30,9 +32,17 @@ import androidx.media3.common.Player
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.services.ChannelSession
 import com.github.damontecres.wholphin.services.GameLibraryClient
+import com.github.damontecres.wholphin.services.LiveMatch
+import com.github.damontecres.wholphin.services.LiveTitles
+import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.services.SleepTimer
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.components.BenflixNotices
+import com.github.damontecres.wholphin.ui.main.clock
+import com.github.damontecres.wholphin.ui.main.icon
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -47,6 +57,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import timber.log.Timber
+import java.util.UUID
 import javax.inject.Inject
 
 /** Benflix "This channel is broken": tells Tower, whose nightly channel check swaps it for a working one */
@@ -56,7 +67,20 @@ class LiveExtrasViewModel
     constructor(
         @param:ApplicationContext private val context: Context,
         private val helper: GameLibraryClient,
+        private val titles: LiveTitles,
     ) : ViewModel() {
+        /** Does Glowfin have what's on (or can it be asked for)? */
+        internal suspend fun match(channel: UUID?): LiveMatch? {
+            val schedule = ChannelSession.lineup.firstOrNull { it.live.id == channel } ?: return null
+            val on = schedule.programAt(System.currentTimeMillis()) ?: return null
+            return titles.find(schedule, on)
+        }
+
+        internal fun open(
+            match: LiveMatch,
+            navigation: NavigationManager,
+        ) = titles.open(match, navigation, leavePlayer = true)
+
         private val reported = mutableSetOf<String>()
 
         fun reportBroken(
@@ -97,6 +121,8 @@ class LiveExtrasViewModel
  * Benflix extras while watching a live channel:
  * - "Pause live TV": after a pause, a "Behind live" tag; Back (or tapping the tag) jumps back to live
  * - "This channel is broken": a button while the player bar shows
+ * - Watch from the start (or Ask for it), Back to the last channel, and the sleep timer on fireplace, rain and music
+ *   channels (Ben 2026-12-28, "Build it with all four")
  */
 @Composable
 fun LiveExtras(
@@ -106,6 +132,10 @@ fun LiveExtras(
     channelName: String?,
     channelNumber: String?,
     streamUrl: String?,
+    channelId: UUID?,
+    navigationManager: NavigationManager,
+    /** Keeps the buttons up: they came up, or the remote is moving over them */
+    onStay: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LiveExtrasViewModel = hiltViewModel(),
 ) {
@@ -133,34 +163,93 @@ fun LiveExtras(
     }
     // Back while behind live catches up first; the next Back leaves as usual
     BackHandler(behind && !controlsVisible) { jumpToLive() }
+    // Looked up when the buttons come up, so watching alone asks nothing. A new show gets a new answer.
+    var match by remember(channelId) { mutableStateOf<LiveMatch?>(null) }
+    LaunchedEffect(controlsVisible, channelId) { if (controlsVisible) match = viewModel.match(channelId) }
+    LaunchedEffect(controlsVisible) { if (controlsVisible) onStay() }
+    val sleep by ChannelSession.sleep.collectAsState()
+    SleepWatch(sleep, navigationManager)
     Column(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.padding(24.dp),
+        modifier =
+            modifier
+                .padding(24.dp)
+                .onPreviewKeyEvent {
+                    onStay()
+                    false
+                },
     ) {
         if (behind) {
             Pill(
                 text = "Behind live · ${behindWords(behindMs)} · Jump to live",
-                strong = true,
+                icon = null,
                 onClick = jumpToLive,
             )
         }
         if (controlsVisible) {
+            match?.let { found ->
+                Pill(
+                    text = if (found is LiveMatch.Have) "Watch from the start, no ads" else "Ask for it",
+                    icon = found.icon(),
+                    onClick = { viewModel.open(found, navigationManager) },
+                )
+            }
+            val before = remember(channelId) { if (ChannelSession.isWatching(channelId)) ChannelSession.previous() else null }
+            before?.let {
+                Pill(
+                    text = "Back to ${it.title}",
+                    icon = BenflixIcon.REFRESH,
+                    onClick = { ChannelSession.tune(navigationManager, it, replacePlayer = true) },
+                )
+            }
+            if (ChannelSession.isBackground(channelId) || sleep != null) {
+                Pill(
+                    text = sleep?.let { "Turns off at ${clock(it.at)}" } ?: "Sleep timer",
+                    icon = BenflixIcon.MOON,
+                    onClick = { ChannelSession.nextSleep() },
+                )
+            }
             Pill(
                 text = "This channel is broken",
-                strong = false,
                 onClick = { viewModel.reportBroken(channelName, channelNumber, streamUrl) },
             )
         }
     }
 }
 
+/** Counts down to the sleep timer: a card a minute before, so whoever is still awake can keep it on, then the channel closes */
+@Composable
+private fun SleepWatch(
+    sleep: SleepTimer?,
+    navigationManager: NavigationManager,
+) {
+    LaunchedEffect(sleep) {
+        if (sleep == null) return@LaunchedEffect
+        delay((sleep.at - SLEEP_WARN_MS - System.currentTimeMillis()).coerceAtLeast(0L))
+        BenflixNotices.card(
+            BenflixNotices.Card(
+                id = SLEEP_CARD,
+                title = "Turning off in 1 minute",
+                line = "Press OK to keep it on",
+                whilePlaying = true,
+                onOpen = { ChannelSession.stopSleep() },
+            ),
+        )
+        delay((sleep.at - System.currentTimeMillis()).coerceAtLeast(0L))
+        ChannelSession.stopWatching()
+        navigationManager.goBack()
+    }
+}
+
+/** [icon]: null for the pill that says you're behind live */
 @Composable
 private fun Pill(
     text: String,
-    strong: Boolean,
     onClick: () -> Unit,
+    icon: BenflixIcon? = BenflixIcon.WARNING,
 ) {
+    val strong = icon == null
     val calm = GlowfinTheme.calm
     Surface(
         onClick = onClick,
@@ -187,10 +276,10 @@ private fun Pill(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                if (strong) {
+                if (icon == null) {
                     Box(Modifier.size(8.dp).background(Glowfin.Dim, CircleShape))
                 } else {
-                    BenflixIconImage(BenflixIcon.WARNING, color = LocalContentColor.current, size = 16.dp)
+                    BenflixIconImage(icon, color = LocalContentColor.current, size = 16.dp)
                 }
                 Text(text = text, fontSize = BenflixType.Before.small, fontWeight = FontWeight.Medium)
             }
@@ -215,3 +304,6 @@ private const val BEHIND_AFTER_MS = 20_000L
 
 /** When a stream doesn't say how far from the edge it plays */
 private const val DEFAULT_TARGET_MS = 10_000L
+
+private const val SLEEP_WARN_MS = 60_000L
+private const val SLEEP_CARD = "live-sleep"

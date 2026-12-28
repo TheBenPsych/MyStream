@@ -51,9 +51,9 @@
     ];
     // Ben 2026-11-18: the same places as the Live TV tabs
     const live = [
-      ["Guide", "cal", "#/live", () => location.hash === "#/live"],
-      ["Favourites", "star", "#/live?v=fav", () => has("v") === "fav"],
-      ["Recently watched", "restart", "#/live?v=recent", () => has("v") === "recent"],
+      ["On now", "live", "#/live", () => location.hash === "#/live"],
+      ["Guide", "cal", "#/live?v=guide", () => has("v") === "guide"],
+      ["All channels", "list", "#/live?v=all", () => has("v") === "all"],
     ];
     // Glowfin G1: the same places as the Games tabs
     const games = [

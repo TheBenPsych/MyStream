@@ -445,9 +445,6 @@ pre.log { background: #08090c; border: 1px solid var(--line); border-radius: var
 textarea.field { min-height: 90px; resize: vertical; }
 
 /* ---------- live tv ---------- */
-.guide { padding: 0 var(--gutter) 60px; }
-.guide .ghead { display: grid; grid-template-columns: 230px minmax(0, 1fr); }
-.guide .ghead { position: sticky; top: var(--bar); z-index: 10; background: var(--tray); padding: 8px 0; color: var(--ink3); font-size: var(--fs-2); font-weight: 700; }
 .chcard { flex: none; width: 210px; border: 0; padding: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .chcard .im { aspect-ratio: 16/9; border-radius: var(--r); background: var(--pg2); display: grid; place-items: center; overflow: hidden; }
 .chcard .im img { max-width: 70%; max-height: 60%; object-fit: contain; }
@@ -579,8 +576,6 @@ textarea.field { min-height: 90px; resize: vertical; }
   .player .topline, .player .controls { padding: 0 16px; }
   .player .pcorner { right: 16px; left: 16px; }
   .player .upnext { width: 100%; }
-  .guide .ghead { grid-template-columns: minmax(0, 1fr); }
-  .guide .ghead .times { display: none; }
   .item { flex-wrap: wrap; }
   .item .acts { width: 100%; justify-content: flex-start; padding-left: 24px; }
   .bigweek { font-size: 48px; }
@@ -2001,14 +1996,6 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 .gridbar .chip { background: var(--pg3); border-color: var(--pg3); color: var(--ink2); }
 .gridbar .chip.on { background: var(--glow); border-color: transparent; color: #fff; }
 .gridbar .chip:hover, .gridbar .chip:focus-visible { box-shadow: var(--glowring); color: var(--ink); }
-.guide.nn .ghead { display: grid; grid-template-columns: 110px minmax(0, 1.3fr) minmax(0, 1fr); }
-.nnrow { display: grid; grid-template-columns: 110px minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 52px; border-radius: var(--r-c); color: var(--ink); text-decoration: none; }
-.nnrow:hover, .nnrow:focus-visible { background: var(--pg4); box-shadow: inset 0 0 0 2px var(--aqua); outline: none; }
-.nnrow .nnch { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.nnrow img { width: 42px; height: 28px; object-fit: contain; background: #fff; border-radius: var(--r-s); padding: 2px; flex: none; }
-.nnrow .num { color: var(--ink2); font-size: var(--fs-2); font-weight: 700; }
-.nnrow .nnnow { font-weight: 600; font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nnrow .nnnext { color: var(--ink2); font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Glowfin Music (M1, Ben 2026-11-18) ----------
    Tabs along the top like Movies (For you, Albums, Artists, Playlists, Songs). For you: a top area about the card
@@ -2156,15 +2143,10 @@ html.calm:not(.kids) .split nav a.wi.on::after { left: calc(14px + 1.2em + 12px)
 /* Easier-to-see Live TV logos (2026-11-18): bigger plates everywhere, and white logos (spotted by
    livetv.js) get a dark slate plate so they don't vanish on white */
 .chcard .im img { max-width: 64%; max-height: 62%; padding: 6px; }
-.guide .ghead { grid-template-columns: 270px minmax(0, 1fr); }
-.guide.nn .ghead, .nnrow { grid-template-columns: 132px minmax(0, 1.3fr) minmax(0, 1fr); }
-.nnrow { min-height: 60px; }
-.nnrow img { width: 66px; height: 44px; padding: 3px; border-radius: var(--r-s); }
 .sideguide img { width: 72px; height: 48px; background: #fff; border-radius: var(--r-s); padding: 3px; }
 #pl .topline img.chlogo { height: 56px; width: 84px; object-fit: contain; background: #fff; border-radius: var(--r-c); padding: 5px; flex: none; }
-.chcard .im img.lightlogo, .nnrow img.lightlogo, .sideguide img.lightlogo, #pl .topline img.chlogo.lightlogo { background: #3A4064; }
+.chcard .im img.lightlogo, .sideguide img.lightlogo, #pl .topline img.chlogo.lightlogo { background: #3A4064; }
 @media (max-width: 600px) {
-  .guide .ghead { grid-template-columns: minmax(0, 1fr); }
 }
 /* Ben 2026-11-18: no dark fade across the very top on pages that show a picture (Home / For you pages, movie and show
    pages). The picture runs right to the top; the clock and top words get a soft shadow so they still read. */
@@ -3239,9 +3221,6 @@ html.calm:not(.kids) .poster:focus-visible .im, html.calm:not(.kids) .wide:focus
   .wo2-st { font-size: var(--fs-2); }
 }
 /* ===== Calm Live TV (batch 7, Ben 2026-12-02): V1 top, V2 tools, V3 guide, V10 Now/Next ===== */
-html.calm:not(.kids) .guide .ghead { font-weight: 500; }
-html.calm:not(.kids) .nnrow .nnnow { font-weight: 500; }
-html.calm:not(.kids) .nnrow .nnnext { color: var(--ink3); }
 
 /* ===== Calm Music, Books and Manga (batch 8, Ben 2026-12-02): U1-U12 ===== */
 html.calm:not(.kids) :is(.mcard, .mtop .art) .im.calmpl { background: var(--pl); color: rgba(255, 255, 255, .82); place-items: start; padding: 9%; }
@@ -3931,19 +3910,7 @@ body:has(.bk-pages) .side { z-index: 96; }
 
 /* ---------- Full check, batch 7: Live TV (2026-12-21) ---------- */
 /* 7C: the words at the top get their full width (they were squeezed into a narrow column, and a long type was cut) */
-/* Down in the guide the picture behind turns well down, like on the TV */
-/* The times stay under the chips (the chips covered them), and the chips are plain words like the tabs: a line under
-   the picked one, no arrow (nothing opens) */
-.lt-guide .ghead { top: calc(var(--bar) + var(--gbar, 52px)); }
-html.calm:not(.kids) .lt-guide .gridbar .chip::after { content: none; }
-html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radius: 0; box-shadow: inset 0 -2px 0 #fff; }
 .lt-none { grid-column: 1 / -1; padding: 28px 0; }
-.guide .ch, .nnrow { -webkit-touch-callout: none; }
-/* Phone rows: how far in the show is, and a channel with no logo says its name (it was only a number) */
-.nnrow .nnnow { padding-bottom: 7px; position: relative; }
-.nnbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: var(--r-pill); background: rgba(255,255,255,.14); }
-.nnbar b { display: block; height: 100%; border-radius: var(--r-pill); background: var(--aqua); }
-.nnname { width: 66px; flex: none; font-size: var(--fs-1); font-weight: 500; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* Side lists: Channel types and Coming up */
 .lt-types .opt, .side .opt.lt-soon { background: none; margin-bottom: 0; font-weight: 500; }
 .lt-types .opt small { margin-left: auto; color: var(--ink3); font-weight: 400; }
@@ -3998,7 +3965,6 @@ html.calm:not(.kids) .lt-guide .gridbar .chip.on { font-weight: 500; border-radi
 .player .nogo .row { flex-wrap: wrap; justify-content: center; }
 @media (max-width: 700px) { .player .nogo .row { gap: 8px; } .player .nogo .btn { padding: 9px 14px; } .lt-remind { bottom: 88px; } }
 /* A phone or tablet on its side drops the describing top too, and on a low window it never reaches the tabs */
-@media (hover: none) and (pointer: coarse) { .lt-guide .gridbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .lt-guide .gridbar::-webkit-scrollbar { display: none; } .lt-guide .gridbar > * { flex: none; } }
 
 /* ===== Full check, batch 8: Games (2026-12-21) ===== */
 /* 8A: a game's screen is charcoal like every other page (it was still navy), with the round, points and best in one quiet line */
@@ -4178,7 +4144,7 @@ html:not(.touch) :is(.srv-tile, .rqside button, .side .rqsw):is(:hover, :focus-v
 :where(html:not(.touch)) .chip.on:where(:not(.bk-pbar *)):not(:hover):not(:focus-visible) { background: var(--pg3); color: var(--aqua); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--aqua); }
 html:not(.touch) :is(.np-tab, .srv-tile, .rqside button, .side .rqsw).on:not(:hover):not(:focus-visible) { background: var(--pg3); color: var(--aqua); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--aqua); }
 html:not(.touch) :is(.srv-tile, .rqside button, .side .rqsw).on:not(:hover):not(:focus-visible) :is(span, small, .n) { color: var(--ink2); }
-html.calm:not(.kids) :is(.nnrow .star, .sg-list .star, .lt-soon.on svg.i, .lt-player .p4 .sp1 #pStar.on svg.i) { color: #fff; }
+html.calm:not(.kids) :is(.sg-list .star, .lt-soon.on svg.i, .lt-player .p4 .sp1 #pStar.on svg.i) { color: #fff; }
 html.calm:not(.kids) .lt-types .opt.on small { color: var(--ink2); }
 html.calm:not(.kids) .gridbar .chip.onoff.on:not(:hover):not(:focus-visible) { color: #fff; background: var(--pg3); }
 html.calm:not(.kids) :is(.rqwho, .rev-card small, .mo-row small, .rqpill.p-auto) { color: var(--ink2); }
@@ -4722,44 +4688,89 @@ html .letters button.on { color: var(--aqua) !important; }
   html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts .fact-go { margin: 0 14px 0 0; padding: 0; }
 }
 
-/* ---------- Light Trails (Ben 2026-12-26): Live TV on wide windows is the guide itself ---------- */
-/* The words along the top are its pages, the times stay under them, one slim line for each channel, and a strip along
-   the bottom tells about the show you point at. White = the one you're on, aqua = now. */
-.lg { margin-bottom: 0; }
-.lg .guide { padding: 0 var(--gutter) 12px; min-height: calc(100vh - var(--bar) - 130px); }
-.lg .guide .ghead, .lg .grow-ch { display: grid; grid-template-columns: clamp(170px, 19vw, 290px) minmax(0, 1fr); column-gap: 8px; }
-#page:has(.lg .guide) > .ptabs { position: sticky; top: var(--bar); z-index: 12; margin-top: 0; margin-bottom: 0; background: var(--tray); }
-#page:has(.lg .guide) > .top { background: var(--tray); }
-.lg .guide .ghead { top: calc(var(--bar) + var(--words, 46px)); align-items: center; padding: 6px 0 8px; font-weight: 400; }
-.lg .search-in { width: calc(100% - 12px); padding: 6px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg2); color: var(--ink); font-size: var(--fs-2); }
-.lg .search-in:focus { background: #fff; color: #000; outline: 0; }
-.lg .times { position: relative; height: 24px; line-height: 24px; color: var(--ink3); }
-.lg .times span { position: absolute; }
-.lg .times .nowp { position: absolute; width: 48px; text-align: center; border-radius: var(--r-s); background: var(--aqua); color: var(--dark); font-weight: 600; }
-.lg .grow-ch { height: clamp(36px, 5.4vh, 46px); min-height: 0; margin-bottom: 4px; border: 0; }
-.lg .grow-ch .ch { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; border-radius: var(--r-s); color: var(--ink); text-decoration: none; font-size: var(--fs-2); }
-.lg .grow-ch .ch .num { flex: none; width: 38px; color: inherit; font-weight: 400; opacity: .6; }
-.lg .grow-ch .ch .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.lg .grow-ch .ch svg.i { flex: none; width: 12px; height: 12px; fill: currentColor; opacity: .6; }
-.lg .progs { position: relative; height: auto; overflow: hidden; }
-.lg .progs .prog { position: absolute; top: 0; bottom: 0; overflow: hidden; padding: 0 12px; border: 0; border-radius: var(--r-s); background: var(--pg2); color: var(--ink3); font: inherit; font-size: var(--fs-2); font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.lg .progs .prog.now { background: var(--pg2); color: var(--ink); }
-html .lg .grow-ch .ch:focus-visible, html .lg .progs .prog:focus-visible { background: #fff; color: #000; box-shadow: none; outline: none; }
-@media (hover: hover) { html .lg .grow-ch .ch:hover, html .lg .progs .prog:hover { background: #fff; color: #000; box-shadow: none; } }
-.lg-strip { position: sticky; bottom: 0; z-index: 11; display: flex; align-items: center; gap: 20px; height: 122px; margin: 0 var(--gutter); border-top: 1px solid var(--line); background: var(--tray); }
-.lg-strip[hidden] { display: none; }
-body.has-mbar .lg-strip { bottom: 84px; }
-.lg-pic { flex: none; height: 92px; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-c); background: var(--pg2); }
-.lg-pic img { width: 100%; height: 100%; object-fit: cover; }
-.lg-pic img.logo { width: 72%; height: 62%; object-fit: contain; padding: 4px; border-radius: var(--r-s); background: #fff; }
-.lg-pic img.logo.lightlogo { background: #3A4064; }
-.lg-words { flex: 1; min-width: 0; }
-.lg-words h2 { margin: 0 0 4px; font-size: var(--fs-4); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lg-words h2 small { margin-left: 10px; font-size: var(--fs-2); font-weight: 400; color: var(--ink3); }
-.lg-words p { margin: 0; max-width: 78ch; font-size: var(--fs-2); line-height: 1.45; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lg-help { flex: none; display: grid; gap: 6px; justify-items: end; color: var(--ink3); font-size: var(--fs-2); }
-.lg-help b { color: var(--ink); font-weight: 600; margin-right: 4px; }
-@media (max-width: 1000px) { .lg-help { display: none; } }
+/* ---------- Live TV (Ben 2026-12-28): On now, Guide, All channels ----------
+   White = the one you're on, aqua = how far in the show is. Nothing grows or moves. */
+.lvc { position: relative; flex: none; display: flex; flex-direction: column; gap: 3px; width: 236px; height: 128px; padding: 14px 16px; overflow: hidden; border-radius: var(--r-p); background: var(--pg2); color: var(--ink); text-decoration: none; -webkit-touch-callout: none; }
+.lvc b, .lv-on .say b { font-size: var(--fs-3); font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.lvc small, .lv-row small { font-size: var(--fs-2); font-weight: 400; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvc .end { margin-top: auto; }
+.lvc.cov { flex-direction: row; align-items: center; gap: 13px; width: 276px; padding: 10px; }
+.lvc.cov .say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lvc.cov b { -webkit-line-clamp: 2; }
+.lvc.cov .lv-pic { width: 72px; height: 100%; border-radius: var(--r-s); }
+.lv-pic { flex: none; display: grid; place-items: center; overflow: hidden; background: var(--pg4); }
+.lv-pic img { width: 100%; height: 100%; object-fit: cover; }
+.lv-pic img.logo { width: 60%; height: auto; max-height: 56%; object-fit: contain; padding: 4px; border-radius: var(--r-s); background: #fff; }
+.lv-pic img.logo.lightlogo { background: #3A4064; }
+.lv-bar { display: block; flex: none; height: 4px; margin-top: 7px; border-radius: var(--r-pill); background: rgba(128, 132, 142, .45); overflow: hidden; }
+.lv-bar b { display: block; height: 100%; border-radius: var(--r-pill); background: var(--aqua); }
+.lvhome .strip { gap: 14px; }
+/* (the page takes the picture's colour, so the cards are a lighter step of that) */
+html .lvhome .lvc:not(:hover):not(:focus-visible) { background: color-mix(in srgb, #fff 9%, var(--tray)); }
+.lvhome .youname { font-size: var(--fs-4); font-weight: 500; }
+@media (max-width: 760px) { .lvhome #doorTop { display: none; } #page .home.lvhome { padding-left: 0; padding-right: 0; } }
+@media (min-width: 761px) { html:not(.touch) #page .lvhome .dt-name .t.why { font-weight: 300; } }
+/* The guide. Each part of the list has its height before it is drawn, so the page never jumps. */
+.lv-guide { --lvh: 104px; --lvs: 60px; padding: 0 var(--gutter) 12px; }
+.lv-heads, .lv-row { display: grid; grid-template-columns: minmax(130px, 18%) minmax(0, 40fr) minmax(0, 21fr) minmax(0, 21fr); column-gap: 10px; }
+#page:has(.lv-guide) > .ptabs { position: sticky; top: var(--bar); z-index: 12; margin-top: 0; margin-bottom: 0; background: var(--tray); }
+#page:has(.lv-guide) > .top { background: var(--tray); }
+.lv-heads { position: sticky; top: calc(var(--bar) + var(--words, 46px)); z-index: 10; align-items: center; padding: 6px 0 8px; background: var(--tray); color: var(--ink3); font-size: var(--fs-2); }
+.lv-heads b { font-weight: 500; }
+.lv-heads .now { color: var(--aqua); }
+.lv-heads .search-in { width: calc(100% - 12px); padding: 7px 14px; border: 0; border-radius: var(--r-pill); background: var(--pg2); color: var(--ink); font-size: var(--fs-2); }
+.lv-heads .search-in:focus { background: #fff; color: #000; outline: 0; }
+.lv-move { position: absolute; right: 0; top: 4px; display: flex; gap: 6px; }
+.lv-move .circle { width: 32px; height: 32px; }
+.lv-move .circle:disabled { opacity: .35; }
+.lv-part { height: calc(var(--n) * (var(--lvh) + 8px) + var(--k) * var(--lvs)); }
+.lv-part h3 { height: var(--lvs); margin: 0; padding: 20px 0 0; font-size: var(--fs-4); font-weight: 500; }
+.lv-row { height: var(--lvh); margin-bottom: 8px; }
+.lv-row > * { min-width: 0; border: 0; color: var(--ink); font: inherit; text-align: left; text-decoration: none; -webkit-touch-callout: none; }
+.lv-ch { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px; border-radius: var(--r-p); }
+.lv-ch > span { font-size: var(--fs-3); line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lv-row svg.i { width: 12px; height: 12px; margin: 0 5px 0 0; vertical-align: -1px; }
+.lv-ch svg.i, .lv-name svg.i { margin: 0 0 0 6px; fill: currentColor; }
+.lv-on { display: flex; overflow: hidden; border-radius: var(--r-p); background: var(--pg2); }
+.lv-on .lv-pic { width: 41%; }
+.lv-on .say { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 16px; }
+.lv-on .say b { -webkit-line-clamp: 2; }
+.lv-name, .lv-then { display: none; }
+.lv-next { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 14px; border-radius: var(--r-p); background: color-mix(in srgb, var(--pg2) 60%, var(--tray)); }
+button.lv-next { cursor: pointer; }
+.lv-next span { font-size: var(--fs-2); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lv-story { position: sticky; bottom: 0; z-index: 10; height: 48px; padding: 0 var(--gutter); line-height: 48px; background: var(--tray); color: var(--ink2); font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.has-mbar .lv-story { bottom: 72px; }
+.lv-all { padding: 14px var(--gutter) 24px; }
+.lv-all h2 { margin: 0 0 16px; font-size: var(--fs-5); font-weight: 300; }
+.lv-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.lv-types .lvc { width: auto; height: 76px; justify-content: center; }
+.lv-types .lvc b { -webkit-line-clamp: 2; }
+html :is(.lvc, .lv-ch, .lv-on, button.lv-next):focus-visible { background: #fff; color: #000; outline: none; box-shadow: none; }
+/* (only one is white: the one under the mouse wins from the one the keyboard was on) */
+html :is(.lvhome, .lv-guide, .lv-types):has(:is(.lvc, .lv-ch, .lv-on, button.lv-next):hover) :is(.lvc, .lv-ch, .lv-on, button.lv-next):focus-visible:not(:hover) { background: color-mix(in srgb, #fff 9%, var(--tray)); color: var(--ink); }
+@media (hover: hover) { html :is(.lvc, .lv-ch, .lv-on, button.lv-next):hover { background: #fff; color: #000; box-shadow: none; } }
+@media (max-width: 1000px) { .lv-heads, .lv-row { grid-template-columns: minmax(110px, 18%) minmax(0, 52fr) minmax(0, 30fr); } #lvB, .lv-row > :last-child { display: none; } }
+/* An upright phone: one card for each channel, with what's next as its last line */
+@media (max-width: 600px) {
+  .lv-guide { --lvh: 118px; --lvs: 54px; }
+  .lv-heads { grid-template-columns: 1fr; }
+  .lv-heads b, .lv-move, .lv-ch, .lv-row > .lv-next { display: none; }
+  .lv-heads .search-in { width: 100%; }
+  .lv-row { grid-template-columns: 1fr; }
+  .lv-on .lv-pic { width: 34%; }
+  .lv-on .say { gap: 1px; padding: 0 13px; }
+  .lv-on .say b { -webkit-line-clamp: 1; }
+  .lv-name, .lv-then { display: block; }
+  .lv-bar { margin: 5px 0 4px; }
+  .lvc { width: 228px; height: 126px; }
+  .lvc.cov { width: 268px; }
+  .lv-types { grid-template-columns: 1fr 1fr; }
+}
+/* While watching: Watch from the start, Back to the last channel and the sleep timer over the bar */
+.lv-extras { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+.lv-extras:empty { display: none; }
+.side #lvMatch { display: none; }
 .lg-edit { padding: 10px var(--gutter); }
 .lg-edit .lt-types { max-width: 560px; display: grid; gap: 4px; }
 .lg-edit .lt-types .opt:not(:hover):not(:focus-visible) { background: var(--pg2); }

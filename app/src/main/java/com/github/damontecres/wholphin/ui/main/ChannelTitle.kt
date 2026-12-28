@@ -27,6 +27,7 @@ import com.github.damontecres.wholphin.services.ChannelProgram
 import com.github.damontecres.wholphin.services.ChannelReminder
 import com.github.damontecres.wholphin.services.ChannelSchedule
 import com.github.damontecres.wholphin.services.KidsMode
+import com.github.damontecres.wholphin.services.LiveMatch
 import com.github.damontecres.wholphin.services.group
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
@@ -58,6 +59,9 @@ fun ChannelTitleSheet(
     now: Long,
     onWatch: () -> Unit,
     onDismiss: () -> Unit,
+    /** What Glowfin can do with the show that's on: play it from the start, or ask for it */
+    match: LiveMatch? = null,
+    onMatch: (LiveMatch) -> Unit = {},
 ) {
     val favourites by ChannelPrefs.favourites.collectAsState()
     val reminders by ChannelPrefs.reminders.collectAsState()
@@ -74,10 +78,11 @@ fun ChannelTitleSheet(
     val starred = schedule.key in favourites
     val reminded = next != null && reminders.any { it.key == schedule.key && it.startMs == next.startMs }
     val buttons =
-        listOf(
+        listOfNotNull(
             TitleButton("Watch", BenflixIcon.PLAY, onWatch, note = onNow?.let { "${it.name()} · until ${timeOf(it.endMs)}" }),
+            match?.let { found -> TitleButton(found.label(), found.icon(), { onMatch(found) }, note = onNow?.name()) },
             TitleButton(
-                if (starred) "Favourite" else "Add to favourites",
+                if (starred) "Favorite" else "Add to favorites",
                 BenflixIcon.STAR,
                 { ChannelPrefs.toggleFavourite(schedule.key) },
             ),
@@ -133,7 +138,7 @@ fun ChannelTitleSheet(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        "A free live channel (${schedule.group()}). It may have ads.",
+                        "A free live channel (${typeWords(schedule.group())}). It may have ads.",
                         color = BenflixColors.Soft,
                         fontSize = BenflixType.body,
                     )
@@ -147,7 +152,7 @@ fun ChannelTitleSheet(
                 title = schedule.title,
                 accent = BenflixColors.LiveTv,
                 picture = if (picture != null) TitlePicture.Backdrop(picture) else TitlePicture.Wide(null),
-                info = listOfNotNull("Channel ${schedule.number}", schedule.group().takeIf { it.isNotBlank() }).joinToString("  ·  "),
+                info = listOfNotNull("Channel ${schedule.number}", typeWords(schedule.group())).joinToString("  ·  "),
                 buttons = buttons,
                 tabs = tabs,
             )
