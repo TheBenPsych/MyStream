@@ -395,7 +395,7 @@ internal fun HideTypesDialog(
                 delay(80)
                 first.tryRequestFocus()
             }
-            androidx.compose.foundation.lazy.LazyColumn(
+            com.github.damontecres.wholphin.ui.util.LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.height(360.dp),
             ) {
