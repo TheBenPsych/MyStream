@@ -3,17 +3,28 @@ name: Live TV deep check
 # Run by hand (Actions > Live TV deep check > Run workflow): builds the channel list and plays every channel
 on:
   workflow_dispatch:
+    inputs:
+      candidates:
+        description: Play every English channel the free lists carry instead, to pick new ones from
+        type: boolean
+        default: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Play every English channel there is
+        if: inputs.candidates
+        run: python3 server/tools/livetv_candidates.py
       - name: Build the list and play every channel through Tower's address
+        if: ${{ !inputs.candidates }}
         run: python3 server/tools/livetv_pipeline_check.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: livetv-report
-          path: /tmp/benflix-livetv/status.json
+          path: |
+            /tmp/benflix-livetv/status.json
+            /tmp/benflix-livetv/candidates.json
