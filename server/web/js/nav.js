@@ -77,7 +77,7 @@
   };
   // Which door the page you're on belongs to (title pages count too, so the right icon stays lit)
   const doorOf = (hash) => {
-    if (/^#\/(movies$|grid\/movies|browse\/movies|movie\/|collection\/|famous\/movies)/.test(hash)) return "movies";
+    if (/^#\/(movies$|grid\/movies|browse\/movies|movie\/|collection\/|sets$|famous\/movies)/.test(hash)) return "movies";
     if (/^#\/(shows$|grid\/shows|browse\/shows|show\/|season\/|famous\/shows)/.test(hash)) return "shows";
     // Ben 2026-12-18: a Live TV channel you're watching keeps Live TV lit
     if (/^#\/(live|watch\/)/.test(hash)) return "live";
@@ -107,7 +107,7 @@
     if (/^#\/home/.test(hash)) return "home";
     const row = hash.match(/^#\/row\/(home|movies|shows|anime)\//);
     if (row) return row[1];
-    if (/^#\/(anime$|browse\/anime)/.test(hash) || /^#\/grid\/(shows|movies)\?(.*&)?anime=only/.test(hash)) return "anime";
+    if (/^#\/(anime$|week$|browse\/anime)/.test(hash) || /^#\/grid\/(shows|movies)\?(.*&)?anime=only/.test(hash)) return "anime";
     if (isAnimeTitle(hash)) return "anime";
     // Ben 2026-11-18: your page and everything it opens light up your picture
     if (/^#\/(me|settings|server|help|mine|lobby|history|downloads)(\/|\?|$)/.test(hash)) return "me";

@@ -3248,23 +3248,53 @@ def anime_top_get():
 # list of what is releasing is the backup. Asked once a day; airing_for() adds the day of the next episode.
 ANIME_AIRING_FILE = os.path.join(SAVES, ".benflix", "anime-airing.json")
 ANIME_AIRING_PAGES = 12
-_anime_airing = {"at": 0, "src": "", "items": []}
+ANIME_SEASON_PAGES = 6
+ANIME_DONE_DAYS = 100  # a show that ended this lately stands under Finished this season
+_anime_airing = {"at": 0, "src": "", "items": [], "done": []}
 _anime_airing_lock = threading.Lock()
+
+
+def _anime_season_before(day):
+    """MyAnimeList's page of the season before this day's: "seasons/2026/fall" in winter 2027"""
+    at = (day.month - 1) // 3
+    return f"seasons/{day.year - (at == 0)}/{('winter', 'spring', 'summer', 'fall')[at - 1]}"
+
+
+def _anime_done_at(x, now, this_season):
+    """When a show on a season's list ended, in seconds, or None when it didn't end lately. This season's list may not
+    have the day yet, and then it ended just now."""
+    if x.get("status") != "Finished Airing" or x.get("type") not in ("TV", "ONA"):
+        return None
+    try:
+        ended = datetime.fromisoformat((x.get("aired") or {}).get("to") or "").timestamp()
+    except ValueError:
+        return now if this_season else None
+    return ended if ended > now - ANIME_DONE_DAYS * 86400 else None
 
 
 def _anime_airing_from_mal():
     """The MyAnimeList numbers of everything airing now: its Top airing list to the end, then this season's list (a
-    show that only just started has no score yet, so it isn't in the first)"""
-    out = []
-    for path, pages in (("top/anime?filter=airing&sfw=true&limit=25", ANIME_AIRING_PAGES), ("seasons/now?sfw=true&limit=25", 6)):
+    show that only just started has no score yet, so it isn't in the first). Beside it the ones that just ended, from
+    this season's and last season's list, the last one first."""
+    out, done, now = [], {}, time.time()
+    before = _anime_season_before(datetime.now())
+    for path, pages in (
+        ("top/anime?filter=airing&sfw=true&limit=25", ANIME_AIRING_PAGES),
+        ("seasons/now?sfw=true&limit=25", ANIME_SEASON_PAGES),
+        (before + "?sfw=true&limit=25", ANIME_SEASON_PAGES),
+    ):
         for page in range(1, pages + 1):
             body = _jikan_body(f"{path}&page={page}", timeout=25) or {}
-            rows = [x for x in body.get("data") or [] if isinstance(x, dict)]
-            out += [x["mal_id"] for x in rows if isinstance(x.get("mal_id"), int) and x.get("status") in (None, "", "Currently Airing")]
+            rows = [x for x in body.get("data") or [] if isinstance(x, dict) and isinstance(x.get("mal_id"), int)]
+            out += [x["mal_id"] for x in rows if x.get("status") in (None, "", "Currently Airing")]
+            for x in rows:
+                ended = _anime_done_at(x, now, this_season=not path.startswith(before))
+                if ended is not None:
+                    done.setdefault(x["mal_id"], ended)
             time.sleep(MAL_FILL_GAP_S)
             if not rows or not (body.get("pagination") or {}).get("has_next_page"):
                 break
-    return out
+    return out, sorted(done, key=lambda m: -done[m])
 
 
 def _anime_airing_from_anilist():
@@ -3287,9 +3317,10 @@ def _anime_airing_from_anilist():
 
 
 def _anime_airing_refresh():
-    ids, src, keys = _anime_ids_load(), "mal", []
+    ids, src, keys, ended = _anime_ids_load(), "mal", [], None
     try:
-        keys = [ids["mal"].get(str(m)) for m in _anime_airing_from_mal()]
+        airing, over = _anime_airing_from_mal()
+        keys, ended = ([ids["mal"].get(str(m)) for m in found] for found in (airing, over))
     except AnimeSiteResting:
         pass
     except Exception as e:  # noqa: BLE001
@@ -3305,6 +3336,8 @@ def _anime_airing_refresh():
         return False
     with _anime_airing_lock:
         _anime_airing.update({"at": time.time(), "src": src, "items": items})
+        if ended is not None:  # (AniList is only asked what airs: what ended stays as MyAnimeList last said)
+            _anime_airing["done"] = list(dict.fromkeys(k for k in ended if k and k.startswith("tv:")))
         try:
             os.makedirs(os.path.dirname(ANIME_AIRING_FILE), exist_ok=True)
             with open(ANIME_AIRING_FILE + ".tmp", "w") as f:
@@ -3321,6 +3354,8 @@ def anime_airing_loop():
         with open(ANIME_AIRING_FILE) as f:
             saved = json.load(f)
         if isinstance(saved, dict) and isinstance(saved.get("items"), list):
+            if not isinstance(saved.get("done"), list):
+                saved.update({"at": 0, "done": []})  # kept before Tower knew what ended: ask again now
             with _anime_airing_lock:
                 _anime_airing.update(saved)
     except (OSError, ValueError):
@@ -4255,11 +4290,12 @@ def airing_for(token, user_id):
     first; a show whose next day isn't known has no "at" and stands after the others. MyAnimeList decides what is airing
     and Sonarr (or Harbor) only adds the day. A show the number list can't match to MyAnimeList yet (a brand new one)
     counts when its next episode is less than two weeks away; the row only shows the ones in the anime libraries.
-    Empty until Tower has MyAnimeList's list, and the devices then use Jellyfin's own "Continuing"."""
+    Empty until Tower has MyAnimeList's list, and the devices then use Jellyfin's own "Continuing".
+    "done": the shows (by their number on Jellyfin) that just came to an end, the last one first (Anime > This week)."""
     with _anime_airing_lock:
-        items = list(_anime_airing.get("items") or [])
+        items, ended = list(_anime_airing.get("items") or []), list(_anime_airing.get("done") or [])
     if not items:
-        return {"shows": []}
+        return {"shows": [], "done": []}
     have = have_list(token, user_id)
     days, unmatched = {}, []
     try:
@@ -4276,7 +4312,9 @@ def airing_for(token, user_id):
         _quiet.noted("helper:airing_days", e)  # no days just now: the covers still show
     here = list(dict.fromkeys([j for j in (have["tmdb"].get(k) for k in items) if j] + unmatched))
     here.sort(key=lambda j: days[j]["at"] if j in days else float("inf"))
-    return {"shows": [dict({"id": j}, **({k: days[j][k] for k in ("season", "episode", "at")} if j in days else {})) for j in here]}
+    over = [j for j in dict.fromkeys(have["tmdb"].get(k) for k in ended) if j and j not in here]
+    shows = [dict({"id": j}, **({k: days[j][k] for k in ("season", "episode", "at")} if j in days else {})) for j in here]
+    return {"shows": shows, "done": over}
 
 
 SEEN_MOST = 240  # titles one question may name

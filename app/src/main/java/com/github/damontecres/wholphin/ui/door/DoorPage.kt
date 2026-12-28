@@ -59,13 +59,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
-import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
@@ -117,13 +117,12 @@ import kotlin.time.Duration
  * TV: the top area describes the poster you're on, with its picture fading in from the right;
  * rows of posters below. Phones: a "Picked for you" card, then the rows.
  * Redesign 2 (section 6): the door sits in the shared [DoorFrame]. Its side menu has every section
- * (All movies, Genres, Collections, Studios, My List, Anime…), so the old "Browse by" tiles are gone.
+ * (Find a movie, Movie sets, My List…), so the old "Browse by" tiles are gone.
  * Kids and Easy read: the same, bigger, fewer rows and sections, no scores.
  */
 @Composable
 fun DoorPage(
     door: BenflixDoor,
-    preferences: UserPreferences,
     onClearBackdrop: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DoorViewModel = hiltViewModel(key = "door-${door.name}"),
@@ -173,10 +172,18 @@ fun DoorPage(
         EmptyDoor(door.title, state.offline, viewModel::retry, modifier.padding(top = LocalTopBarOverlap.current))
         return
     }
-    DoorFrame(frame, sections, modifier, ready = state.loaded, tabs = true, tabsInHeader = true) { inner ->
+    DoorFrame(frame, sections, modifier, ready = state.loaded, tabs = true, tabsInHeader = true, allName = findName(door)) { inner ->
         when {
+            frame.section == SEC_COLLECTIONS -> {
+                DoorPartPage(DoorPart.SETS, frame, onClick, inner)
+            }
+
+            frame.section == SEC_WEEK -> {
+                DoorPartPage(DoorPart.WEEK, frame, onClick, inner)
+            }
+
             frame.section != DOOR_HOME -> {
-                DoorSectionPage(door, frame.section, preferences, wide, inner)
+                DoorSectionPage(door, frame.section, wide, inner)
             }
 
             // Light Trails part 2 (Ben 2026-12-26): the same page as Home, so its top half stays while the rows scroll and
@@ -202,56 +209,85 @@ fun DoorPage(
 private const val SEC_ALL = "all"
 private const val SEC_GENRES = "genres"
 private const val SEC_COLLECTIONS = "collections"
+
+/** Anime > This week */
+private const val SEC_WEEK = "week"
 private const val SEC_MY_LIST = "mylist"
 
 /** Glowfin Famous lists (Idea Box 28): IMDb Top 250, Oscars, Emmys. Not on Kids. */
 private const val SEC_FAMOUS = "famous"
 
-/** The Anime page's Shows and Movies tabs */
-private const val SEC_ANIME_SHOWS = "animeshows"
-private const val SEC_ANIME_MOVIES = "animemovies"
-
 /**
- * New UI 4 (Ben 2026-12-21): the same three tabs as every page, For you, All and My List. Inside All a line of
- * filters: Movies has All movies, Collections, Genres and Famous lists; Shows has All shows, Genres and Famous lists;
- * Anime has Shows, Movies, and Genres and tags. Kids and Easy read: no Collections and no Famous lists.
+ * Ben 2026-12-28: Movies has For you, Find a movie, Movie sets and My List; Shows has For you, Find a show and My List;
+ * Anime has For you, This week, Find an anime and My List. Inside Find stands a line of plain words ([Finds]): Everything
+ * is what All movies was, Award winners is the famous lists and More has every genre. Kids has no sets and no lists.
  */
 internal fun doorSections(
     door: BenflixDoor,
     easy: Boolean,
 ): List<DoorSection> {
-    val forYou = DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME)
-    return when (door) {
-        BenflixDoor.ANIME -> {
-            listOf(
-                forYou,
-                DoorSection(SEC_ANIME_SHOWS, "Shows", BenflixIcon.TV, inAll = true),
-                DoorSection(SEC_ANIME_MOVIES, "Movies", BenflixIcon.FILM, inAll = true),
-                DoorSection(SEC_GENRES, "Genres and tags", BenflixIcon.LIST, inAll = true),
-                DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
-            )
-        }
+    val anime = door == BenflixDoor.ANIME
+    val words = Finds.of(door, easy).map { DoorSection(Finds.KEY + it.key, it.label, BenflixIcon.LIST, inAll = true) }
+    return listOfNotNull(
+        DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME),
+        if (anime) DoorSection(SEC_WEEK, "This week", BenflixIcon.CALENDAR) else null,
+        DoorSection(SEC_ALL, "Everything", if (door == BenflixDoor.MOVIES) BenflixIcon.FILM else BenflixIcon.TV, inAll = true),
+    ) + words +
+        listOfNotNull(
+            if (easy || anime) null else DoorSection(SEC_FAMOUS, "Award winners", BenflixIcon.STAR, inAll = true),
+            DoorSection(SEC_GENRES, "More", BenflixIcon.LIST, inAll = true),
+            if (door == BenflixDoor.MOVIES && !easy) DoorSection(SEC_COLLECTIONS, "Movie sets", BenflixIcon.IMAGE) else null,
+            DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
+        )
+}
 
-        BenflixDoor.MOVIES -> {
-            listOfNotNull(
-                forYou,
-                DoorSection(SEC_ALL, "All movies", BenflixIcon.FILM, inAll = true),
-                if (easy) null else DoorSection(SEC_COLLECTIONS, "Collections", BenflixIcon.IMAGE, inAll = true),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
-                DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
-            )
-        }
+/** What the word that holds [Finds] is called on this page */
+internal fun findName(door: BenflixDoor): String =
+    when (door) {
+        BenflixDoor.MOVIES -> "Find a movie"
+        BenflixDoor.ANIME -> "Find an anime"
+        else -> "Find a show"
+    }
 
-        else -> {
-            listOfNotNull(
-                forYou,
-                DoorSection(SEC_ALL, "All shows", BenflixIcon.TV, inAll = true),
-                DoorSection(SEC_GENRES, "Genres", BenflixIcon.LIST, inAll = true),
-                if (easy) null else DoorSection(SEC_FAMOUS, "Famous lists", BenflixIcon.STAR, inAll = true),
-                DoorSection(SEC_MY_LIST, "My List", BenflixIcon.PLUS),
+/** Movie sets and This week: a page of rows like For you, with what the top says about each */
+@Composable
+private fun DoorPartPage(
+    part: DoorPart,
+    frame: DoorFrameState,
+    onClick: (BaseItem) -> Unit,
+    modifier: Modifier,
+    viewModel: DoorViewModel = hiltViewModel(key = "part-$part"),
+) {
+    LifecycleStartEffect(part) {
+        viewModel.startPart(part)
+        viewModel.onScreen(true)
+        onStopOrDispose { viewModel.onScreen(false) }
+    }
+    val state by viewModel.state.collectAsState()
+    if (state.loaded && state.rows.isEmpty()) {
+        val top = modifier.padding(top = LocalTopBarOverlap.current)
+        if (state.offline) {
+            EmptyDoor(part.door.title, true, viewModel::retry, top)
+        } else {
+            EmptyPage(
+                icon = BenflixIcon.FILM,
+                title = if (part == DoorPart.SETS) "No movie sets yet" else "Nothing is airing right now",
+                line =
+                    if (part == DoorPart.SETS) {
+                        "Movie series show up here once Tower groups them into a set."
+                    } else {
+                        "When an anime you have gets new episodes, it shows up here on its day."
+                    },
+                modifier = top,
             )
         }
+        return
+    }
+    val onSeeAll: (DoorRowData) -> Unit = { viewModel.seeAll(part.door, it) }
+    if (rememberIsTv()) {
+        LightHome(state, viewModel, frame, onClick, modifier, onSeeAll = onSeeAll)
+    } else {
+        PhoneDoor(state, false, viewModel, frame, onClick, onSeeAll, { viewModel.navigationManager.navigateTo(it) }, modifier)
     }
 }
 
@@ -260,7 +296,6 @@ internal fun doorSections(
 private fun DoorSectionPage(
     door: BenflixDoor,
     key: String,
-    preferences: UserPreferences,
     wide: Boolean,
     modifier: Modifier,
 ) {
@@ -270,18 +305,9 @@ private fun DoorSectionPage(
             start = if (wide) doorSectionStart() else PHONE_SIDE,
             end = if (wide) 16.dp else 8.dp,
         )
-    val browse = { what: String -> Destination.DoorBrowse(door.name, what) }
     when (key) {
-        SEC_ALL -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ALL), preferences, inner, inTab = true)
-        }
-
         SEC_GENRES -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_GENRES), preferences, inner, inTab = true)
-        }
-
-        SEC_COLLECTIONS -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_COLLECTIONS), preferences, inner, inTab = true)
+            DoorBrowsePage(Destination.DoorBrowse(door.name, DoorViewModel.BROWSE_GENRES), inner, inTab = true)
         }
 
         SEC_FAMOUS -> {
@@ -292,12 +318,10 @@ private fun DoorSectionPage(
             DoorRowGridPage(Destination.DoorRowGrid(door.name, DoorViewModel.MY_LIST, "My List"), inner, inTab = true)
         }
 
-        SEC_ANIME_SHOWS -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_SHOWS), preferences, inner, inTab = true)
-        }
-
-        SEC_ANIME_MOVIES -> {
-            DoorBrowsePage(browse(DoorViewModel.BROWSE_ANIME_MOVIES), preferences, inner, inTab = true)
+        // Everything, and the plain words
+        else -> {
+            val kids by KidsMode.active.collectAsState()
+            FindPage(door, Finds.of(door, kids).firstOrNull { Finds.KEY + it.key == key }, inner)
         }
     }
 }
@@ -658,6 +682,47 @@ internal fun WaitingRow(
     }
 }
 
+/** A cover in a row made of several: the name of its part stands over the first one, which keeps a little more room */
+@Composable
+private fun HeadOver(
+    name: String?,
+    first: Boolean,
+    size: TextUnit,
+    /** It's the only cover of its part: the next part starts where the name ends */
+    alone: Boolean,
+    width: Dp,
+    dim: Modifier,
+    cover: @Composable () -> Unit,
+) {
+    Column(Modifier.padding(start = if (name != null && !first) PART_GAP else 0.dp)) {
+        Text(
+            text = name.orEmpty(),
+            color = BenflixColors.Text,
+            fontSize = size,
+            lineHeight = size * 1.25f,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            modifier =
+                dim
+                    .padding(bottom = 8.dp)
+                    // (over two covers or more a long name runs on over the next one)
+                    .then(
+                        if (alone) {
+                            Modifier.widthIn(
+                                min = width,
+                            )
+                        } else {
+                            Modifier.width(width).wrapContentWidth(Alignment.Start, unbounded = true)
+                        },
+                    ),
+        )
+        cover()
+    }
+}
+
+private val PART_GAP = 14.dp
+
 /** The day over a Coming up cover, standing on its piece of the line that runs through the whole row */
 @Composable
 private fun DayOver(
@@ -767,52 +832,56 @@ internal fun DoorRow(
     ) {
         // Kids: an age row says its ratings, on bright tags beside its name
         val ratings = KidsRows.SHOWN_RATINGS[row.key].orEmpty()
+        // Several short rows side by side: every name stands over its own first cover, below
+        val heads = row.heads
         val nameDim = if (dim != null) Modifier.graphicsLayer { alpha = if (dim()) DIM_NAME else 1f } else Modifier
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
-        ) {
-            Text(
-                text =
-                    if (row.note == null) {
-                        androidx.compose.ui.text
-                            .AnnotatedString(row.title)
-                    } else {
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            append(row.title)
-                            // Famous lists: the count in the small grey style, after the same row name every row has
-                            withStyle(
-                                androidx.compose.ui.text.SpanStyle(
-                                    color = BenflixColors.Muted,
-                                    fontSize = BenflixType.small,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            ) { append("   ${row.note}") }
-                        }
-                    },
-                color = BenflixColors.Text,
-                // Calm H5 (Ben 2026-12-02): row names in medium, not bold
-                fontSize = rowNameSize,
-                lineHeight = rowNameSize * 1.25f,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = (if (ratings.isEmpty()) Modifier.weight(1f) else Modifier.padding(end = 6.dp)).then(nameDim),
-            )
-            if (ratings.isNotEmpty()) {
-                ratings.forEach { RatingBox(it, Modifier.padding(start = 6.dp)) }
-                Spacer(Modifier.weight(1f))
-            }
-            // Better rows (Ben 2026-12-26): a finger doesn't have to swipe past twenty covers for the rest
-            if (row.seeAll && !isTv) {
+        if (heads.isEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = side, end = side, bottom = 8.dp),
+            ) {
                 Text(
-                    text = "See all",
-                    color = Glowfin.Aqua,
-                    fontSize = BenflixType.small,
+                    text =
+                        if (row.note == null) {
+                            androidx.compose.ui.text
+                                .AnnotatedString(row.title)
+                        } else {
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append(row.title)
+                                // Famous lists: the count in the small grey style, after the same row name every row has
+                                withStyle(
+                                    androidx.compose.ui.text.SpanStyle(
+                                        color = BenflixColors.Muted,
+                                        fontSize = BenflixType.small,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                ) { append("   ${row.note}") }
+                            }
+                        },
+                    color = BenflixColors.Text,
+                    // Calm H5 (Ben 2026-12-02): row names in medium, not bold
+                    fontSize = rowNameSize,
+                    lineHeight = rowNameSize * 1.25f,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    modifier = Modifier.clickable(onClick = onSeeAll).padding(start = 12.dp),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = (if (ratings.isEmpty()) Modifier.weight(1f) else Modifier.padding(end = 6.dp)).then(nameDim),
                 )
+                if (ratings.isNotEmpty()) {
+                    ratings.forEach { RatingBox(it, Modifier.padding(start = 6.dp)) }
+                    Spacer(Modifier.weight(1f))
+                }
+                // Better rows (Ben 2026-12-26): a finger doesn't have to swipe past twenty covers for the rest
+                if (row.seeAll && !isTv) {
+                    Text(
+                        text = "See all",
+                        color = Glowfin.Aqua,
+                        fontSize = BenflixType.small,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.clickable(onClick = onSeeAll).padding(start = 12.dp),
+                    )
+                }
             }
         }
         // TV: the row keeps a little room under its posters for the logo stripes. That room sits in the gap that was
@@ -938,7 +1007,18 @@ internal fun DoorRow(
                     }
                     // Coming up and Airing this season: the day it comes stands over the cover, on one line that goes
                     // through the row (a cover whose day isn't known keeps the line, so they all stand level)
-                    if (row.days.isEmpty()) {
+                    if (heads.isNotEmpty()) {
+                        val alone = row.items.getOrNull(index + 1)?.let { it.id.toString() in heads } ?: true
+                        HeadOver(
+                            name = heads[item.id.toString()],
+                            first = index == 0,
+                            size = rowNameSize,
+                            alone = alone,
+                            width = posterWidth,
+                            dim = nameDim,
+                            cover = cover,
+                        )
+                    } else if (row.days.isEmpty()) {
                         cover()
                     } else {
                         Column {

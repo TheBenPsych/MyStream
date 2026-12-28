@@ -4171,8 +4171,8 @@ html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 
    (Collections, Genres, Famous lists...). The filter you're on has a lighter box, the one you point at is white. */
 .pfilters { display: flex; gap: 8px; padding: 8px var(--gutter) 10px; overflow-x: auto; scrollbar-width: none; position: relative; z-index: 3; }
 .pfilters::-webkit-scrollbar { display: none; }
-.pfilters a { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--r-c); background: var(--deep); color: var(--ink2); font-size: var(--fs-2); text-decoration: none; white-space: nowrap; }
-.pfilters a.on { background: var(--pg3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+.pfilters a { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--r-c); background: rgba(255,255,255,.09); color: var(--ink); font-size: var(--fs-2); text-decoration: none; white-space: nowrap; }
+.pfilters a.on { background: color-mix(in srgb, var(--aqua) 22%, transparent); color: var(--aqua); }
 .pfilters a:focus-visible { background: #fff; color: #101010; outline: 0; box-shadow: none; }
 @media (hover: hover) { .pfilters a:hover { background: #fff; color: #101010; box-shadow: none; } }
 @media (hover: none), (max-width: 900px) { .pfilters a { height: 44px; } }
@@ -5593,3 +5593,21 @@ html.touch .bkshelf #doorTop { display: none; }
   .bkone .bkpaper { --pu: 1.12px; height: auto; padding-bottom: 16px; padding-left: 28px; } .bkone .bkp-in { height: auto; max-height: calc(var(--pu) * 180); }
   .bkone .bkpaper.pg { height: 260px; padding: 0; }
 }
+
+/* Movie sets and This week (Ben 2026-12-28, js/sets.js): several short rows in one strip, each name over its first cover */
+.rowx.parts h3 { display: none; }
+.rowx.parts .strip { padding-top: 42px; }
+.rowx.parts .poster.part { position: relative; overflow: visible; }
+.rowx.parts .poster.part:not(:first-child) { margin-left: 18px; }
+.rowx.parts .poster.lone { margin-right: 70px; }
+.partname { position: absolute; left: 0; top: -36px; color: var(--ink); font-size: var(--fs-4); font-weight: 500; line-height: 26px; white-space: nowrap; }
+/* Up to three covers of the set stand on the lines, the next movie the biggest and at the right */
+.hstand { display: none; }
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) .ghome .hstand { position: fixed; z-index: 0; right: calc(var(--u) * 18); top: 0; height: calc(var(--u) * 267); display: flex; flex-direction: row-reverse; align-items: flex-end; gap: calc(var(--u) * 13); }
+  .ghome .hstand img { width: calc(var(--u) * 146); aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--r-c); animation: standin var(--t-med, .25s) ease-out; }
+  .ghome .hstand img:nth-child(2) { width: calc(var(--u) * 126); }
+  .ghome .hstand img:nth-child(3) { width: calc(var(--u) * 104); }
+}
+@keyframes standin { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ghome .hstand img { animation: none; } }

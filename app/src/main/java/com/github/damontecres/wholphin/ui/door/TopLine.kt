@@ -43,6 +43,24 @@ internal object TopLine {
         }
     }
 
+    /** Good for tonight late in the evening: "Short enough for tonight. You'd be done by 12:48." Null for a long one. */
+    fun late(
+        item: BaseItem,
+        at: (Long) -> String,
+    ): String? =
+        minutesLeft(item.data)
+            ?.takeIf { item.type == BaseItemKind.MOVIE && it <= SHORT_MINUTES && item.playbackPosition.inWholeSeconds == 0L }
+            ?.let { "Short enough for tonight. You'd be done by ${at(it)}." }
+
+    /** From ten in the evening until four in the morning a short movie is the better idea */
+    fun isLate(hour: Int): Boolean = hour >= LATE_FROM || hour < LATE_UNTIL
+
+    /** Late in the evening the short movies go first; the rest keep their order */
+    fun shortFirst(
+        items: List<BaseItem>,
+        hour: Int,
+    ): List<BaseItem> = if (isLate(hour)) items.sortedBy { (minutesLeft(it.data) ?: Long.MAX_VALUE) > SHORT_MINUTES } else items
+
     private fun episode(
         item: BaseItem,
         today: LocalDate,
@@ -171,9 +189,8 @@ internal object TopLine {
         at: (Long) -> String,
     ): String? {
         val nextItem = next?.let { BaseItem(it, true) }
-        if (nextItem != null && nextItem.playbackPosition.inWholeSeconds > 0 &&
-            !nextItem.played
-        ) {
+        // (also when you watch it again: every episode is seen then, but you are part way through this one)
+        if (nextItem != null && nextItem.playbackPosition.inWholeSeconds > 0) {
             return about(nextItem, today, at, next = true)
         }
         if (series.played) return "You've seen all of it."
@@ -215,7 +232,7 @@ internal object TopLine {
     }
 
     /** "22 minutes", "1 hour", "1 h 12 min" */
-    private fun lengthLeft(minutes: Long): String {
+    fun lengthLeft(minutes: Long): String {
         val hours = minutes / 60
         val rest = minutes % 60
         return when {
@@ -226,13 +243,18 @@ internal object TopLine {
         }
     }
 
-    private fun episodes(count: Int) = if (count == 1) "1 episode" else "$count episodes"
+    fun episodes(count: Int) = if (count == 1) "1 episode" else "$count episodes"
 
-    private fun number(
+    fun number(
         count: Int,
         big: Boolean = false,
     ): String = NUMBERS.getOrNull(count)?.let { if (big) it else it.lowercase(Locale.US) } ?: "$count"
 
     /** With this many or fewer to go, the season's end is in sight */
     private const val SOON_DONE = 5
+
+    /** A movie this long still fits late in the evening */
+    const val SHORT_MINUTES = 95L
+    private const val LATE_FROM = 22
+    private const val LATE_UNTIL = 4
 }

@@ -31,19 +31,19 @@
     const grid = (door, q) => `#/grid/${door}?${q}`;
     const has = (k) => new URLSearchParams(location.hash.split("?")[1] || "").get(k);
     const gridOf = (door) => location.hash.startsWith(`#/grid/${door}`);
-    const plain = (door) => gridOf(door) && !has("type") && !has("mine") && !has("anime") && !has("genre") && !has("studio");
+    const plain = (door) => gridOf(door) && !has("type") && !has("mine") && has("anime") !== "only" && !has("find") && !has("genre") && !has("studio");
     const movies = [
       ["Home", "home", "#/movies", () => location.hash === "#/movies"],
-      ["All movies", "film", grid("movies", "title=All%20movies"), () => plain("movies")],
+      ["Everything", "film", grid("movies", "anime=hide&title=Everything"), () => plain("movies")],
       ["Genres", "list", "#/browse/movies/genres", () => location.hash === "#/browse/movies/genres" || (gridOf("movies") && !!has("genre"))],
-      kids ? null : ["Collections", "image", grid("movies", "type=BoxSet&title=Collections"), () => gridOf("movies") && has("type") === "BoxSet"],
+      kids ? null : ["Movie sets", "image", "#/sets", () => location.hash === "#/sets" || (gridOf("movies") && has("type") === "BoxSet")],
       kids ? null : ["Studios", "flag", "#/browse/movies/studios", () => location.hash === "#/browse/movies/studios" || (gridOf("movies") && !!has("studio"))],
       ["My List", "plus", grid("movies", "mine=1&title=My%20List"), () => gridOf("movies") && has("mine") === "1"],
       kids ? null : ["Anime", "star", grid("movies", "anime=only&title=Anime%20movies"), () => gridOf("movies") && has("anime") === "only"],
     ];
     const shows = [
       ["Home", "home", "#/shows", () => location.hash === "#/shows"],
-      ["All shows", "tv", grid("shows", "title=All%20shows"), () => plain("shows") || (gridOf("shows") && has("sort") === "newshow")],
+      ["Everything", "tv", grid("shows", "anime=hide&title=Everything"), () => plain("shows") || (gridOf("shows") && has("sort") === "newshow")],
       ["Genres", "list", "#/browse/shows/genres", () => location.hash === "#/browse/shows/genres" || (gridOf("shows") && !!has("genre"))],
       kids ? null : ["Networks", "flag", "#/browse/shows/studios", () => location.hash === "#/browse/shows/studios" || (gridOf("shows") && !!has("studio"))],
       ["My List", "plus", grid("shows", "mine=1&title=My%20List"), () => gridOf("shows") && has("mine") === "1"],

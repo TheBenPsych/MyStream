@@ -61,11 +61,10 @@ object PageRows {
 
             Page.MOVIES -> {
                 listOf(
+                    DoorViewModel.BECAUSE to "Good for tonight",
                     DoorViewModel.HOLIDAY to "Holiday movies (Christmas and more)",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
-                    DoorViewModel.BECAUSE to "Because you watched…",
-                    DoorViewModel.LOVED to "Because you loved…",
                     DoorViewModel.NEW to "Recently added",
                     DoorViewModel.TOP_RATED to "Top rated you haven't seen",
                     DoorViewModel.STAND_UP to "Stand-up",
@@ -75,10 +74,9 @@ object PageRows {
 
             Page.SHOWS -> {
                 listOf(
+                    DoorViewModel.BECAUSE to "Start something new",
                     DoorViewModel.TOP_10 to "Top 10 this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
-                    DoorViewModel.BECAUSE to "Because you watched…",
-                    DoorViewModel.LOVED to "Because you loved…",
                     DoorViewModel.NEW to "Recently added",
                     DoorViewModel.TOP_RATED to "Top rated you haven't seen",
                     DoorViewModel.TRENDING_MISSING to "Trending, not on Glowfin",
@@ -87,10 +85,9 @@ object PageRows {
 
             Page.ANIME -> {
                 listOf(
+                    DoorViewModel.BECAUSE to "Start something new",
                     DoorViewModel.TOP_10_ANIME to "Top 10 anime this week",
                     DoorViewModel.JUST_RELEASED to "Just released",
-                    DoorViewModel.AIRING to "Airing this season",
-                    DoorViewModel.BECAUSE to "Because you watched…",
                     DoorViewModel.GEMS to "Hidden gem anime",
                     DoorViewModel.ANIME_MOVIES to "Anime movies",
                     DoorViewModel.DUBBED to "Dubbed anime",
@@ -113,8 +110,9 @@ object PageRows {
         // Not chosen since the choice follows the profile: what this TV or phone showed until now
         // Home's rarely opened rows start switched off (see [RARE])
         val off = if (page == Page.HOME && !rareChosen(context, userId)) RARE else emptySet()
-        val before = RowOrder.read(read(prefs, key(userId, page)).orEmpty(), all).map { if (it.key in off) it.copy(on = false) else it }
-        return if (page == Page.HOME) before else RowOrder.asBefore(before)
+        val old = read(prefs, key(userId, page)).orEmpty()
+        val before = RowOrder.read(old, all).map { if (it.key in off) it.copy(on = false) else it }
+        return if (page == Page.HOME || old.isBlank()) before else RowOrder.asBefore(before)
     }
 
     private fun read(

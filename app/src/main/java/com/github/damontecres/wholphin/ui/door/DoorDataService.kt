@@ -43,13 +43,6 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** "Because you watched [name]": titles like the one with this [id], more than a row shows when there are more */
-data class LikeRow(
-    val id: UUID,
-    val name: String,
-    val items: List<BaseItem>,
-)
-
 /** A title in Picked for tonight, and why it is there: "Because you watched The Quiet Coast" */
 data class Pick(
     val item: BaseItem,
@@ -450,33 +443,7 @@ class DoorDataService
                 similarTo(userId, itemId)
                     .filter { it.type == type && it.id !in exclude && (within == null || within(it.id)) }
                     .map { it.id }
-            return byIds(userId, ids).filter { !it.played }
-        }
-
-        /**
-         * "Because you loved X" (Ben 2026-11-21): titles like one this person pressed "Love it" on
-         * or picked in the welcome. A different loved title each time the page loads. Returns its name and the row.
-         */
-        suspend fun loved(
-            userId: UUID,
-            type: BaseItemKind,
-            exclude: Set<UUID>,
-            within: ((UUID) -> Boolean)? = null,
-        ): LikeRow? = firstLike(userId, type, exclude, within, lovedOf(userId, type, within))
-
-        /** The first of [sources] with enough titles like it */
-        private suspend fun firstLike(
-            userId: UUID,
-            type: BaseItemKind,
-            exclude: Set<UUID>,
-            within: ((UUID) -> Boolean)?,
-            sources: List<Pair<UUID, String>>,
-        ): LikeRow? {
-            for ((id, name) in sources) {
-                val similar = unfinishedLike(userId, id, type, exclude, within)
-                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
-            }
-            return null
+            return byIds(userId, ids, if (type == BaseItemKind.SERIES) ShowFields else SlimItemFields).filter { !it.played }
         }
 
         /** Titles this person loves, in a new order every time, with their names */
@@ -518,18 +485,6 @@ class DoorDataService
                 .take(BECAUSE_TRIES)
         }
 
-        /**
-         * "Because you watched X": titles like the last one of this kind watched. Returns the name of
-         * that title and the row.
-         */
-        suspend fun because(
-            userId: UUID,
-            type: BaseItemKind,
-            exclude: Set<UUID>,
-            /** Glowfin: only titles that pass this (anime only on Anime, no anime on Movies and Shows) */
-            within: ((UUID) -> Boolean)? = null,
-        ): LikeRow? = firstLike(userId, type, exclude, within, watchedLately(userId, type, exclude, within))
-
         /** The last titles of this kind watched, the latest first, with their names */
         private suspend fun watchedLately(
             userId: UUID,
@@ -570,19 +525,22 @@ class DoorDataService
         /**
          * Picked for tonight on Home (Ben 2026-12-28): one row in place of a row for each title you watched. The best
          * matches of the last movies and shows you watched, and of something you love, take turns ([Picks.mix]).
+         * Good for tonight on Movies and Start something new on Shows and Anime are the same with only their own titles
+         * ([kinds], [within]).
          */
         suspend fun picked(
             userId: UUID,
             exclude: Set<UUID>,
+            kinds: List<BaseItemKind> = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            within: ((UUID) -> Boolean)? = null,
         ): List<Pick> =
             coroutineScope {
-                val kinds = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
                 val watched =
                     kinds
                         .map { type ->
-                            async { watchedLately(userId, type, exclude, null).map { type to it } }
+                            async { watchedLately(userId, type, exclude, within).map { type to it } }
                         }.map { it.await() }
-                val loved = kinds.map { type -> async { lovedOf(userId, type, null).take(1).map { type to it } } }.map { it.await() }
+                val loved = kinds.map { type -> async { lovedOf(userId, type, within).take(1).map { type to it } } }.map { it.await() }
 
                 fun like(
                     from: List<Pair<BaseItemKind, Pair<UUID, String>>>,
@@ -594,6 +552,7 @@ class DoorDataService
                             title.first,
                             type,
                             exclude,
+                            within,
                         ).filter { !it.started }.map { Pick(it, "$words ${title.second}") }
                     }
                 }
@@ -891,7 +850,7 @@ class DoorDataService
                 }
             if (airing.isEmpty()) return continuing(userId, parentIds).map { AiringShow(it, null) }
             val today = LocalDate.now()
-            val found = byIds(userId, airing.map { it.first }).associateBy { it.id }
+            val found = byIds(userId, airing.map { it.first }, ShowFields).associateBy { it.id }
             return airing.mapNotNull { (id, o) ->
                 found[id]?.let { show ->
                     val day = if (o.optLong("at") > 0) dayAt(o.optLong("at")) else null
@@ -900,6 +859,29 @@ class DoorDataService
                     AiringShow(show, next)
                 }
             }
+        }
+
+        /**
+         * Anime > This week: the anime MyAnimeList says came to its end this season (Tower keeps that list), the ones you
+         * haven't seen all of, the one that ended last first.
+         */
+        suspend fun justFinished(
+            userId: UUID,
+            parentIds: List<UUID>,
+        ): List<BaseItem> {
+            val animeIds = idsIn(userId, parentIds, BaseItemKind.SERIES)
+            if (animeIds.isEmpty()) return emptyList()
+            val done =
+                try {
+                    tower.getJsonKept("/api/home/airing").optJSONArray("done")
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.i("Tower doesn't know what finished: %s", ex.message)
+                    null
+                }
+            val ids = (0 until (done?.length() ?: 0)).mapNotNull { done?.optString(it)?.toUUIDOrNull() }.filter { it in animeIds }
+            return byIds(userId, ids, ShowFields).filter { !it.played }
         }
 
         private fun dayAt(seconds: Long): LocalDate =
@@ -1148,6 +1130,26 @@ class DoorDataService
             }.distinctBy { it.id }
                 .sortedBy { it.sortName.ifBlank { it.name.orEmpty() }.lowercase() }
 
+        /** One episode of every show, for how long its episodes are: the second, since a first one is often double */
+        suspend fun secondEpisodes(
+            userId: UUID,
+            parentIds: List<UUID>,
+        ): List<BaseItem> =
+            fromLibraries(parentIds) { parentId ->
+                GetItemsRequest(
+                    userId = userId,
+                    parentId = parentId,
+                    includeItemTypes = listOf(BaseItemKind.EPISODE),
+                    recursive = true,
+                    parentIndexNumber = 1,
+                    indexNumber = 2,
+                    enableImages = false,
+                    enableUserData = false,
+                    enableTotalRecordCount = false,
+                    limit = EVERYTHING_LIMIT,
+                )
+            }
+
         /** Easier to use 24 (Ben 2026-12-26): every movie or show with this genre, or from this studio or network */
         suspend fun allLike(
             userId: UUID,
@@ -1215,6 +1217,23 @@ class DoorDataService
                     limit = EVERYTHING_LIMIT,
                 ),
             ).distinctBy { it.id }
+
+        /** The movies of one set in the order they came out, which is the order Glowfin plays them in */
+        suspend fun inSet(
+            userId: UUID,
+            setId: UUID,
+        ): List<BaseItem> =
+            items(
+                GetItemsRequest(
+                    enableTotalRecordCount = false,
+                    imageTypeLimit = 1,
+                    userId = userId,
+                    parentId = setId,
+                    sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
+                    sortOrder = listOf(SortOrder.ASCENDING),
+                    enableUserData = true,
+                ),
+            )
 
         /** Every id in these libraries (used to tell anime apart), remembered for an hour */
         suspend fun idsIn(
@@ -1586,6 +1605,9 @@ class DoorDataService
         companion object {
             const val ROW = 20
 
+            /** What a show needs for its line and its facts: how many episodes and seasons there are */
+            private val ShowFields = SlimItemFields + listOf(ItemFields.RECURSIVE_ITEM_COUNT, ItemFields.CHILD_COUNT)
+
             /** What a row asks for: a few more than it shows, so it knows whether there is more behind See all */
             const val ASK = ROW + 10
             const val TOP = 10
@@ -1634,7 +1656,6 @@ class DoorDataService
             private const val LOVED_ASKED = 40
             private const val SIMILAR_KEEP_MS = 6 * 60 * 60_000L
             private const val HISTORY_MAX = 120
-            private const val BECAUSE_MIN = 5
 
             // Ben 2026-12-07: five pages (100 titles), so more of the ten come from what's trending before the top-up
             private const val TRENDING_PAGES = 5

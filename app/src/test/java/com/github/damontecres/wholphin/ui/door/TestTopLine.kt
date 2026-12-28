@@ -125,6 +125,16 @@ class TestTopLine {
     }
 
     @Test
+    fun `watching a finished show again says what is left of the episode`() {
+        val series = item(BaseItemKind.SERIES, played = true)
+        val again = item(BaseItemKind.EPISODE, 45, watched = 31, played = true)
+
+        fun page(next: BaseItem) = TopLine.showPage(series, next.data, listOf(next), true, episodesLeft = 0, minutesLeft = 0, today, at)
+        assertEquals("14 minutes left. Done by +14.", page(again))
+        assertEquals("You've seen all of it.", page(item(BaseItemKind.EPISODE, 45, played = true)))
+    }
+
+    @Test
     fun `days are said in words`() {
         assertEquals("It came out yesterday.", TopLine.released("2026-12-21", today))
         assertEquals("It came out on December 9.", TopLine.released("2026-12-09", today))

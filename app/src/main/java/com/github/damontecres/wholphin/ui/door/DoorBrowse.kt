@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,17 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.data.model.BaseItem
-import com.github.damontecres.wholphin.data.model.CollectionFolderFilter
-import com.github.damontecres.wholphin.data.model.GetItemsFilter
-import com.github.damontecres.wholphin.preferences.UserPreferences
-import com.github.damontecres.wholphin.ui.components.CollectionFolderView
+import com.github.damontecres.wholphin.services.AnimeSubDub
 import com.github.damontecres.wholphin.ui.components.GenreCardGrid
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.LoadingShape
 import com.github.damontecres.wholphin.ui.components.StudioCardGrid
-import com.github.damontecres.wholphin.ui.components.ViewOptionsPoster
-import com.github.damontecres.wholphin.ui.data.BoxSetSortOptions
 import com.github.damontecres.wholphin.ui.main.settings.Library
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -34,12 +29,12 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import java.util.UUID
 
-/** A door's "Browse by" page: Genres, Collections, Studios / Networks, or everything */
+/** A door's "Browse by" page: Genres, or Studios / Networks */
 @Composable
 fun DoorBrowsePage(
     destination: Destination.DoorBrowse,
-    preferences: UserPreferences,
     modifier: Modifier = Modifier,
     /** Calm M3: shown inside the page's tabs, which already name it */
     inTab: Boolean = false,
@@ -48,29 +43,6 @@ fun DoorBrowsePage(
     val door = BenflixDoor.entries.firstOrNull { it.name == destination.door } ?: BenflixDoor.MOVIES
     val anime = door == BenflixDoor.ANIME
     val movies = door == BenflixDoor.MOVIES
-    when (destination.what) {
-        DoorViewModel.BROWSE_ALL -> {
-            AllTitlesPage(door, movies, viewModel, modifier, inTab)
-            return
-        }
-
-        // Glowfin Anime page: its Shows and Movies tabs
-        DoorViewModel.BROWSE_ANIME_SHOWS -> {
-            AllTitlesPage(door, false, viewModel, modifier, inTab)
-            return
-        }
-
-        DoorViewModel.BROWSE_ANIME_MOVIES -> {
-            AllTitlesPage(door, true, viewModel, modifier, inTab)
-            return
-        }
-
-        // Ben 2026-11-18: every movie box set, one card each (opens to its movies)
-        DoorViewModel.BROWSE_COLLECTIONS -> {
-            BoxSetsPage(door, viewModel, modifier, inTab)
-            return
-        }
-    }
     var library by remember { mutableStateOf<Library?>(null) }
     var looked by remember { mutableStateOf(false) }
     LaunchedEffect(door) {
@@ -97,8 +69,7 @@ fun DoorBrowsePage(
     val title =
         when (destination.what) {
             DoorViewModel.BROWSE_GENRES -> if (anime) "Genres and tags" else "Genres"
-            DoorViewModel.BROWSE_STUDIOS -> if (movies) "Studios" else "Networks"
-            else -> "Collections"
+            else -> if (movies) "Studios" else "Networks"
         }
     // Calm M8 (Ben 2026-12-02): Anime's Genres and tags: calm genre cards, then every tag as a plain pill
     if (anime && destination.what == DoorViewModel.BROWSE_GENRES) {
@@ -119,117 +90,91 @@ fun DoorBrowsePage(
                 )
             }
 
-            DoorViewModel.BROWSE_STUDIOS -> {
-                StudioCardGrid(itemId = lib.itemId, includeItemTypes = listOf(type), modifier = content)
-            }
-
             else -> {
-                CollectionFolderView(
-                    preferences = preferences,
-                    onClickItem = { _, item -> viewModel.navigationManager.navigateTo(item.destination()) },
-                    itemId = lib.itemId,
-                    viewModelKey = "${lib.itemId}_door_collections",
-                    initialFilter = CollectionFolderFilter(filter = GetItemsFilter(includeItemTypes = listOf(BaseItemKind.BOX_SET))),
-                    showTitle = false,
-                    recursive = true,
-                    sortOptions = BoxSetSortOptions,
-                    defaultViewOptions = ViewOptionsPoster,
-                    playEnabled = false,
-                    modifier = content,
-                )
+                StudioCardGrid(itemId = lib.itemId, includeItemTypes = listOf(type), modifier = content)
             }
         }
     }
 }
 
 /**
- * Benflix redesign: All movies / All shows, in the shared [TitleGrid] (Sort, Filter and the letter jump).
- * Glowfin: the Anime page uses the same grid for its Shows and Movies tabs.
+ * Find a movie, Find a show and Find an anime (Ben 2026-12-28): everything there is, or what one plain word finds, in the
+ * shared [TitleGrid]. Every word looks through the same list, so going from one to the next shows it at once.
  */
 @Composable
-private fun AllTitlesPage(
+internal fun FindPage(
     door: BenflixDoor,
-    movies: Boolean,
-    viewModel: DoorViewModel,
+    /** Null = Everything */
+    find: Find?,
     modifier: Modifier = Modifier,
-    inTab: Boolean = false,
+    viewModel: DoorViewModel = hiltViewModel(key = "find-${door.name}"),
 ) {
+    val anime = door == BenflixDoor.ANIME
+    val movies = door == BenflixDoor.MOVIES
     // Speed check (Ben 2026-11-28): the list from a moment ago shows at once (also when you come Back from a title);
     // Tower is only asked again when that list is more than half a minute old, and the answer swaps in quietly
-    val kept = remember(door, movies) { viewModel.keptEverything(door, movies) }
-    var loaded by remember(door, movies) { mutableStateOf(kept?.items) }
-    LaunchedEffect(door, movies) {
-        if (kept.isStale()) {
-            // Speed batch 4 (D2): with nothing kept, the newest 100 draw first and the full list swaps in after
-            if (loaded == null) {
-                val first = viewModel.everything(door, movies, firstPage = true)
-                if (first.isNotEmpty() && loaded == null) loaded = first
-            }
-            val fresh = viewModel.everything(door, movies)
-            if (fresh.isNotEmpty() || loaded == null) loaded = fresh
-        }
-    }
-    val items = loaded ?: return LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.WALL)
-    val anime = door == BenflixDoor.ANIME
-    // Sub and dub D1: the Voices pick reads Tower's list
-    if (anime) LaunchedEffect(Unit) { viewModel.ensureSubDub() }
-    TitleGrid(
-        title =
-            when {
-                anime && movies -> "Anime movies"
-                anime -> "Anime shows"
-                movies -> "All movies"
-                else -> "All shows"
-            },
-        items = items,
-        animeIds = emptySet(),
-        movies = movies,
-        rememberKey = viewModel.gridKey(door, if (anime && movies) "allmovies" else "all"),
-        sorts =
-            if (movies) {
-                listOf(TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE, TitleSort.LENGTH)
-            } else {
-                listOf(TitleSort.NEWEST_EPISODE, TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE)
-            },
-        onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
-        modifier = modifier,
-        // Ben 2026-11-18: Anime's Shows and Movies tabs use the same big cards as its For you rows
-        bigCards = anime,
-        inTab = inTab,
-        voices = anime,
-    )
-}
-
-/** Movies > Collections: all of Tower's box sets in the shared [TitleGrid], one card per box set */
-@Composable
-private fun BoxSetsPage(
-    door: BenflixDoor,
-    viewModel: DoorViewModel,
-    modifier: Modifier = Modifier,
-    inTab: Boolean = false,
-) {
-    val kept = remember(door) { viewModel.keptBoxSets() }
+    val kept = remember(door) { viewModel.keptFindable(door) }
     var loaded by remember(door) { mutableStateOf(kept?.items) }
     LaunchedEffect(door) {
         if (kept.isStale()) {
-            val fresh = viewModel.boxSets()
+            // Speed batch 4 (D2): with nothing kept, the newest 100 draw first and the full list swaps in after
+            if (loaded == null && find == null) {
+                val first = viewModel.findable(door, firstPage = true)
+                if (first.isNotEmpty() && loaded == null) loaded = first
+            }
+            val fresh = viewModel.findable(door)
             if (fresh.isNotEmpty() || loaded == null) loaded = fresh
         }
     }
-    val items = loaded ?: return LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.WALL)
-    TitleGrid(
-        title = "Collections",
-        items = items,
-        animeIds = emptySet(),
-        movies = true,
-        rememberKey = viewModel.gridKey(door, "collections"),
-        sorts = listOf(TitleSort.A_TO_Z, TitleSort.NEWEST, TitleSort.YEAR),
-        onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
-        modifier = modifier,
-        noun = "collection" to "collections",
-        inTab = inTab,
-        boxSetLine = true,
-    )
+    val asks = Finds.asks(door, find)
+    var known by remember(door, find?.key) { mutableStateOf<Set<UUID>?>(null) }
+    LaunchedEffect(door, find?.key) { if (asks && known == null) known = viewModel.knownFor(door, find?.key) }
+    // Sub and dub: Dubbed and the Voices pick read Tower's list
+    if (anime) LaunchedEffect(Unit) { viewModel.ensureSubDub() }
+    val all = loaded
+    if (all == null || (asks && known == null)) {
+        LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.WALL)
+        return
+    }
+    val items =
+        remember(all, find, known, AnimeSubDub.items) {
+            if (find == null) all else all.filter { find.keeps(it, known.orEmpty()) }
+        }
+    val (one, many) =
+        when {
+            movies -> "movie" to "movies"
+            anime && find?.key == "movies" -> "anime movie" to "anime movies"
+            anime -> "anime" to "anime"
+            else -> "show" to "shows"
+        }
+    val plain = find != null
+    key(find?.key) {
+        TitleGrid(
+            title = find?.label ?: "Everything",
+            items = items,
+            animeIds = emptySet(),
+            movies = movies,
+            rememberKey = viewModel.gridKey(door, find?.let { Finds.KEY + it.key } ?: "all"),
+            // What a word finds comes best first; everything comes newest first, as it always did
+            sorts =
+                listOfNotNull(
+                    TitleSort.SCORE.takeIf { plain },
+                    TitleSort.NEWEST_EPISODE.takeIf { !movies },
+                    TitleSort.NEWEST,
+                    TitleSort.A_TO_Z,
+                    TitleSort.YEAR,
+                    TitleSort.SCORE.takeIf { !plain },
+                    TitleSort.LENGTH.takeIf { movies },
+                ),
+            onClick = { viewModel.navigationManager.navigateTo(it.destination()) },
+            modifier = modifier,
+            noun = find?.noun(one, many) ?: (one to many),
+            inTab = true,
+            voices = anime && find?.key != "dubbed",
+            genrePick = find == null,
+            headed = !plain,
+        )
+    }
 }
 
 /** A door row's "See all" (and My List): every title in that row, in the shared [TitleGrid] */
@@ -266,7 +211,7 @@ fun DoorRowGridPage(
     val history = destination.key == DoorViewModel.HISTORY
     val sorts =
         listOf(TitleSort.AS_LISTED) +
-            if (history) {
+            if (history || destination.key == DoorViewModel.SETS_ALL) {
                 listOf(TitleSort.A_TO_Z)
             } else if (movies) {
                 listOf(TitleSort.NEWEST, TitleSort.A_TO_Z, TitleSort.YEAR, TitleSort.SCORE, TitleSort.LENGTH)
@@ -291,11 +236,11 @@ fun DoorRowGridPage(
         modifier = modifier,
         noun =
             when {
-                destination.key == KidsRows.SETS -> "set" to "sets"
+                destination.key == KidsRows.SETS || destination.key == DoorViewModel.SETS_ALL -> "set" to "sets"
                 history || mixed -> "title" to "titles"
                 else -> null
             },
-        boxSetLine = destination.key == KidsRows.SETS,
+        boxSetLine = destination.key == KidsRows.SETS || destination.key == DoorViewModel.SETS_ALL,
         inTab = inTab,
         // Calm M7 (Ben 2026-12-02): an empty My List says how to add something, in one sentence
         emptyText = if (mine) myListEmpty(rememberIsTv()) else null,

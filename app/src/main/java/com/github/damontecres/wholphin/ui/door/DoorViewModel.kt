@@ -15,6 +15,7 @@ import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.main.settings.Library
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
+import com.github.damontecres.wholphin.ui.touch.isTvDevice
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -31,7 +32,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.util.UUID
 import javax.inject.Inject
 
@@ -54,8 +54,6 @@ data class DoorRowData(
     val style: DoorRowStyle = DoorRowStyle.POSTERS,
     /** Shows a "See all" tile at the end that opens the whole list (phones have it beside the row's name too) */
     val seeAll: Boolean = false,
-    /** What See all opens when the row's [key] alone doesn't say it ("because:" and the title it is about) */
-    val allKey: String? = null,
     /** [DoorRowStyle.DISCOVER] rows: the titles to ask for */
     val discover: List<com.github.damontecres.wholphin.data.model.DiscoverItem> = emptyList(),
     /** Small grey words after the row name, like "You have 112 of 250" (Famous lists) */
@@ -70,6 +68,16 @@ data class DoorRowData(
     val days: Map<String, String> = emptyMap(),
     /** Home: one short line about a title for the words at the top ("New episode · S2 E4"), keyed by its id */
     val notes: Map<String, String> = emptyMap(),
+    /**
+     * Several short rows side by side in one ([sideBySide]): the words over a cover, keyed by its id. They stand where
+     * the row's own name would.
+     */
+    val heads: Map<String, String> = emptyMap(),
+    /** Movie sets and This week: other words for the story and the facts at the top, keyed by the title's id */
+    val stories: Map<String, String> = emptyMap(),
+    val facts: Map<String, String> = emptyMap(),
+    /** Movie sets: the covers that stand on the lines for each set, the biggest first */
+    val standing: Map<String, List<BaseItem>> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = items.isEmpty() && discover.isEmpty()
 
@@ -83,6 +91,14 @@ data class DoorBrowseTile(
     val title: String,
     val destination: Destination,
 )
+
+/** A page of Movies or Anime with rows of its own, beside For you (Ben 2026-12-28) */
+enum class DoorPart(
+    val door: BenflixDoor,
+) {
+    SETS(BenflixDoor.MOVIES),
+    WEEK(BenflixDoor.ANIME),
+}
 
 /** New UI 1: which card is opened in place */
 data class OpenedCard(
@@ -165,7 +181,10 @@ class DoorViewModel
         private var door: BenflixDoor? = null
 
         /** Names this page's own opened title ("home", "MOVIES"...) */
-        val pageKey: String get() = door?.name ?: "home"
+        val pageKey: String get() = (door?.name ?: "home") + (part?.let { "-${it.name}" } ?: "")
+
+        /** This model is Movie sets or This week, not the door's For you */
+        private var part: DoorPart? = null
 
         /** Glowfin: this model is Home's rows (no door) */
         private var home = false
@@ -271,6 +290,11 @@ class DoorViewModel
             if (KidsMode.isActive) return
             // A full load is on its way (or the page has nothing yet): it brings these rows itself
             if (loadJob?.isActive == true || _state.value.rows.isEmpty()) return
+            if (part != null) {
+                // (a movie you finished changes which one of its set is next)
+                loadAgain()
+                return
+            }
             val door = door
             watchingJob?.cancel()
             watchingJob =
@@ -331,6 +355,12 @@ class DoorViewModel
             start(null)
         }
 
+        /** Starts (or refreshes) Movie sets or This week */
+        fun startPart(part: DoorPart) {
+            this.part = part
+            start(part.door)
+        }
+
         /** Starts (or refreshes) the door. Coming back within a short while keeps the rows as they are. */
         fun start(door: BenflixDoor?) {
             val userId = serverRepository.currentUser?.id ?: return
@@ -378,11 +408,13 @@ class DoorViewModel
                     }
                     // Sub and dub (Ben 2026-12-18, D2): the DUB / SUB tags on anime covers come from Tower's one list
                     viewModelScope.launchIO { ensureSubDub() }
-                    when (door) {
-                        BenflixDoor.MOVIES -> loadMovies(userId)
-                        BenflixDoor.SHOWS -> loadShows(userId)
-                        BenflixDoor.ANIME -> loadAnime(userId)
-                        null -> loadHome(userId)
+                    when {
+                        part == DoorPart.SETS -> loadSets(userId)
+                        part == DoorPart.WEEK -> loadWeek(userId)
+                        door == BenflixDoor.MOVIES -> loadMovies(userId)
+                        door == BenflixDoor.SHOWS -> loadShows(userId)
+                        door == BenflixDoor.ANIME -> loadAnime(userId)
+                        door == null -> loadHome(userId)
                         else -> Unit
                     }
                     if (fromSnapshot) {
@@ -421,7 +453,18 @@ class DoorViewModel
             gotFresh = false
             _state.value =
                 DoorPageState(
-                    rows = saved.rows,
+                    // (kept from this evening, opened again tonight: the short movies go first now)
+                    rows =
+                        saved.rows.map { row ->
+                            if (row.key != BECAUSE || home) {
+                                row
+                            } else {
+                                row.copy(
+                                    items =
+                                        TopLine.shortFirst(row.items, hourNow()),
+                                )
+                            }
+                        },
                     browse = saved.browse,
                     loaded = true,
                     pick = saved.pick,
@@ -457,7 +500,7 @@ class DoorViewModel
         private fun snapshotKey(
             door: BenflixDoor?,
             userId: UUID,
-        ) = "door-${door?.name ?: "HOME"}-$userId-${KidsMode.level}-all-$SNAPSHOT_FORMAT"
+        ) = "door-${door?.name ?: "HOME"}${part?.let { "-$it" }.orEmpty()}-$userId-${KidsMode.level}-all-$SNAPSHOT_FORMAT"
 
         private var retryJob: Job? = null
 
@@ -635,23 +678,9 @@ class DoorViewModel
                     launch {
                         val dislikes = disliked.await()
                         val skip = animeIds.await()
-                        val found = data.because(userId, BaseItemKind.MOVIE, dislikes) { it !in skip }
-                        if (found == null) {
-                            remove(BECAUSE)
-                        } else {
-                            putOrRemove(order, likeRow(BECAUSE, "Because you watched", found))
-                            becausePick = pickFrom(found.items)
-                        }
-                    }
-                    launch {
-                        val dislikes = disliked.await()
-                        val skip = animeIds.await()
-                        val found = data.loved(userId, BaseItemKind.MOVIE, dislikes) { it !in skip }
-                        if (found == null) {
-                            remove(LOVED)
-                        } else {
-                            putOrRemove(order, likeRow(LOVED, "Because you loved", found))
-                        }
+                        val row = forTonight(userId, BaseItemKind.MOVIE, "Good for tonight", main, dislikes) { it !in skip }
+                        putOrRemove(order, row)
+                        becausePick = pickFrom(row.items)
                     }
                     launch {
                         val dislikes = disliked.await()
@@ -737,23 +766,9 @@ class DoorViewModel
                     launch {
                         val dislikes = disliked.await()
                         val skip = animeIds.await()
-                        val found = data.because(userId, BaseItemKind.SERIES, dislikes) { it !in skip }
-                        if (found == null) {
-                            remove(BECAUSE)
-                        } else {
-                            putOrRemove(order, likeRow(BECAUSE, "Because you watched", found))
-                            becausePick = pickFrom(found.items)
-                        }
-                    }
-                    launch {
-                        val dislikes = disliked.await()
-                        val skip = animeIds.await()
-                        val found = data.loved(userId, BaseItemKind.SERIES, dislikes) { it !in skip }
-                        if (found == null) {
-                            remove(LOVED)
-                        } else {
-                            putOrRemove(order, likeRow(LOVED, "Because you loved", found))
-                        }
+                        val row = forTonight(userId, BaseItemKind.SERIES, "Start something new", main, dislikes) { it !in skip }
+                        putOrRemove(order, row)
+                        becausePick = pickFrom(row.items)
                     }
                     launch {
                         val dislikes = disliked.await()
@@ -916,11 +931,6 @@ class DoorViewModel
                 }
                 launch {
                     val dislikes = disliked.await()
-                    val found = data.airing(userId, shows).filter { it.show.id !in dislikes }
-                    putOrRemove(order, airingRow("Airing this season", found))
-                }
-                launch {
-                    val dislikes = disliked.await()
                     val items = data.animeTop10(userId, shows + movies, showIds.await(), exclude = dislikes)
                     putOrRemove(order, DoorRowData(TOP_10_ANIME, "Top 10 anime this week", items, style = DoorRowStyle.TOP10))
                 }
@@ -928,13 +938,9 @@ class DoorViewModel
                 launch {
                     val dislikes = disliked.await()
                     val series = showIds.await()
-                    val found = data.because(userId, BaseItemKind.SERIES, dislikes) { it in series }
-                    if (found == null) {
-                        remove(BECAUSE)
-                    } else {
-                        putOrRemove(order, likeRow(BECAUSE, "Because you watched", found))
-                        becausePick = pickFrom(found.items)
-                    }
+                    val row = forTonight(userId, BaseItemKind.SERIES, "Start something new", shows, dislikes) { it in series }
+                    putOrRemove(order, row)
+                    becausePick = pickFrom(row.items)
                 }
                 launch {
                     val dislikes = disliked.await()
@@ -1128,12 +1134,117 @@ class DoorViewModel
                 .filter { it.id !in dislikes }
                 .sortedByDescending { it.data.dateCreated }
 
-        /** "Because you watched ..." and "Because you loved ...": See all shows every title like that one */
-        private fun likeRow(
-            key: String,
-            words: String,
-            found: LikeRow,
-        ) = DoorRowData(key, "$words ${found.name}", found.items, allKey = "$key:${found.id}").cut()
+        /**
+         * Good for tonight on Movies, and Start something new on Shows and Anime (Ben 2026-12-28): what comes closest to
+         * the last ones you watched and to one you love. Someone new, who hasn't watched much, gets the best rated ones.
+         */
+        private suspend fun forTonight(
+            userId: UUID,
+            type: BaseItemKind,
+            title: String,
+            parents: List<UUID>,
+            dislikes: Set<UUID>,
+            within: (UUID) -> Boolean,
+        ) = DoorRowData(BECAUSE, title, picksFor(userId, type, parents, dislikes, within)).cut()
+
+        private suspend fun picksFor(
+            userId: UUID,
+            type: BaseItemKind,
+            parents: List<UUID>,
+            dislikes: Set<UUID>,
+            within: (UUID) -> Boolean,
+        ): List<BaseItem> {
+            val picks = data.picked(userId, dislikes, listOf(type), within).map { it.item }
+            val more = if (picks.size < PICKS_LEAST) data.topRatedUnseen(userId, parents, type, dislikes) else emptyList()
+            return TopLine.shortFirst((picks + more).distinctBy { it.id }, hourNow())
+        }
+
+        private fun hourNow(): Int =
+            java.time.LocalTime
+                .now()
+                .hour
+
+        /**
+         * Movies > Movie sets (Ben 2026-12-28): the sets you've started beside the ones you haven't, then all of them.
+         * What the top says about a set (which movie is next, how long it all is) comes from the movies in it, so those
+         * are asked for the sets on the page, a few at a time.
+         */
+        private suspend fun loadSets(userId: UUID) {
+            val tv = isTvDevice(context)
+            val order = if (tv) listOf(SETS_SIDE, SETS_ALL) else listOf(SETS_STARTED, SETS_MORE, SETS_ALL)
+            startRows(order)
+            val sets = boxSets().filter { MovieSets.size(it) > 0 }
+            val started = sets.filter(MovieSets::isStarted).take(DoorDataService.ROW)
+            val day =
+                java.time.LocalDate
+                    .now()
+                    .toEpochDay()
+            val more =
+                sets
+                    .filter { !MovieSets.isStarted(it) && !it.played }
+                    .shuffled(java.util.Random(day))
+                    .take(DoorDataService.ROW)
+            val movies = java.util.concurrent.ConcurrentHashMap<UUID, List<BaseItem>>()
+
+            suspend fun lookIn(list: List<BaseItem>) =
+                coroutineScope {
+                    val turns = Semaphore(if (LiteMode.isShortOfMemory(context)) ROWS_AT_ONCE_SHORT else SETS_AT_ONCE)
+                    list.filterNot { movies.containsKey(it.id) }.forEach { set ->
+                        launch { turns.withPermit { movies[set.id] = data.inSet(userId, set.id) } }
+                    }
+                }
+
+            fun row(
+                key: String,
+                title: String,
+                list: List<BaseItem>,
+            ): DoorRowData {
+                val known = list.mapNotNull { set -> movies[set.id]?.takeIf { it.isNotEmpty() }?.let { set.id.toString() to it } }
+                return DoorRowData(
+                    key = key,
+                    title = title,
+                    items = list,
+                    notes = known.mapNotNull { (id, films) -> MovieSets.line(films)?.let { id to it } }.toMap(),
+                    facts = known.associate { (id, films) -> id to MovieSets.facts(films) },
+                    stories = known.associate { (id, films) -> id to MovieSets.story(films) },
+                    standing = known.associate { (id, films) -> id to MovieSets.standing(films) },
+                )
+            }
+            val all = row(SETS_ALL, "Every set, A to Z", sets).cut()
+            if (!fromSnapshot) putOrRemove(order, all)
+            lookIn(started + more)
+            // The one you watched something of last comes first
+            val lately =
+                started.sortedByDescending { set -> movies[set.id].orEmpty().mapNotNull { it.data.userData?.lastPlayedDate }.maxOrNull() }
+            val rows = listOf(row(SETS_STARTED, "Sets you've started", lately), row(SETS_MORE, "More sets", more))
+            if (tv) {
+                sideBySide(SETS_SIDE, rows)?.let { put(order, it) } ?: remove(SETS_SIDE)
+            } else {
+                rows.forEach { putOrRemove(order, it) }
+            }
+            lookIn(all.items)
+            putOrRemove(order, row(SETS_ALL, all.title, sets.take(all.items.size)).copy(seeAll = all.seeAll))
+        }
+
+        /** Anime > This week (Ben 2026-12-28): what airs on which day, then what just finished and is all here */
+        private suspend fun loadWeek(userId: UUID) {
+            val tv = isTvDevice(context)
+            if (tv) startRows(listOf(WEEK_SIDE, FINISHED))
+            val shows = libraries().ofKind(LibraryKind.ANIME_SHOWS)
+            aniListLibraries.warm(shows, userId)
+            val dislikes = data.disliked(userId)
+            val days = ThisWeek.days(data.airing(userId, shows).filter { it.show.id !in dislikes }, java.time.LocalDate.now())
+            val order = if (tv) listOf(WEEK_SIDE, FINISHED) else days.map { it.key } + FINISHED
+            if (tv) {
+                sideBySide(WEEK_SIDE, days)?.let { put(order, it) } ?: remove(WEEK_SIDE)
+            } else {
+                startRows(order)
+                days.forEach { put(order, it) }
+            }
+            val airing = days.flatMapTo(HashSet()) { row -> row.items.map { it.id } }
+            val done = data.justFinished(userId, shows).filter { it.id !in dislikes && it.id !in airing }
+            putOrRemove(order, DoorRowData(FINISHED, "Finished this season, ready to binge", done).cut())
+        }
 
         /** Airing this season, with the day of the next episode over each cover that has one */
         private fun airingRow(
@@ -1292,6 +1403,24 @@ class DoorViewModel
             return data.everything(userId, parents, type).also { data.keepList(listKey("all-${door.name}-$movies"), it) }
         }
 
+        /** All that Find looks through on a page: its movies, its shows, or both on Anime */
+        suspend fun findable(
+            door: BenflixDoor,
+            firstPage: Boolean = false,
+        ): List<BaseItem> =
+            if (door == BenflixDoor.ANIME) {
+                everything(door, movies = false, firstPage) + everything(door, movies = true, firstPage)
+            } else {
+                everything(door, firstPage = firstPage)
+            }
+
+        fun keptFindable(door: BenflixDoor): DoorDataService.Kept? {
+            if (door != BenflixDoor.ANIME) return keptEverything(door)
+            val shows = keptEverything(door, movies = false) ?: return null
+            val movies = keptEverything(door, movies = true) ?: return null
+            return DoorDataService.Kept(minOf(shows.at, movies.at), shows.items + movies.items)
+        }
+
         private fun listKey(what: String) = "${serverRepository.currentUser?.id}-${KidsMode.level}-$what"
 
         /** The list a grid showed last time, if it is still fresh enough to show at once ([DoorDataService.keptList]) */
@@ -1299,8 +1428,6 @@ class DoorViewModel
             door: BenflixDoor,
             movies: Boolean = door == BenflixDoor.MOVIES,
         ): DoorDataService.Kept? = data.keptList(listKey("all-${door.name}-$movies"))
-
-        fun keptBoxSets(): DoorDataService.Kept? = data.keptList(listKey("boxsets"))
 
         fun keptRow(
             door: BenflixDoor?,
@@ -1321,14 +1448,26 @@ class DoorViewModel
             if (row.key == TRENDING_MISSING) {
                 Destination.Requests
             } else {
-                Destination.DoorRowGrid(door?.name ?: HOME, row.allKey ?: row.key, row.title)
+                Destination.DoorRowGrid(door?.name ?: HOME, row.key, row.title)
             },
         )
 
-        /** Movies > Collections: every box set on Tower (Harry Potter Collection and so on) */
+        /** Movies > Movie sets: every box set on Tower (Harry Potter Collection and so on) */
         suspend fun boxSets(): List<BaseItem> {
             val userId = serverRepository.currentUser?.id ?: return emptyList()
             return data.boxSets(userId).also { data.keepList(listKey("boxsets"), it) }
+        }
+
+        /** The words Jellyfin is asked about: what is tagged "based on a true story", and the shows with short episodes */
+        suspend fun knownFor(
+            door: BenflixDoor,
+            find: String?,
+        ): Set<UUID> {
+            val userId = serverRepository.currentUser?.id ?: return emptySet()
+            val libs = libraries()
+            val parents = if (door == BenflixDoor.MOVIES) libs.ofKind(LibraryKind.MOVIES) else libs.showLibraries()
+            if (find == Finds.SHORT) return Finds.shortShows(data.secondEpisodes(userId, parents))
+            return Finds.TRUE_TAGS.flatMapTo(HashSet()) { tag -> data.withTag(userId, parents, tag).map { it.id } }
         }
 
         /** The anime library for the Anime page's Genres tab (shows first, else movies) */
@@ -1407,12 +1546,12 @@ class DoorViewModel
                 return data.withTag(userId, animeShows + animeMovies, key.removePrefix(TAG_PREFIX))
             }
             return when (key.substringBefore(':')) {
-                BECAUSE, LOVED -> {
-                    if (door == null && key == BECAUSE) return data.picked(userId, dislikes).map { it.item }
-                    val about = key.substringAfter(':').toUUIDOrNull() ?: return emptyList()
-                    // (Home's row is about a movie or about a show, and is all of that kind)
-                    val kinds = if (door == null) listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES) else listOf(type)
-                    kinds.flatMap { data.unfinishedLike(userId, about, it, dislikes) }.here()
+                BECAUSE -> {
+                    if (door == null) return data.picked(userId, dislikes).map { it.item }
+                    val anime =
+                        data.idsIn(userId, animeShows, BaseItemKind.SERIES) + data.idsIn(userId, animeMovies, BaseItemKind.MOVIE)
+                    val onAnime = door == BenflixDoor.ANIME
+                    picksFor(userId, type, if (onAnime) animeShows else main, dislikes) { (it in anime) == onAnime }
                 }
 
                 GENRE_OF -> {
@@ -1469,6 +1608,14 @@ class DoorViewModel
                     data.airing(userId, animeShows).map { it.show }
                 }
 
+                SETS_ALL -> {
+                    boxSets().filter { MovieSets.size(it) > 0 }
+                }
+
+                FINISHED -> {
+                    data.justFinished(userId, animeShows)
+                }
+
                 WATCH_AGAIN -> {
                     data.watchAgain(userId, limit = FULL)
                 }
@@ -1512,6 +1659,20 @@ class DoorViewModel
             const val HOME = "HOME"
 
             const val KEEP = "keep"
+
+            /** Movies > Movie sets: on a TV the first two stand side by side ([SETS_SIDE]) */
+            const val SETS_SIDE = "sets"
+            const val SETS_STARTED = "setsstarted"
+            const val SETS_MORE = "setsmore"
+            const val SETS_ALL = "setsall"
+            private const val SETS_AT_ONCE = 5
+
+            /** Anime > This week: the days side by side on a TV, and what just came to its end */
+            const val WEEK_SIDE = "week"
+            const val FINISHED = "finished"
+
+            /** With fewer picks than this, Good for tonight goes on with the best rated ones */
+            private const val PICKS_LEAST = 8
             const val MY_LIST = "mylist"
 
             /** Calm M8: a "See all" key for one anime tag's titles ("tag:Mecha") */
@@ -1525,7 +1686,6 @@ class DoorViewModel
             const val TOP_10 = "top10"
             const val TOP_10_ANIME = "top10anime"
             const val BECAUSE = "because"
-            const val LOVED = "loved"
 
             /** Watch history: not a row, only the full page opened from My watching */
             const val HISTORY = "history"
@@ -1561,11 +1721,7 @@ class DoorViewModel
             const val KIDS_PICKS = "kidspicks"
 
             const val BROWSE_GENRES = "genres"
-            const val BROWSE_COLLECTIONS = "collections"
             const val BROWSE_STUDIOS = "studios"
-            const val BROWSE_ALL = "all"
-            const val BROWSE_ANIME_SHOWS = "animeshows"
-            const val BROWSE_ANIME_MOVIES = "animemovies"
 
             private const val REFRESH_MS = 60_000L
 
@@ -1574,7 +1730,7 @@ class DoorViewModel
 
             /** Last time's snapshot is shown for up to a week (fresh rows replace it as they load) */
             private const val SNAPSHOT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
-            private const val SNAPSHOT_FORMAT = 4
+            private const val SNAPSHOT_FORMAT = 5
 
             /** Rows that come out different every time; a refresh keeps the copy already on screen */
             private val SHUFFLED = setOf(BECAUSE, MORE_GENRE, ANIME, STAND_UP, GEMS, WATCH_AGAIN, DUBBED)

@@ -111,6 +111,7 @@ internal fun homeFacts(item: BaseItem): String {
                         ?.ticks
                         ?.takeIf { item.type == BaseItemKind.MOVIE }
                         ?.let(::lengthText),
+                    d.childCount?.takeIf { item.type == BaseItemKind.SERIES && it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
                     d.officialRating,
                     d.genres?.firstOrNull(),
                     com.github.damontecres.wholphin.services.AnimeSubDub

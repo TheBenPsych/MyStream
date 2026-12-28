@@ -35,15 +35,13 @@
       ["trendingmissing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["watchagain", "Watch it again"],
     ] },
     MOVIES: { name: "Movies", rows: [
-      ["holiday", "Holiday movies (Christmas and more)"], ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["because", "Because you watched\u2026"],
-      ["loved", "Because you loved\u2026"], ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["standup", "Stand-up"], ["trendingmissing", "Trending, not on Glowfin"],
+      ["because", "Good for tonight"], ["holiday", "Holiday movies (Christmas and more)"], ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["standup", "Stand-up"], ["trendingmissing", "Trending, not on Glowfin"],
     ] },
     SHOWS: { name: "Shows", rows: [
-      ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["because", "Because you watched\u2026"], ["loved", "Because you loved\u2026"],
-      ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["trendingmissing", "Trending, not on Glowfin"],
+      ["because", "Start something new"], ["top10", "Top 10 this week"], ["justreleased", "Just released"], ["new", "Recently added"], ["toprated", "Top rated you haven't seen"], ["trendingmissing", "Trending, not on Glowfin"],
     ] },
     ANIME: { name: "Anime", rows: [
-      ["top10anime", "Top 10 anime this week"], ["justreleased", "Just released"], ["airing", "Airing this season"], ["because", "Because you watched\u2026"],
+      ["because", "Start something new"], ["top10anime", "Top 10 anime this week"], ["justreleased", "Just released"],
       ["gems", "Hidden gem anime"], ["animemovies", "Anime movies"], ["dubbed", "Dubbed anime"], ["new", "Recently added"], ["trendingmissing", "Trending, not on Glowfin"],
     ] },
   };
@@ -149,6 +147,7 @@
     const lists = await Promise.all(libs.map((l) => get(`/Items?userId=${B.uid()}&ParentId=${l.Id}&IncludeItemTypes=Series&Recursive=true&SeriesStatus=Continuing&SortBy=DateLastContentAdded&SortOrder=Descending&Limit=60&ImageTypes=Primary&Fields=${F}`)));
     return lists.flat().filter(liked).map((item) => ({ item, at: 0 }));
   };
+  B.dayWords = dayWords;
   B.airingRow = async (title, place) => {
     const list = await B.airing(), days = list.slice(0, 20).some((x) => x.at);
     list.forEach((x) => { if (x.at) airNotes[x.item.Id] = B.topLine.coming(x); });
@@ -233,14 +232,15 @@
   const words = (it, notes, say) => {
     const ep = it.Type === "Episode", next = ep || !!it.EpisodeName, name = (ep ? it.SeriesName : it.Name) || "";
     const own = ((it.UserData || {}).PlaybackPositionTicks || 0) > 0 ? "" : notes[it.Id] || airNotes[it.Id];
-    const line = say || own || B.topLine.about(it, next);
-    const facts = ep
+    // (Movie sets and This week say something of their own: sets.js)
+    const says = it.says || {}, line = says.line || say || own || B.topLine.about(it, next);
+    const facts = says.facts ? [says.facts] : ep
       ? [it.ParentIndexNumber != null && `S${it.ParentIndexNumber}`, it.IndexNumber != null && `E${it.IndexNumber}`, it.EpisodeName || it.Name]
-      : [it.Type === "Series" ? "Show" : it.Type === "Movie" ? "Movie" : "", it.ProductionYear, it.Type === "Movie" && it.RunTimeTicks ? B.len(B.minutes(it.RunTimeTicks)) : "", it.OfficialRating, (it.Genres || [])[0], B.sdLabel(B.sdInfo(it.Id)), (it.UserData || {}).Played && "Watched"];
+      : [it.Type === "Series" ? "Show" : it.Type === "Movie" ? "Movie" : "", it.ProductionYear, it.Type === "Movie" && it.RunTimeTicks ? B.len(B.minutes(it.RunTimeTicks)) : "", it.OfficialRating, it.Type === "Series" && it.ChildCount ? B.many(it.ChildCount, "season") : "", (it.Genres || [])[0], B.sdLabel(B.sdInfo(it.Id)), (it.UserData || {}).Played && "Watched"];
     const score = ep ? "" : B.oneScore(it);
     return `${line ? `<p class="hline">${esc(line)}</p>` : ""}<div class="dt-name"><div class="t${line ? " named" : ""}${name.length > 22 ? " long" : ""}">${esc(name)}</div></div>
       <div class="hfacts"><div class="meta">${facts.filter(Boolean).map((b) => `<span>${esc(String(b))}</span>`).join("")}${score ? `<span data-one="1">${esc(score)}</span>` : ""}</div></div>
-      <div class="ov">${esc(it.Overview || "")}</div>`;
+      <div class="ov">${esc(says.story || it.Overview || "")}</div>`;
   };
 
   // Movies, Shows and Anime say the same about their covers

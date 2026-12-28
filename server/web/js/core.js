@@ -989,7 +989,7 @@ B.nav = 0;
 // Back (or opening the same door again within 10 minutes) comes back where you were on the page, like the TV
 const spots = {};
 let shownHash = "";
-const KEEPS_PLACE = /^#\/(home|movies|shows|music|books|live|games|requests|search|grid|mgrid|browse|songs|liked|mine|settings)\b/;
+const KEEPS_PLACE = /^#\/(home|movies|shows|music|books|live|games|requests|search|grid|mgrid|browse|songs|liked|mine|settings|sets|week)\b/;
 // Pop-out player (picture in picture): leaving the player while the video is popped out keeps the
 // player page alive but hidden (nothing is removed, so the small window keeps playing, like YouTube).
 // B.kept = { el, hash, stop(), back(), pause() } while that is happening.
@@ -1962,14 +1962,14 @@ B.row = (title, cards, opts) => {
     <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>
   </section>`;
 };
-// A row of titles: twenty covers, and See all when there are more. see = [place, row key, the title it is about]
+// A row of titles: twenty covers, and See all when there are more. see = [place, row key]
 B.rowOf = (title, items, card, see, opts) => {
   items = items || [];
-  const all = see && items.length > 20 ? { seeAll: B.rowLink(see[0], see[1], title, see[2]) } : {};
+  const all = see && items.length > 20 ? { seeAll: B.rowLink(see[0], see[1], title) } : {};
   return B.row(title, items.slice(0, 20).map(card), Object.assign(all, opts));
 };
 // The page with a row's whole list (media.js)
-B.rowLink = (place, key, title, about) => `#/row/${place}/${key}?title=${encodeURIComponent(title)}${about ? `&about=${about}` : ""}`;
+B.rowLink = (place, key, title) => `#/row/${place}/${key}?title=${encodeURIComponent(title)}`;
 document.addEventListener("click", (e) => {
   const all = e.target.closest(".kwall");
   if (all) all.textContent = all.closest(".rowx").classList.toggle("kwopen") ? "Show fewer" : "Show all";
@@ -2012,12 +2012,20 @@ B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t
 // My List. The places marked true (every movie, Collections, Genres...) are a line of filters inside the All tab.
 const BOOKS = [["Your books", "#/books"], ["Find a book", "#/books?p=find"], ["Series", "#/books?p=series"], ["Manga", "#/books?p=manga"], ["My List", "#/books?p=want"]];
 const KIDS_BOOKS = [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]];
+const findWord = (page, label, word) => [label, `#/grid/${page === "anime" ? "shows?anime=only&both=1" : page + "?anime=hide"}&find=${word.toLowerCase()}&title=${encodeURIComponent(label)}`, true];
+const FIND_NAMES = { movies: "Find a movie", shows: "Find a show", anime: "Find an anime", music: "Yours" };
+const NOT_ON_KIDS = ["Movie sets", "Award winners", "Scary", "Crime", "True stories"];
 B.PAGE_TABS = {
   // Light Trails (Ben 2026-12-23): Home's own three words
   home: [["For you", "#/home"], ["What fits tonight", "#/home?v=fits"], ["Choose your rows", "#/home?v=rows"]],
-  movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies", true], ["Collections", "#/grid/movies?type=BoxSet&title=Collections", true], ["Genres", "#/browse/movies/genres", true], ["Famous lists", "#/famous/movies", true], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
-  shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows", true], ["Genres", "#/browse/shows/genres", true], ["Famous lists", "#/famous/shows", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
-  anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
+  // Ben 2026-12-28: the word that holds the filters is Find a movie, Find a show or Find an anime, and the filters are
+  // plain words (FINDS in media.js). The app has the same ones (doorSections, Finds.kt).
+  movies: [["For you", "#/movies"], ["Everything", "#/grid/movies?anime=hide&title=Everything", true], ...["Funny", "Scary", "Short", "Family"].map((w) => findWord("movies", w, w)), findWord("movies", "True stories", "true"),
+    ["Award winners", "#/famous/movies", true], ["More", "#/browse/movies/genres", true], ["Movie sets", "#/sets"], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
+  shows: [["For you", "#/shows"], ["Everything", "#/grid/shows?anime=hide&title=Everything", true], findWord("shows", "Funny", "funny"), findWord("shows", "Crime", "crime"), findWord("shows", "Short episodes", "short"), findWord("shows", "Family", "family"),
+    findWord("shows", "True stories", "true"), ["Award winners", "#/famous/shows", true], ["More", "#/browse/shows/genres", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
+  anime: [["For you", "#/anime"], ["This week", "#/week"], ["Everything", "#/grid/shows?anime=only&both=1&title=Everything", true], ...["Dubbed", "Funny", "Action", "Romance"].map((w) => findWord("anime", w, w)),
+    ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["More", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
   // Music from scratch (Ben 2026-12-27): the word that holds the filters is Yours
   music: [["Listen", "#/music"], ["Playlists", "#/mlibrary?c=playlists", true], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Songs", "#/songs", true], ["New music", "#/newmusic"]],
   // Books (Ben 2026-12-27): Kids keeps the words it had
@@ -2048,9 +2056,9 @@ B.tabsFor = (hash) => {
   const grid = hash.match(/^#\/(?:grid|browse)\/(movies|shows|anime)/);
   if (grid) {
     const has = (x) => hash.includes(x);
-    if (grid[1] === "anime") return at("anime", "Genres and tags");
-    if (has("anime=only")) return at("anime", has("mine=1") ? "My List" : grid[1] === "movies" ? "Movies" : "Shows");
-    return at(grid[1], has("mine=1") ? "My List" : /genre/.test(hash) ? "Genres" : has("BoxSet") ? "Collections" : grid[1] === "movies" ? "All movies" : "All shows");
+    if (grid[1] === "anime") return at("anime", "More");
+    if (has("anime=only")) return at("anime", has("mine=1") ? "My List" : /[?&](genre|tag)=/.test(hash) ? "More" : has("voices=dub") ? "Dubbed" : grid[1] === "movies" ? "Movies" : "Everything");
+    return at(grid[1], has("mine=1") ? "My List" : /genre|studio/.test(hash) ? "More" : has("BoxSet") ? "Movie sets" : "Everything");
   }
   if (/^#\/console\//.test(hash)) return at("games", "Consoles");
   if (hash === "#/live?v=edit") return at("live", "All channels");
@@ -2072,10 +2080,10 @@ B.pageTabs = (hash) => {
   const t = B.tabsFor(hash);
   if (!t || (t.page === "home" && B.me && B.me.kids)) return "";
   const kids = B.me && B.me.kids, now = B.PAGE_TABS[t.page][t.on];
-  const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && (label === "Collections" || label === "Famous lists")));
+  const list = B.PAGE_TABS[t.page].filter(([label]) => !(kids && NOT_ON_KIDS.includes(label)));
   const filters = list.filter((x) => x[2]), tabs = list.filter((x) => !x[2]);
   if (now[2]) lastFilter[t.page] = now[0];
-  if (filters.length) tabs.splice(1, 0, [t.page === "music" ? "Yours" : "All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
+  if (filters.length) tabs.splice(list.indexOf(filters[0]), 0, [FIND_NAMES[t.page] || "All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
   const link = (x, on, words) => `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(x[1])}">${words}</a>`;
   return `<nav class="ptabs" aria-label="${esc(t.page)} places">${tabs.map((x) => link(x, x[2] ? now[2] : x === now, `<span class="lg">${esc(x[0])}</span><span class="sm">${esc(x[0])}</span>`)).join("")}</nav>`
     + (now[2] ? `<nav class="pfilters" aria-label="What to show">${filters.map((x) => link(x, x === now, esc(x[0]))).join("")}</nav>` : "");

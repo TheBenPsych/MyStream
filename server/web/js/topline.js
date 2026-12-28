@@ -64,10 +64,23 @@
     if ((it.UserData || {}).Played) return watched(it);
     return left ? `Start now, done by ${at(left)}.` : "";
   };
+  // Good for tonight late in the evening: a short movie still fits ("Short enough for tonight. You'd be done by 12:48.")
+  const SHORT = 95, isLate = (hour) => hour >= 22 || hour < 4;
+  const hourNow = () => new Date().getHours();
+  const late = (it, hour = hourNow()) => {
+    const left = minutesLeft(it);
+    return isLate(hour) && it.Type === "Movie" && left > 0 && left <= SHORT && !partWay(it) ? `Short enough for tonight. You'd be done by ${at(left)}.` : "";
+  };
+  // Late in the evening the short movies go first; the rest keep their order
+  const shortFirst = (list, hour = hourNow()) => {
+    const fits = (it) => { const left = minutesLeft(it); return left > 0 && left <= SHORT; };
+    return isLate(hour) ? list.filter(fits).concat(list.filter((it) => !fits(it))) : list;
+  };
   // On a show's own page: how far along you are, or how much there is of a show you haven't started.
   // all: every episode of the show (its length and where you are in it), when they are known
   const showPage = (it, next, all) => {
-    if (next && ((partWay(next) && !(next.UserData || {}).Played) || (B.isNewEp(next) && !(it.UserData || {}).Played))) return about(next, true);
+    // (part way: also when you watch it again and have seen every episode)
+    if (next && (partWay(next) || (B.isNewEp(next) && !(it.UserData || {}).Played))) return about(next, true);
     if ((it.UserData || {}).Played) return "You've seen all of it.";
     const real = (all || []).filter((e) => e.ParentIndexNumber !== 0), unseen = real.filter((e) => !(e.UserData || {}).Played);
     if (real.some((e) => B.begun(e))) {
@@ -81,5 +94,5 @@
     const hours = Math.round(real.reduce((n, e) => n + (e.RunTimeTicks || 0), 0) / 36e9);
     return hours ? `${episodes(many)}, about ${hours === 1 ? "an hour" : `${hours} hours`}.` : `${episodes(many)}.`;
   };
-  B.topLine = { about, came, coming, released, nights, showPage };
+  B.topLine = { SHORT, about, came, coming, episodes, late, lengthLeft, nights, number, released, shortFirst, showPage };
 })();

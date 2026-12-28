@@ -35,6 +35,7 @@ js/bpuzzles.js
 js/bquiz.js
 js/livetv.js
 js/home.js
+js/sets.js
 js/kids.js
 js/light.js
 js/lobby.js
