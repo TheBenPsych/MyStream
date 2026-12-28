@@ -52,6 +52,13 @@ class TestUpGoesToSeekBar {
     }
 
     @Test
+    fun theVideoKeepsThePressItself() {
+        val down = KeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_UP))
+        assertTrue(handler.onKeyEvent(down))
+        assertFalse(controls.controlsVisible)
+    }
+
+    @Test
     fun downStartsOnPlayEvenAfterUp() {
         press(AndroidKeyEvent.KEYCODE_DPAD_UP)
         controls.hideControls()

@@ -63,7 +63,9 @@ class PlaybackKeyHandler(
         } else if (handleHoldSkip(it)) {
             return true
         } else if (it.type != KeyEventType.KeyUp) {
-            return false
+            // Up acts when it's let go. The press itself is kept here while the controls are hidden, or Android moves
+            // the highlight off the video first and the letting go never arrives (Up then did nothing).
+            return isUp(it) && !controllerViewState.controlsVisible
         }
 
         var result = true
