@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.discover
 
+import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.data.model.SeerrAvailability
+import com.github.damontecres.wholphin.data.model.SeerrItemType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,4 +45,29 @@ class RequestLabelsTest {
         assertEquals(true, RqLabels.out(date).words.startsWith("Out "))
         assertEquals(false, RqLabels.out(date).words.contains("'"))
     }
+
+    /** Ben 2026-12-27: "Requested is cut off from being too big" on the Movies covers */
+    @Test
+    fun coversOutsideRequestsUseShortWords() {
+        val words = SeerrAvailability.entries.associateWith { cover(it).shortLabel()?.words }
+        assertEquals("Asked", words[SeerrAvailability.PENDING])
+        assertEquals("Coming", words[SeerrAvailability.PROCESSING])
+        assertNull(words[SeerrAvailability.UNKNOWN])
+        words.values.filterNotNull().forEach { assertEquals(it, true, it.length <= 10) }
+    }
+
+    private fun cover(availability: SeerrAvailability) =
+        DiscoverItem(
+            id = 1,
+            type = SeerrItemType.MOVIE,
+            title = "Title",
+            subtitle = null,
+            overview = null,
+            availability = availability,
+            releaseDate = null,
+            posterUrl = null,
+            backDropUrl = null,
+            logoUrl = null,
+            jellyfinItemId = null,
+        )
 }

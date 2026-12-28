@@ -292,6 +292,19 @@ fun DiscoverItem.rqLabel(cantFind: Boolean): RqLabel? {
     }
 }
 
+/**
+ * The word on covers outside Requests (Movies, Shows, Anime, an actor's page): only where an ask has got to, and only
+ * words short enough for the narrowest TV cover, about 80dp of room. "Needs your OK" stays on the Requests pages.
+ */
+internal fun DiscoverItem.shortLabel(): RqLabel? =
+    when (availability) {
+        SeerrAvailability.PENDING -> RqLabel("Asked", Color.White)
+        SeerrAvailability.PROCESSING -> RqLabels.coming
+        SeerrAvailability.PARTIALLY_AVAILABLE -> RqLabels.someHere
+        SeerrAvailability.AVAILABLE -> RqLabel("On Glowfin", Color.White)
+        else -> null
+    }
+
 /** The label at a cover's top left: a black tag with the word and a thin edge in its colour */
 @Composable
 fun RqCoverLabel(
