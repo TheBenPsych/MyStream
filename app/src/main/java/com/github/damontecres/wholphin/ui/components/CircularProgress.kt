@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -81,9 +82,13 @@ fun StillPosters(
     modifier: Modifier = Modifier,
     /** Music: album covers are square */
     square: Boolean = false,
+    /** A page whose covers have a size of their own, so nothing jumps when they come in */
+    cover: Dp? = null,
+    /** Where the first row starts */
+    top: Dp? = null,
 ) {
     val isTv = rememberIsTv()
-    val posterWidth = if (isTv) 120.dp else 100.dp
+    val posterWidth = cover ?: if (isTv) 120.dp else 100.dp
     val gap = if (isTv) 16.dp else 10.dp
     val shape = BenflixShapes.Card
     BoxWithConstraints(modifier = modifier.fillMaxSize().clipToBounds()) {
@@ -93,7 +98,7 @@ fun StillPosters(
             modifier =
                 Modifier.padding(
                     start = if (isTv) BenflixSpace.tvEdge else BenflixSpace.phoneEdge,
-                    top = if (isTv) 40.dp else 20.dp,
+                    top = top ?: if (isTv) 40.dp else 20.dp,
                 ),
         ) {
             repeat(3) {
