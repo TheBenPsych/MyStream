@@ -200,12 +200,22 @@ internal object LogoTone {
     /** A soft slate, lighter than the cards, so white logos stand out and coloured ones still show */
     val DarkPlate = Color(0xFF3A4064)
     val known = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    val knownDark = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     /**
      * True when the logo is mostly white/very light marks on a see-through background. Logos that
      * fill their own box (no see-through parts) already carry their background, so they stay on white.
      */
-    fun isLightLogo(logo: () -> Bitmap): Boolean =
+    fun isLightLogo(logo: () -> Bitmap): Boolean = mostly(logo, .55f) { it > 205_000 }
+
+    /** True when much of the logo is near-black on a see-through background, so it would vanish on a dark spot */
+    fun isDarkLogo(logo: () -> Bitmap): Boolean = mostly(logo, .4f) { it < 70_000 }
+
+    private fun mostly(
+        logo: () -> Bitmap,
+        share: Float,
+        counts: (Int) -> Boolean,
+    ): Boolean =
         try {
             val bitmap = logo()
             val w = bitmap.width
@@ -216,7 +226,7 @@ internal object LogoTone {
                 val step = maxOf(1, maxOf(w, h) / 48)
                 var total = 0
                 var solid = 0
-                var lightCount = 0
+                var counted = 0
                 var y = 0
                 while (y < h) {
                     var x = 0
@@ -228,13 +238,13 @@ internal object LogoTone {
                             val r = android.graphics.Color.red(c)
                             val g = android.graphics.Color.green(c)
                             val b = android.graphics.Color.blue(c)
-                            if (r * 299 + g * 587 + b * 114 > 205_000) lightCount++
+                            if (counts(r * 299 + g * 587 + b * 114)) counted++
                         }
                         x += step
                     }
                     y += step
                 }
-                solid > 0 && solid < total * .92f && lightCount > solid * .55f
+                solid > 0 && solid < total * .92f && counted > solid * share
             }
         } catch (_: Exception) {
             false

@@ -459,6 +459,16 @@ def refresh_guide():
     return counts
 
 
+PLUTO_PICTURE = re.compile(r"^(https://images\.pluto\.tv/[a-z]+/[0-9a-f]+)/[^/?]+\.(?:jpe?g|png|webp)(?:\?.*)?$", re.I)
+
+
+def wide_picture(url):
+    """Pluto's guide names a square or upright picture for each show, which a wide spot has to cut. The same place holds a
+    wide one too (339 of 340 tried, 2026-12-28), so the guide names that. The other services' are wide already."""
+    m = PLUTO_PICTURE.match(url or "")
+    return f"{m.group(1)}/featuredImage.jpg?fm=jpg&w=1280&q=75" if m else url
+
+
 def write_guide(final, guide_data):
     """One guide.xml with only the kept channels, ids matching channels.m3u."""
     wanted_ids = {}
@@ -485,6 +495,8 @@ def write_guide(final, guide_data):
                     elif el.tag == "programme":
                         if el.get("channel") in ids:
                             el.set("channel", ids[el.get("channel")])
+                            for icon in el.findall("icon"):
+                                icon.set("src", wide_picture(icon.get("src")) or "")
                             out.write(ET.tostring(el, encoding="utf-8"))
                             n += 1
                         el.clear()

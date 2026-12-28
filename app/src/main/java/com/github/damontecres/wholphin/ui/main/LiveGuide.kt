@@ -447,10 +447,10 @@ private fun OnNowTile(
     lit: Boolean,
 ) {
     Row(Modifier.fillMaxSize()) {
-        LivePicture(schedule, program, logo = 44.dp, modifier = Modifier.weight(PICTURE_SHARE).fillMaxHeight())
+        LivePicture(schedule, program, Modifier.padding(7.dp).fillMaxHeight())
         Column(
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.weight(1f - PICTURE_SHARE).fillMaxHeight().padding(horizontal = 14.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 7.dp, end = 14.dp),
         ) {
             NameLine(if (program.noGuide) "Live" else program.showName(), lines = 2)
             QuietLine(leftWords(program, now), Modifier.padding(top = 3.dp))
@@ -643,8 +643,12 @@ private fun PhoneChannel(
     val on = programs.firstOrNull { now >= it.startMs && now < it.endMs } ?: schedule.programAt(now) ?: return
     val next = programs.firstOrNull { it.startMs >= on.endMs && !it.noGuide }
     LiveSurface(onClick = onClick, onLongClick = { onHold(on) }, modifier = Modifier.fillMaxWidth().height(PHONE_CARD)) {
-        Row(Modifier.fillMaxSize()) {
-            LivePicture(schedule, on, logo = 44.dp, modifier = Modifier.width(PHONE_CARD + 4.dp).fillMaxHeight())
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
+            LivePicture(
+                schedule,
+                on,
+                Modifier.padding(start = 12.dp).width(PHONE_PICTURE),
+            )
             Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                 modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 13.dp),
@@ -740,9 +744,8 @@ private object WholeLines : BringIntoViewSpec {
 
 /** Four channels at a time */
 private const val LINES = 4
-private const val NOW_SHARE = 328f
-private const val LATER_SHARE = 170f
-private const val PICTURE_SHARE = .41f
+private const val NOW_SHARE = 348f
+private const val LATER_SHARE = 160f
 private val CHANNEL_WIDE = 146.dp
 private val COLUMN_GAP = 10.dp
 private val LINE_GAP = 6.dp
@@ -750,3 +753,4 @@ private val HEADINGS_TALL = 28.dp
 private val STORY_TALL = 42.dp
 private val GUIDE_END = 40.dp
 private val PHONE_CARD = 118.dp
+private val PHONE_PICTURE = 128.dp

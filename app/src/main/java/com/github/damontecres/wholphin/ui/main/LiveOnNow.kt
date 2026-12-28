@@ -352,8 +352,15 @@ private fun OnNowCard(
         modifier =
             modifier
                 .onFocusChanged { lit = it.isFocused }
-                .width(if (covers) COVER_CARD else CHANNEL_CARD)
-                .height(CARD_TALL),
+                .width(
+                    if (!covers) {
+                        CHANNEL_CARD
+                    } else if (card.known != null) {
+                        COVER_CARD
+                    } else {
+                        WIDE_CARD
+                    },
+                ).height(CARD_TALL),
     ) {
         if (covers) CoverCard(kind, card, now) else ChannelCard(card, now, lit)
     }
@@ -405,7 +412,7 @@ private fun CoverCard(
                 modifier = place,
             )
         } else {
-            LivePicture(card.schedule, program, logo = 32.dp, modifier = place)
+            LivePicture(card.schedule, program, Modifier.width(WIDE_PICTURE))
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
             NameLine(program.showName(), lines = 2)
@@ -467,5 +474,7 @@ internal fun QuietLine(
 
 private val CHANNEL_CARD = 228.dp
 private val COVER_CARD = 268.dp
+private val WIDE_CARD = 312.dp
+private val WIDE_PICTURE = 140.dp
 private val CARD_TALL = 126.dp
 private val WORDS_GAP = 24.dp
