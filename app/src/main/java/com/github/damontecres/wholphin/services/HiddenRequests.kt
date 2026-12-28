@@ -193,9 +193,10 @@ class HiddenRequests
             if (lists.user != user) load()
             val change = if (back) BACK else what.title
             if (what.forEveryone) synchronized(this) { telling[what.key] = change }
+            // (noted before it shows: an answer from Tower that lands in between would undo it on the page)
+            if (!what.forEveryone) wait(user, what.key, change)
             show(user, what, back)
             if (!what.forEveryone) {
-                wait(user, what.key, change)
                 scope.launchIO { tower.withLock { tellTower(user) } }
                 return
             }
