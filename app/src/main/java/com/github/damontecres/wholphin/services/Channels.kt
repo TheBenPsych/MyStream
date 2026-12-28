@@ -31,10 +31,36 @@ data class LiveChannel(
 )
 
 /**
- * The live channel types. The server numbers live channels in blocks of 100 by type
- * (keep in step with CATEGORIES in server/benflix_livetv.py). 1000 was Music, now left empty.
+ * The live channel types, with the first channel number of each: the server numbers live channels in blocks by type
+ * (keep in step with CATEGORIES in server/benflix_livetv.py and TYPES in server/web/js/livetv.js).
  */
-val LiveTvGroups =
+private val LiveTvGroups =
+    listOf(
+        100 to "News",
+        200 to "Local News",
+        300 to "Movies",
+        500 to "Drama & Crime",
+        700 to "True Crime",
+        900 to "Comedy",
+        1100 to "Reality",
+        1300 to "Game Shows",
+        1400 to "Kids & Family",
+        1600 to "Sports",
+        1800 to "Sci-Fi & Anime",
+        1900 to "Classic TV",
+        2000 to "Westerns",
+        2100 to "Documentaries & Nature",
+        2300 to "Food & Home",
+        2500 to "Cars & Outdoors",
+        2600 to "Music",
+        2800 to "Relax & Scenery",
+        2900 to "Holiday",
+        3000 to "Shopping & Faith",
+        3100 to NO_TYPE,
+    )
+
+/** The numbers from before 2026-12-28, for a Tower that hasn't got the longer list yet: no channel above 1399 */
+private val OldLiveTvGroups =
     listOf(
         100 to "News",
         200 to "Movies",
@@ -50,35 +76,28 @@ val LiveTvGroups =
         1300 to "Holiday",
     )
 
+/** What a channel whose number fits no type is under */
+const val NO_TYPE = "Live TV"
+
+/** Which type each channel number belongs to, in a list with [numbers] in it */
+internal fun liveTypes(numbers: Collection<Int>): (Int) -> String {
+    val blocks = if (numbers.any { it in 1400..3099 }) LiveTvGroups else OldLiveTvGroups
+    return { number -> blocks.lastOrNull { number >= it.first }?.second ?: NO_TYPE }
+}
+
 /** The group heading a channel goes under in the guide */
-fun ChannelSchedule.group(): String = LiveTvGroups.lastOrNull { number >= it.first }?.second ?: "Live TV"
+fun ChannelSchedule.group(): String = type
 
 /** The starred channels' group at the top of the guide */
 const val FAVOURITES_GROUP = "Favourites"
-
-/** The order of the channel types: the things live TV does best first (Ben, 2026-11-06) */
-val ChannelTileOrder =
-    listOf(
-        FAVOURITES_GROUP,
-        "News",
-        "Sports",
-        "Reality",
-        "Classic TV",
-        "Comedy",
-        "Kids & Family",
-        "Drama & Crime",
-        "Food & Home",
-        "Documentaries & Nature",
-        "Sci-Fi & Anime",
-        "Movies",
-        "Holiday",
-    )
 
 /** A free live channel in the guide (Glowfin, Nov 2026: real live channels only, no home-made ones) */
 data class ChannelSchedule(
     val number: Int,
     val programs: List<ChannelProgram>,
     val live: LiveChannel,
+    /** Its type (News, Movies...), from its number */
+    val type: String,
 ) {
     val title: String get() = live.name
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Six pretend live channels and their guide for the robots' Jellyfin (see test_server.sh).
+"""Twelve pretend live channels and their guide for the robots' Jellyfin (see test_server.sh).
 
 Makes a minute of picture that loops for ever as a live stream, a channel list (M3U) and a guide (XMLTV), serves them
 from this computer on port 8095, and tells Jellyfin about them. Nothing here comes from Tower or from the internet.
@@ -21,11 +21,17 @@ SECONDS = 4
 HOST = os.environ.get("LIVE_HOST", "http://172.17.0.1:%d" % PORT)
 CHANNELS = [
     (101, "Robot News", "News", ["Morning Report", "The Long Interview", "Weather and Roads"]),
-    (201, "Robot Movies", "Movie", ["A Quiet Winter", "The Last Ferry Home"]),
-    (301, "Robot Comedy", "Comedy", ["Two Left Feet", "The Night Desk", "Two Left Feet"]),
-    (601, "Robot Kids", "Kids", ["Paper Boats", "Story Time", "Bear Next Door"]),
-    (801, "Robot Space", "Drama", ["Station Nine: The Long Way Round to the Other Side", "Signal"]),
-    (1101, "Robot Nature", "Documentary", ["Rivers of Ice", "Night Garden"]),
+    (102, "Robot World News", "News", ["The Evening Report", "Late Headlines"]),
+    (301, "Robot Movies", "Movie", ["A Quiet Winter", "The Last Ferry Home"]),
+    (302, "Robot Late Movies", "Movie", ["Big Buck Bunny", "Salt Road"]),
+    (501, "Night Desk", "Drama", ["The Night Desk"]),
+    (901, "Robot Comedy", "Comedy", ["Two Left Feet", "The Night Desk", "Two Left Feet"]),
+    (1401, "Robot Kids", "Kids", ["Paper Boats", "Story Time", "Bear Next Door"]),
+    (1801, "Robot Space", "Drama", ["Station Nine: The Long Way Round to the Other Side", "Signal"]),
+    (2101, "Robot Nature", "Documentary", ["Rivers of Ice", "Night Garden"]),
+    (2601, "Robot 80s", "Music", ["Songs of the 80s"]),
+    (2801, "Robot Rain", "Relax", ["Rainy Cottage"]),
+    (2802, "Robot Fireplace", "Relax", ["Crackling Fire"]),
 ]
 
 
