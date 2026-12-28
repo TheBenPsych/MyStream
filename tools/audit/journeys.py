@@ -180,7 +180,7 @@ def movie_trip(door):
         problem("title page didn't open (or has no Play/Overview)", f"{door}: {picked}")
     if MODE == "tv":
         # where does the focus land, and what does pressing down walk through?
-        for i in range(1, shots + 1):
+        for i in range(1, 5):
             d.key("DPAD_DOWN", wait=0.8)
             step(f"{door}-title-down-{i}")
         d.key("DPAD_UP", 6, wait=0.4)
@@ -712,7 +712,7 @@ def home_walk():
             time.sleep(1)
             step("menu-requests")
     else:
-        for i in range(1, shots + 1):
+        for i in range(1, 5):
             d.sh("input swipe 500 1700 500 700 400")
             time.sleep(1.2)
             step(f"home-scroll-{i}")
