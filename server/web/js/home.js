@@ -229,10 +229,11 @@
   let notes = {};
   const airNotes = {};
   // The big thin sentence, then the name, one line of facts with one score, and the story (Ben 2026-12-28, BigWords.kt)
-  const words = (it, notes) => {
+  // say: what this row says about it ("Number 3 this week.")
+  const words = (it, notes, say) => {
     const ep = it.Type === "Episode", next = ep || !!it.EpisodeName, name = (ep ? it.SeriesName : it.Name) || "";
     const own = ((it.UserData || {}).PlaybackPositionTicks || 0) > 0 ? "" : notes[it.Id] || airNotes[it.Id];
-    const line = own || B.topLine.about(it, next);
+    const line = say || own || B.topLine.about(it, next);
     const facts = ep
       ? [it.ParentIndexNumber != null && `S${it.ParentIndexNumber}`, it.IndexNumber != null && `E${it.IndexNumber}`, it.EpisodeName || it.Name]
       : [it.Type === "Series" ? "Show" : it.Type === "Movie" ? "Movie" : "", it.ProductionYear, it.Type === "Movie" && it.RunTimeTicks ? B.len(B.minutes(it.RunTimeTicks)) : "", it.OfficialRating, (it.Genres || [])[0], B.sdLabel(B.sdInfo(it.Id)), (it.UserData || {}).Played && "Watched"];
@@ -243,7 +244,7 @@
   };
 
   // Movies, Shows and Anime say the same about their covers
-  B.lightWords = (it) => words(it, {});
+  B.lightWords = (it, say) => words(it, {}, say);
 
   // ---------- Home ----------
   B.loadHomeRows = async (nav) => {
@@ -282,7 +283,7 @@
     const land = () => {
       const key = shown.find((k) => drawn[k] || !settled.has(k)), card = key && $(`.hrow[data-row="${key}"] .poster`, rowsEl);
       if (!card) return;
-      if (!first) { first = B.items[card.dataset.id]; if (first) B.wireDescribe(first, { words: (it) => words(it, notes) }); }
+      if (!first) { first = B.items[card.dataset.id]; if (first) B.wireDescribe(first, { words: (it, say) => words(it, notes, say) }); }
       // (never away from the menu or a word at the top)
       const on = document.activeElement;
       if (!on || on === document.body) card.focus({ preventScroll: true });

@@ -102,11 +102,12 @@ B.wireDescribe = (first, opts) => {
   const describe = opts.describe || opts.words || B.describe, artOf = opts.art || ((it) => episodeArt(it) || B.backdrop(it, 1600));
   const top = $("#doorTop");
   if (!top) return;
-  let timer, shown = null;
-  const show = (it) => {
-    if (!it || it === shown) return;
+  let timer, shown = null, said = "";
+  const show = (it, say) => {
+    if (!it || (it === shown && (say || "") === said)) return;
     shown = it;
-    $(".info", top).innerHTML = describe(it);
+    said = say || "";
+    $(".info", top).innerHTML = opts.words ? describe(it, said) : describe(it);
     B.fitDoorLogo($(".info", top));
     // Ben 2026-11-23: an episode shows its whole show's scores (shows and anime alike)
     if (it.Type === "Episode" && it.SeriesId && !(B.me && B.me.kids)) {
@@ -180,7 +181,7 @@ B.wireDescribe = (first, opts) => {
       // (the big line over the name is about the title before: they change together)
       if (t && t.textContent !== name && !$(".info .hline", top)) { t.textContent = name; t.classList.toggle("long", name.length > 24); }
     }
-    timer = setTimeout(() => show(it), 350);
+    timer = setTimeout(() => show(it, opts.words && card.dataset.say), 350);
   };
   B.page().addEventListener("mouseover", pointAt);
   B.page().addEventListener("focusin", pointAt);
@@ -189,7 +190,7 @@ B.wireDescribe = (first, opts) => {
   if (rows) B.lockTop(top, rows);
   B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
   show(first);
-  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it); });
+  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it, it === shown ? said : ""); });
 };
 // The top area stays and only the rows under it scroll (Home, Movies, Shows, Anime; New UI 4: Music, Books and Games too)
 B.lockTop = (top, rows) => {

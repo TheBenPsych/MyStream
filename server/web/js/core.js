@@ -1632,7 +1632,7 @@ B.posterCard = (it, opts) => {
   const blur = src ? B.blurOf(it) : "";
   const pct = opts.progress ? B.partSeen(ud) : 0;
   const year = it.ProductionYear ? String(it.ProductionYear) : "";
-  return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(it.Name)}">
+  return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}"${opts.say ? ` data-say="${esc(opts.say)}"` : ""} title="${esc(it.Name)}">
     <div class="im"${blur ? ` style="background:url('${blur}') center/cover"` : ""}>${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
       ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
       ${ud.Played && !opts.noTick ? `<span class="tick">${I("check")}</span>` : ""}
@@ -1719,7 +1719,7 @@ B.justReleased = async (o) => {
     .filter((x) => x.it && x.day && keep(x.it));
   all.sort((a, b) => b.day - a.day);
   // (more than a row shows, so the row knows whether there is a See all; o.all = every one of them)
-  return B.keep(all.map((x) => x.it)).slice(0, o.all ? 500 : 30).map((it) => B.posterCard(it, { chip: B.releasedChip(all.find((x) => x.it === it).day) }));
+  return B.keep(all.map((x) => x.it)).slice(0, o.all ? 500 : 30).map((it) => { const { day } = all.find((x) => x.it === it); return B.posterCard(it, { chip: B.releasedChip(day), say: B.topLine.released(day) }); });
 };
 // Ben 2026-12-02: the holiday row (same as the TV and phone, see HolidayRows.kt). Only a row of titles that really fit
 // the holiday: hand-picked names, TMDB tags, and holiday words in names.
@@ -2004,7 +2004,7 @@ B.t10num = (n) => {
   }
   return `<span class="num" aria-label="${n}"><svg viewBox="0 0 150 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><text x="75" y="294" text-anchor="middle"${n >= 10 ? ' textLength="138" lengthAdjust="spacingAndGlyphs"' : ""}>${n}</text></svg></span>`;
 };
-B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t10num(i + 1)}${B.posterCard(it)}</div>`);
+B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t10num(i + 1)}${B.posterCard(it, { say: `Number ${i + 1} this week.` })}</div>`);
 
 // Glowfin (ui-7): the word tabs along the top of every page (the same places as the TV and phones).
 // New UI 4 (Ben 2026-12-21): Movies, Shows, Anime, Music, Books and Games all have the same three tabs, For you | All |

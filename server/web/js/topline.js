@@ -21,6 +21,11 @@
   const day = (d) => { const n = daysTo(d); return n <= 0 ? "today" : n === 1 ? "tomorrow" : "on " + named(d, n < 7 ? { weekday: "long" } : { month: "long", day: "numeric" }); };
   // "It came today.", "It came on Sunday."
   const came = (d) => { const n = daysTo(d); return n >= 0 ? "It came today." : n === -1 ? "It came yesterday." : `It came on ${named(d, { weekday: "long" })}.`; };
+  // Just released: "It came out yesterday."
+  const released = (d) => {
+    const n = daysTo(d);
+    return n > 0 ? "" : `It came out ${n === 0 ? "today" : n === -1 ? "yesterday" : "on " + named(d, n > -7 ? { weekday: "long" } : { month: "long", day: "numeric" })}.`;
+  };
   const coming = (x) => (x.episode === 1 ? `Season ${x.season} starts ${day(x.at * 1000)}.` : `The next episode comes ${day(x.at * 1000)}.`);
   const watched = (it) => {
     const d = (it.UserData || {}).LastPlayedDate;
@@ -76,5 +81,5 @@
     const hours = Math.round(real.reduce((n, e) => n + (e.RunTimeTicks || 0), 0) / 36e9);
     return hours ? `${episodes(many)}, about ${hours === 1 ? "an hour" : `${hours} hours`}.` : `${episodes(many)}.`;
   };
-  B.topLine = { about, came, coming, nights, showPage };
+  B.topLine = { about, came, coming, released, nights, showPage };
 })();
