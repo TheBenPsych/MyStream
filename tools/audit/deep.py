@@ -1219,6 +1219,19 @@ def books():
     d.check_crash("Books, reading")
 
 
+def browse():
+    """Movies, Shows and Anime with made-up titles (own run, only = browse): the rows and every word along the top"""
+    if not ONLY:
+        return
+    j.rows_trip()
+    if MODE != "tv":
+        for door in ("Movies", "Shows", "Anime"):
+            if j.open_door(door):
+                j.step(f"{door}-first-look")
+                j.look_around(door)
+    j.tabs_trip()
+
+
 def main():
     dens = d.sh("wm density")
     try:
@@ -1259,6 +1272,7 @@ def main():
         ("requests", requests),
         ("settings", settings),
         ("books", books),
+        ("browse", browse),
     ):
         if ONLY and name != ONLY:
             continue

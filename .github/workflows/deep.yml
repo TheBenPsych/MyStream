@@ -74,6 +74,14 @@ jobs:
             # (the phone app moves over to the address Jellyfin gives itself; the helper answers there too)
             sudo iptables -t nat -A OUTPUT -d 172.17.0.0/16 -p tcp --dport 8097 -j REDIRECT --to-ports 8097
           fi
+          # (fifty made-up movies, sets, shows and anime, and a pretend Sonarr that knows what airs when)
+          if [ "${{ inputs.only }}" = browse ]; then
+            sudo mkdir -p /saves && sudo chown "$USER" /saves
+            python3 tools/audit/pretend_titles.py "$HOME/testmedia" http://127.0.0.1:8096
+            nohup python3 tools/audit/pretend_titles.py sonarr 8989 > /tmp/sonarr.log 2>&1 &
+            export SONARR_URL=http://127.0.0.1:8989 SONARR_KEY=robot
+            sudo iptables -t nat -A OUTPUT -d 172.17.0.0/16 -p tcp --dport 8097 -j REDIRECT --to-ports 8097
+          fi
           cd /tmp/srv
           # (with a pretend Requests, that one answers on 8097 and passes the rest on to the helper)
           # (and asks Jellyfin through it too, so the helper also takes the robot for an admin)
