@@ -3,7 +3,7 @@
 "use strict";
 (() => {
   const { at, words, page, yours } = B.glook;
-  const { PUZ, titles, tip, notEnough, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME } = B.puz;
+  const { PUZ, titles, tip, notEnough, failed, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME } = B.puz;
 
   // ---------- the rules (the app's QuizRules.kt) ----------
   const QUESTION = 20000, GUESS = 40000, REVEAL = 2800, CLEAR_YEARS = 5;
@@ -141,10 +141,16 @@
     const shows = (await titles()).filter((t) => t.series), none = "Tower doesn't have enough opening songs yet. They come from Skip intro's times, so try again later.";
     if (shows.length < 4) return notEnough(ctx, none);
     // Tower cuts each song the first time it is asked for, so they are fetched three at a time while people play
-    let ready = [], tried = new Set(), busy = false;
+    let ready = [], tried = new Set(), busy = false, broken = null;
     const get = async (t) => {
       tried.add(t.id);
-      try { const r = await fetch(`api/scenes/${t.id.replace(/-/g, "")}/intro.m4a?api_key=${encodeURIComponent(B.me.token)}`); if (!r.ok) return; const b = await r.blob(); if (b.size > 8000) ready.push({ t, url: URL.createObjectURL(b) }); } catch (e) { /* the next show */ }
+      try {
+        // The sign-in goes in the header: Tower turns down an address with the sign-in in it here (only pictures may do that)
+        const r = await fetch(`api/scenes/${t.id.replace(/-/g, "")}/intro.m4a`, { headers: { "X-Benflix-Token": B.me.token } });
+        if (r.status === 404) return; // no opening song for this show
+        if (!r.ok) throw new Error(`Tower answered ${r.status}`);
+        const b = await r.blob(); if (b.size > 8000) ready.push({ t, url: URL.createObjectURL(b) });
+      } catch (e) { broken = e; /* the next show */ }
     };
     const fill = async (want) => { const left = shuffle(shows.filter((t) => !tried.has(t.id))); while (left.length && ready.length < want && ctx.alive()) await Promise.all(left.splice(0, 3).map(get)); };
     const warm = (want) => { if (busy) return; busy = true; fill(want).finally(() => { busy = false; }); };
@@ -156,6 +162,7 @@
     };
     PUZ.NAME_INTRO.play = async (players, change) => {
       if (!ready.length) tried = new Set();
+      broken = null;
       let some = [];
       const deal = async (n) => {
         // A song for everyone at a time, so nobody gets fewer than the others
@@ -167,7 +174,8 @@
       ctx.stage.innerHTML = `<div class="bg-msg">${B.spinner()}<p class="dim">Finding opening songs…</p></div>`;
       const first = await take(players.length);
       if (!ctx.alive()) return;
-      if (!first) return notEnough(ctx, none);
+      // Tower not answering is not the same as Tower having no songs
+      if (!first) return broken ? failed(ctx, broken) : notEnough(ctx, none);
       some = first;
       quiz(ctx, players, change, deal, guessRounds(players.length));
     };

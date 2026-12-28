@@ -277,22 +277,34 @@ NO_INTRO_DAYS = 7  # a show with no intro found is tried again after a week (its
 
 
 def _intro_spans(ep_id, token, user_id):
-    """[(start, end)] seconds of the intro in one episode, best first"""
+    """([(start, end)] seconds of the intro in one episode, True when Skip intro is done looking at it)"""
+    ready = False
     try:
         import benflix_skips as skips  # noqa: PLC0415 (next to this file on Tower)
 
         found = skips.answer(ep_id, token, user_id, False) or {}
+        ready = found.get("ready", True)
         spans = [(float(x.get("start") or 0), float(x.get("end") or 0)) for x in found.get("segments") or [] if x.get("type") == "Intro"]
         if spans:
-            return spans
+            return spans, True
     except Exception as _qe:  # noqa: BLE001
         _quiet.noted("scenes:intro_skips", _qe)
     try:  # Jellyfin's own skip times (the intro skipper plugin)
         found = _get(f"/MediaSegments/{ep_id}", token) or {}
         return [((x.get("StartTicks") or 0) / 10_000_000, (x.get("EndTicks") or 0) / 10_000_000)
-                for x in found.get("Items") or [] if str(x.get("Type") or "").lower() == "intro"]
+                for x in found.get("Items") or [] if str(x.get("Type") or "").lower() == "intro"], ready
     except Exception:  # noqa: BLE001
-        return []
+        return [], False
+
+
+def _song_order(eps):
+    """The episodes to look for a song in: episodes 2 to 5 of the first season (episode 1 often has no opening song,
+    it plays at the end or not at all), then its first and a few more, then two from each of the next three seasons."""
+    seasons = {}
+    for e in sorted(eps, key=lambda e: (e.get("ParentIndexNumber") or 0, e.get("IndexNumber") or 0)):
+        seasons.setdefault(e.get("ParentIndexNumber") or 0, []).append(e)
+    first, *later = list(seasons.values()) or [[]]
+    return first[1:5] + first[:1] + first[5:8] + [e for s in later[:3] for e in (s[1:3] or s[:1])]
 
 
 def _intro_make(item_id, token, user_id, out):
@@ -304,13 +316,12 @@ def _intro_make(item_id, token, user_id, out):
         raise LookupError("Only shows have an opening song")
     eps = (_get(f"/Shows/{item_id}/Episodes?{urllib.parse.urlencode(q)}", token) or {}).get("Items") or []
     eps = [e for e in eps if e.get("Path") and e.get("LocationType") != "Virtual" and (e.get("ParentIndexNumber") or 0) > 0]
-    # Episode 1 often has no opening song (it plays at the end, or not at all), so try episodes 2 to 5 first
-    eps.sort(key=lambda e: (e.get("ParentIndexNumber") or 0, e.get("IndexNumber") or 0))
-    order = eps[1:5] + eps[:1] + eps[5:8]
-    failed = 0
-    for ep in order:
+    failed, waiting = 0, False
+    for ep in _song_order(eps):
         length = _length(ep.get("RunTimeTicks"))
-        for start, end in _intro_spans(ep.get("Id"), token, user_id):
+        spans, ready = _intro_spans(ep.get("Id"), token, user_id)
+        waiting = waiting or not ready
+        for start, end in spans:
             if end - start < 15 or (length and start > length * 0.5):
                 continue  # too short to be a song, or it's really the credits
             local = _local_path(ep.get("Path"))
@@ -341,13 +352,16 @@ def _intro_make(item_id, token, user_id, out):
     if failed:
         # Not "no opening song": the files couldn't be read just now, so don't mark the show as having none
         raise RuntimeError("Couldn't cut the opening song just now")
+    if waiting:
+        # Skip intro is still working this show out (it puts a show that was asked for first), so ask again next game
+        raise RuntimeError("Skip intro is still listening to this show")
     raise LookupError("No opening song found for this show")
 
 
 def _intro(item_id, token, user_id):
     """(status, bytes or error)"""
     out = os.path.join(_dir, f"{item_id}-intro.m4a")
-    none = out + ".none"
+    none = out + ".none2"  # "2": shows marked before Tower also looked at later seasons get another look
     q = urllib.parse.urlencode({"userId": user_id} if user_id else {})
     if os.path.isfile(out):
         _get(f"/Items/{item_id}?{q}", token)  # still check this person may see the show (Kids only see Kids shows)
