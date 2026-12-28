@@ -173,7 +173,7 @@ class TowerSetupCheck
                         ),
                     25 to
                         listOf(
-                            "About 1,480 live channels instead of 600, with new types like Music, Local news and Game shows",
+                            "About 1,400 live channels instead of 600, with new types like Music, Local news and Game shows",
                         ),
                 )
 

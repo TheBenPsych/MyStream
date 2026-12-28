@@ -624,7 +624,7 @@ def live_tv():
     time.sleep(6)
     j.step("live-on-now")
     if MODE != "tv":
-        for word in ("Guide", "All channels"):
+        for word in ("Guide", "All"):
             if d.press(rf"^{word}$", timeout=6):
                 time.sleep(3)
                 j.step(f"live-{word.lower().replace(' ', '-')}")
@@ -673,7 +673,12 @@ def live_tv():
     j.step("live-back-to-on-now")
     d.key("DPAD_CENTER", wait=8)
     j.step("live-watching")
-    d.key("DPAD_CENTER", wait=1.5)
+    # The next channel, so there is a last one to go back to. OK twice: the buttons come up, and the video stops so the
+    # picture is taken before they go again.
+    d.key("DPAD_DOWN", wait=8)
+    j.step("live-watching-the-next")
+    d.key("DPAD_CENTER", wait=1.2)
+    d.key("DPAD_CENTER", wait=1)
     j.step("live-watching-buttons")
     d.key("BACK", 3, wait=2)
 

@@ -2,6 +2,8 @@ package com.github.damontecres.wholphin.ui.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -111,6 +114,7 @@ private data class LitShow(
  * a short show's name is never squashed. Right goes on to later shows, for every channel at once, and what's on now
  * always stays. The heading at the top left names the part of the guide you're in.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LiveGuide(
     channels: List<GuideChannel>,
@@ -223,51 +227,54 @@ internal fun LiveGuide(
                 slots = slots,
                 typed = digits,
             )
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(LINE_GAP),
-                contentPadding = PaddingValues(bottom = 2.dp),
-                modifier =
-                    Modifier.fillMaxWidth().then(
-                        if (isTv) Modifier.height(tall * LINES + LINE_GAP * (LINES - 1)) else Modifier.weight(1f),
-                    ),
-            ) {
-                itemsIndexed(channels, key = { _, it -> it.key }) { row, line ->
-                    val schedule = line.schedule
-                    val programs = later[schedule.live.id] ?: schedule.programs
-                    GuideLine(
-                        schedule = schedule,
-                        programs = programs,
-                        now = now,
-                        tall = tall,
-                        shift = shift,
-                        slots = slots,
-                        starred = schedule.key in favourites,
-                        reminded = { p -> reminders.any { it.key == schedule.key && it.startMs == p.startMs } },
-                        landing = landing.takeIf { row == target },
-                        onShift = { shift = (shift + it).coerceAtLeast(0) },
-                        onLit = { program, ahead ->
-                            litRow = row
-                            target = row
-                            place.channel = line.key
-                            place.moved = true
-                            frame.atTop = row == 0 && shift == 0
-                            lit.value = LitShow(schedule, program, ahead)
-                        },
-                        onWatch = {
-                            place.channel = line.key
-                            onWatch(schedule)
-                        },
-                        onLater = { program ->
-                            if (isTv) {
-                                ChannelPrefs.toggleReminder(ChannelReminder(schedule.key, program.startMs, program.showName()))
-                            } else {
-                                popups.menu = schedule to program
-                            }
-                        },
-                        onChannel = { popups.channel = schedule },
-                        onHold = { program -> popups.menu = schedule to program },
-                    )
+            val usual = LocalBringIntoViewSpec.current
+            CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) WholeLines else usual) {
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(LINE_GAP),
+                    contentPadding = PaddingValues(bottom = 2.dp),
+                    modifier =
+                        Modifier.fillMaxWidth().then(
+                            if (isTv) Modifier.height(tall * LINES + LINE_GAP * (LINES - 1)) else Modifier.weight(1f),
+                        ),
+                ) {
+                    itemsIndexed(channels, key = { _, it -> it.key }) { row, line ->
+                        val schedule = line.schedule
+                        val programs = later[schedule.live.id] ?: schedule.programs
+                        GuideLine(
+                            schedule = schedule,
+                            programs = programs,
+                            now = now,
+                            tall = tall,
+                            shift = shift,
+                            slots = slots,
+                            starred = schedule.key in favourites,
+                            reminded = { p -> reminders.any { it.key == schedule.key && it.startMs == p.startMs } },
+                            landing = landing.takeIf { row == target },
+                            onShift = { shift = (shift + it).coerceAtLeast(0) },
+                            onLit = { program, ahead ->
+                                litRow = row
+                                target = row
+                                place.channel = line.key
+                                place.moved = true
+                                frame.atTop = row == 0 && shift == 0
+                                lit.value = LitShow(schedule, program, ahead)
+                            },
+                            onWatch = {
+                                place.channel = line.key
+                                onWatch(schedule)
+                            },
+                            onLater = { program ->
+                                if (isTv) {
+                                    ChannelPrefs.toggleReminder(ChannelReminder(schedule.key, program.startMs, program.showName()))
+                                } else {
+                                    popups.menu = schedule to program
+                                }
+                            },
+                            onChannel = { popups.channel = schedule },
+                            onHold = { program -> popups.menu = schedule to program },
+                        )
+                    }
                 }
             }
             if (isTv) {
@@ -715,6 +722,21 @@ private const val LAND_WAIT_MS = 60L
 private const val LAND_STEADY = 4
 private const val NUMBER_WAIT_MS = 1_500L
 private const val LATER_WAIT_MS = 250L
+
+/** Moves the guide only as far as it takes to show the whole line, so four whole channels always show and never a slice */
+@OptIn(ExperimentalFoundationApi::class)
+private object WholeLines : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ): Float =
+        when {
+            offset < 0f -> offset
+            offset + size > containerSize -> offset + size - containerSize
+            else -> 0f
+        }
+}
 
 /** Four channels at a time */
 private const val LINES = 4

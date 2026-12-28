@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +76,15 @@ import org.jellyfin.sdk.model.api.ImageType
 private data class OnLive(
     val kind: LiveRowKind,
     val card: LiveCard,
-)
+) {
+    /** The same channel in the same row, with what's on it now */
+    fun freshFrom(rows: List<LiveRow>): OnLive? =
+        rows
+            .firstOrNull { it.kind == kind }
+            ?.cards
+            ?.firstOrNull { it.schedule.key == card.schedule.key }
+            ?.let { OnLive(kind, it) }
+}
 
 /**
  * Live TV's first page (Ben 2026-12-28, "Build it with all four"), built like Home and Music: the top says the one useful
@@ -163,7 +170,10 @@ internal fun LiveOnNow(
         ) {
             if (isTv) {
                 val first = rows.firstOrNull()?.let { r -> r.cards.firstOrNull()?.let { OnLive(r.kind, it) } }
-                LiveTop(page, overlap, rememberStoppedOn(lit, REST_MS), first, now)
+                val on = rememberStoppedOn(lit, REST_MS)
+                // The guide can come in, or a new show start, while the remote stays where it is
+                val fresh = { on.value?.let { it.freshFrom(rows) } ?: first }
+                LiveTop(page, overlap, fresh, now)
             } else if (wide) {
                 Spacer(Modifier.height(overlap))
             }
@@ -252,15 +262,14 @@ internal fun LiveOnNow(
 private fun LiveTop(
     page: Dp,
     top: Dp,
-    on: State<OnLive?>,
-    first: OnLive?,
+    on: () -> OnLive?,
     now: Long,
 ) {
     val images = LocalImageUrlService.current
     val grow = homeGrow(page)
     Box(Modifier.fillMaxWidth().height(homeTopTall(page))) {
         OwnPart {
-            (on.value ?: first)?.let { (_, card) ->
+            on()?.let { (_, card) ->
                 // A title you know has its own wide picture on Glowfin, sharper than the guide's
                 val known = card.known
                 val program = card.program
@@ -279,7 +288,7 @@ private fun LiveTop(
             }
         }
         OwnPart {
-            (on.value ?: first)?.let { (kind, card) ->
+            on()?.let { (kind, card) ->
                 Column(
                     Modifier
                         .padding(start = BenflixSpace.tvEdge, top = top)

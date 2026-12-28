@@ -173,7 +173,7 @@ const SETUP_WAITING = {
   22: ["Night jobs run on your own clock, not 5 hours early", "Stuck apps: an app that stops answering gets one restart by itself"],
   23: ["App space: old app versions cleared at night, app logs kept under 50 MB, a warning at 80% full", "Report a problem keeps a picture of the screen and the last minute of the log"],
   24: ["Small problems on Tower are noted, and the repeating ones show on Server > Something's wrong > Tower is slow or off"],
-  25: ["About 1,480 live channels instead of 600, with new types like Music, Local news and Game shows"],
+  25: ["About 1,400 live channels instead of 600, with new types like Music, Local news and Game shows"],
 };
 const SETUP_COMMAND = "true; curl -fsSL https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server/benflix-games-helper-setup.sh | bash ; true";
 const setupNeed = async () => {

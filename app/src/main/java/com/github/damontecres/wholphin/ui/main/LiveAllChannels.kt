@@ -136,7 +136,7 @@ internal fun LiveAllChannels(
             LiveSurface(onClick = onEdit, onLongClick = null, modifier = Modifier.fillMaxWidth().height(TYPE_TALL)) {
                 Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                     NameLine("Edit guide")
-                    QuietLine("Hide types, add favorites", Modifier.padding(top = 4.dp))
+                    QuietLine("Types and favorites", Modifier.padding(top = 4.dp))
                 }
             }
         }
