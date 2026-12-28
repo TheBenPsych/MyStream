@@ -218,6 +218,8 @@ internal fun LobbyWall(
     val faces by produceState<ImageBitmap?>(null) { value = loadRidePicture(context, "wall") }
     val found = "${have.count { it in WallCells }} of ${WallCells.size} found"
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // As big as fits next to the title and the button
+        val widest = maxHeight * .86f
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
@@ -230,10 +232,9 @@ internal fun LobbyWall(
         ) {
             Text(found, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = BenflixColors.Games)
             TableTitle(LOBBY)
-            // As big as fits next to the title and the button
             Canvas(
                 Modifier
-                    .widthIn(max = maxHeight * .86f)
+                    .widthIn(max = widest)
                     .fillMaxWidth()
                     .aspectRatio(WALL_ACROSS * 5f / (WALL_DOWN * 6f))
                     .semantics { contentDescription = found },
