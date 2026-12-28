@@ -132,6 +132,8 @@ class HiddenRequests
                         Timber.w(ex, "Hidden titles")
                         return@withLock
                     }
+                // (the answer is for whoever is signed in now)
+                if (user() != user) return@withLock
                 val all = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
                 val (everyone, own) = all.partition { it.optBoolean("all") }
                 val mine = own.associateTo(LinkedHashMap()) { it.optString("key") to it.optString("title") }
@@ -149,7 +151,9 @@ class HiddenRequests
          * bring titles back; the other profiles start clean.
          */
         private fun adoptOld(user: String) {
-            if (serverRepository.currentUserDto?.policy?.isAdministrator != true) return
+            // (someone else may have signed in since: their being an admin says nothing about this person)
+            val who = serverRepository.currentUserDto ?: return
+            if (who.id.toString() != user || who.policy?.isAdministrator != true) return
             val old = context.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
             val keys = old.getStringSet(OLD_KEY, null) ?: return
             keys.forEach { wait(user, it.replace('-', ':').lowercase(), "") }

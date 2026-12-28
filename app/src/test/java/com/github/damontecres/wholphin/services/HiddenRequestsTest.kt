@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArraySet
 
 /** Ben 2026-12-27: "Hide this should be per profile not all of glowfin unless an admin marks hide for all users" */
 @RunWith(RobolectricTestRunner::class)
@@ -28,11 +29,15 @@ import java.util.UUID
 class HiddenRequestsTest {
     private val ben = UUID.randomUUID()
     private val mia = UUID.randomUUID()
+
+    @Volatile
     private var here = ben
+
+    @Volatile
     private var towerIsOff = false
 
     /** What the pretend Tower keeps: whose (null = everyone) and which title */
-    private val kept = mutableSetOf<Pair<UUID?, String>>()
+    private val kept = CopyOnWriteArraySet<Pair<UUID?, String>>()
 
     private val people = listOf(ben, mia).associateWith { who -> mockk<JellyfinUser> { every { id } returns who } }
     private val admin = mockk<UserPolicy> { every { isAdministrator } returns true }
