@@ -1987,7 +1987,7 @@ internal fun FindShelf(
     // Benflix (anime Requests design, Ben 2026-11-12): the Anime tab has its own side list of anime ways in
     if (section == FindSection.ANIME) {
         val onMenu: (DiscoverItem) -> Unit = { menuItem = it }
-        AnimeShelf(isTv = isTv, onAsk = viewModel::ask, onMenu = onMenu, top = top)
+        AnimeShelf(isTv = isTv, onAsk = viewModel::ask, onMenu = onMenu, hiddenKeys = hidden, top = top)
         return
     }
     // The lists that have something to show (Redesign 2 names and order). Trending is split into two ranked Top 10s
