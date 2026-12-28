@@ -1627,7 +1627,7 @@ fun TitleStoryPanel(
     BenflixPanelDialog(onDismissRequest = onDismiss) {
         val isTv = rememberIsTv()
         val close = remember { FocusRequester() }
-        val words = rememberRemoteScroll()
+        val words = rememberRemoteScroll(closedTop = true)
         LaunchedEffect(Unit) {
             // A story longer than the panel starts at its first line, and Down reads on to Close
             snapshotFlow { words.scroll.viewportSize }.first { it > 0 }

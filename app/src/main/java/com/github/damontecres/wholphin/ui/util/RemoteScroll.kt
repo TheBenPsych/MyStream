@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.rememberScrollState
@@ -20,8 +21,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
@@ -39,9 +40,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.ui.nav.takeFocus
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /*
@@ -58,6 +60,8 @@ import kotlin.math.roundToInt
 class RemoteScroll internal constructor(
     val scroll: ScrollState,
     private val scope: CoroutineScope,
+    /** Nothing above it to go to (a panel), so Up stops at the top */
+    private val closedTop: Boolean,
 ) {
     internal val body = FocusRequester()
     internal val top = FocusRequester()
@@ -75,6 +79,10 @@ class RemoteScroll internal constructor(
     /** The arrows moved the remote, so the page follows a step at a time */
     private var byArrow = false
     private var stayedInside = false
+
+    /** The floor under the last line can be found only while Down is looking for the next thing to press */
+    internal var floorOpen = false
+        private set
 
     private val view get() = scroll.viewportSize
     private val now get() = goal ?: scroll.value
@@ -124,11 +132,22 @@ class RemoteScroll internal constructor(
             val next = towards(it, step())
             if ((down && next > now) || (!down && next < now)) return go(next)
         }
+        if (closedTop && !down && topOpen && now == 0) return true
         stayedInside = false
         byArrow = true
-        if (focus.moveFocus(direction) && !stayedInside) return true
+        floorOpen = down
+        val moved = focus.moveFocus(direction)
+        floorOpen = false
+        if (moved && !stayedInside) return true
         byArrow = false
-        return go(if (down) now + step() else now - step())
+        val scrolled = go(if (down) now + step() else now - step())
+        // Down at the very end stays where it is
+        return scrolled || down
+    }
+
+    /** Down found nothing more to press */
+    internal fun hitFloor() {
+        stayedInside = true
     }
 
     private fun step() = (view * STEP).roundToInt().coerceAtLeast(1)
@@ -190,10 +209,10 @@ internal fun scrollTowards(
     }
 
 @Composable
-fun rememberRemoteScroll(): RemoteScroll {
+fun rememberRemoteScroll(closedTop: Boolean = false): RemoteScroll {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    return remember(scroll, scope) { RemoteScroll(scroll, scope) }
+    return remember(scroll, scope) { RemoteScroll(scroll, scope, closedTop) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -252,6 +271,20 @@ fun RemoteScrollColumn(
             )
             CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing), modifier = Modifier.fillMaxWidth()) { content() }
+            }
+            // The floor: when a search for something further down finds nothing at all, Android starts over at the
+            // first button of the page. This is always there to be found last, and never takes the remote.
+            Box(
+                Modifier
+                    .align(Alignment.End)
+                    .focusProperties {
+                        onEnter = {
+                            state.hitFloor()
+                            cancelFocusChange()
+                        }
+                    }.focusGroup(),
+            ) {
+                Box(Modifier.size(1.dp).focusProperties { canFocus = state.floorOpen }.focusable())
             }
         }
     }
