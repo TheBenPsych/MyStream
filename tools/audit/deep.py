@@ -673,13 +673,15 @@ def live_tv():
     j.step("live-back-to-on-now")
     d.key("DPAD_CENTER", wait=8)
     j.step("live-watching")
-    # The next channel, so there is a last one to go back to. OK twice: the buttons come up, and the video stops so the
-    # picture is taken before they go again.
+    # The next channel, so there is a last one to go back to. Then OK for the buttons, and Up to the ones at the top.
     d.key("DPAD_DOWN", wait=8)
     j.step("live-watching-the-next")
-    d.key("DPAD_CENTER", wait=1.2)
-    d.key("DPAD_CENTER", wait=1)
+    d.key("DPAD_CENTER", wait=1.5)
     j.step("live-watching-buttons")
+    time.sleep(7)
+    d.key("DPAD_CENTER", wait=1)
+    d.key("DPAD_UP", 2, wait=0.4)
+    j.step("live-watching-top-buttons")
     d.key("BACK", 3, wait=2)
 
 

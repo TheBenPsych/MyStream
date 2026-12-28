@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -133,6 +134,8 @@ fun LiveExtras(
     streamUrl: String?,
     channelId: UUID?,
     navigationManager: NavigationManager,
+    /** Keeps the buttons up: they came up, or the remote is moving over them */
+    onStay: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LiveExtrasViewModel = hiltViewModel(),
 ) {
@@ -163,12 +166,19 @@ fun LiveExtras(
     // Looked up when the buttons come up, so watching alone asks nothing. A new show gets a new answer.
     var match by remember(channelId) { mutableStateOf<LiveMatch?>(null) }
     LaunchedEffect(controlsVisible, channelId) { if (controlsVisible) match = viewModel.match(channelId) }
+    LaunchedEffect(controlsVisible) { if (controlsVisible) onStay() }
     val sleep by ChannelSession.sleep.collectAsState()
     SleepWatch(sleep, navigationManager)
     Column(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.padding(24.dp),
+        modifier =
+            modifier
+                .padding(24.dp)
+                .onPreviewKeyEvent {
+                    onStay()
+                    false
+                },
     ) {
         if (behind) {
             Pill(

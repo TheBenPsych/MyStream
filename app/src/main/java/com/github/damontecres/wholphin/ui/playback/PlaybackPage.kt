@@ -1077,6 +1077,11 @@ fun PlaybackPageContent(
             streamUrl = state.currentPlayback?.mediaSourceInfo?.path,
             channelId = (destination as? Destination.Playback)?.itemId,
             navigationManager = viewModel.navigationManager,
+            onStay = {
+                // The usual second is too short to walk up to these buttons
+                controllerViewState.hideMilliseconds = controllerViewState.hideMilliseconds.coerceAtLeast(LIVE_BUTTONS_MS)
+                controllerViewState.pulseControls()
+            },
             modifier = Modifier.align(Alignment.TopEnd),
         )
 
@@ -1615,6 +1620,9 @@ fun PlaybackPageContent(
 }
 
 private val AMBIENT_DELAY = 15.seconds
+
+/** How long the buttons stay up on a live channel */
+private const val LIVE_BUTTONS_MS = 5_000L
 
 /** Benflix: how far a double-tap jumps on phones */
 private const val DOUBLE_TAP_SEEK_MS = 10_000L
