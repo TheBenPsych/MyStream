@@ -83,15 +83,15 @@ fun DestinationContent(
         }
 
         Destination.MoviesDoor -> {
-            DoorPage(BenflixDoor.MOVIES, preferences, onClearBackdrop, modifier)
+            DoorPage(BenflixDoor.MOVIES, onClearBackdrop, modifier)
         }
 
         Destination.ShowsDoor -> {
-            DoorPage(BenflixDoor.SHOWS, preferences, onClearBackdrop, modifier)
+            DoorPage(BenflixDoor.SHOWS, onClearBackdrop, modifier)
         }
 
         Destination.AnimeDoor -> {
-            DoorPage(BenflixDoor.ANIME, preferences, onClearBackdrop, modifier)
+            DoorPage(BenflixDoor.ANIME, onClearBackdrop, modifier)
         }
 
         Destination.MusicDoor -> {
@@ -210,7 +210,7 @@ fun DestinationContent(
         }
 
         is Destination.DoorBrowse -> {
-            DoorBrowsePage(destination, preferences, modifier)
+            DoorBrowsePage(destination, modifier)
         }
 
         is Destination.DoorRowGrid -> {

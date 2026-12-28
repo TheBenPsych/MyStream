@@ -64,6 +64,7 @@ import com.github.damontecres.wholphin.ui.door.PrefetchEpisodeArtWidths
 import com.github.damontecres.wholphin.ui.door.TopLine
 import com.github.damontecres.wholphin.ui.door.TopWaiting
 import com.github.damontecres.wholphin.ui.door.WaitingRow
+import com.github.damontecres.wholphin.ui.door.boxSetCount
 import com.github.damontecres.wholphin.ui.door.entries
 import com.github.damontecres.wholphin.ui.door.rememberSeriesOf
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
@@ -84,6 +85,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemKind
+import java.time.LocalTime
 
 /**
  * Light Trails, part 1 (Ben approved 2026-12-23): Home on a TV. The words about the cover you're on stand at the top
@@ -237,6 +239,15 @@ internal fun LightHome(
                 ask = { restedAsk.value },
                 grow = grow,
                 intro = intro,
+                // (every row of Movie sets is sets, so the row you're on needn't be known)
+                standing = { item ->
+                    if (item.type == BaseItemKind.BOX_SET) {
+                        val id = item.id.toString()
+                        state.rows.firstNotNullOfOrNull { it.standing[id] }.orEmpty()
+                    } else {
+                        null
+                    }
+                },
             )
             HomeWords(
                 focused = focused,
@@ -352,14 +363,16 @@ private fun HomeWords(
     // (Kids gets the name alone: no clock times to work out)
     val kids = KidsLook.on
     val line = rememberSaidNow(item, here, kids) { today, at -> if (kids) null else rowLine(item, here, today, at) }
-    val facts = remember(item, AnimeSubDub.items) { homeFacts(item) }
+    val facts =
+        here?.facts?.get(item.id.toString())
+            ?: if (item.type == BaseItemKind.BOX_SET) boxSetCount(item).orEmpty() else remember(item, AnimeSubDub.items) { homeFacts(item) }
     // (the score is looked up, so it comes with the picture, once you stop; it is the last fact, so nothing moves)
     val score = if (!kids && (rested.value ?: first)?.id == item.id) restedScore(item) else null
     BigWords(
         line = line,
         name = item.title.orEmpty(),
         facts = listOfNotNull(facts.ifEmpty { null }, score).joinToString(" · "),
-        story = item.data.overview,
+        story = here?.stories?.get(item.id.toString()) ?: item.data.overview,
         modifier = modifier,
     )
 }
@@ -379,7 +392,9 @@ internal fun rowLine(
 ): String? {
     val id = item.id.toString()
     val place = row?.takeIf { it.style == DoorRowStyle.TOP10 }?.items?.indexOfFirst { it.id == item.id } ?: -1
+    val tonight = row?.key == DoorViewModel.BECAUSE && TopLine.isLate(LocalTime.now().hour)
     return row?.notes?.get(id)
+        ?: (if (tonight) TopLine.late(item, at) else null)
         ?: "Number ${place + 1} this week.".takeIf { place >= 0 }
         ?: TopLine.released(row?.dates?.get(id), today)
         ?: TopLine.about(item, today, at, next = row?.key == DoorViewModel.KEEP || row?.key == DoorViewModel.NEXT_UP)

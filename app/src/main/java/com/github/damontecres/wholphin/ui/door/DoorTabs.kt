@@ -109,7 +109,7 @@ fun DoorTabs(
     ) {
         itemsIndexed(sections, key = { _, it -> it.key }) { _, section ->
             DoorTab(
-                label = if (wide) section.label else shortTabName(section.label),
+                label = section.label,
                 selected = section.key == open,
                 wide = wide,
                 onClick = { onPick(section.key) },
@@ -121,8 +121,8 @@ fun DoorTabs(
 }
 
 /**
- * New UI 4 (Ben 2026-12-21): the filters inside the All tab (All movies, Collections, Genres, Famous lists), one line
- * of small gray buttons under the tabs, the same on every page. The one you're on is lighter with a thin ring.
+ * New UI 4 (Ben 2026-12-21): the filters inside one tab (Find a movie: Everything, Funny, Scary...), one line of small
+ * buttons under the tabs, the same on every page. The one you're on is aqua.
  */
 @Composable
 internal fun DoorFilters(
@@ -198,29 +198,21 @@ internal fun DoorFilterButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = BenflixShapes.Pill
+    // (Ben 2026-12-28: the one you're on is aqua, like the word along the top)
+    val shape = BenflixShapes.Card
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) BenflixColors.Raised else BenflixColors.Panel,
-                contentColor = if (selected) BenflixColors.Text else BenflixColors.Soft,
+                containerColor = if (selected) Glowfin.Aqua.copy(alpha = .22f) else BenflixColors.Raised,
+                contentColor = if (selected) Glowfin.Aqua else BenflixColors.Text,
                 focusedContainerColor = BenflixColors.FocusFill,
                 focusedContentColor = BenflixColors.OnFocusFill,
                 pressedContainerColor = BenflixColors.FocusFill,
                 pressedContentColor = BenflixColors.OnFocusFill,
             ),
-        border =
-            ClickableSurfaceDefaults.border(
-                border =
-                    if (selected) {
-                        Border(BorderStroke(1.dp, BenflixColors.Muted), shape = shape)
-                    } else {
-                        Border.None
-                    },
-                focusedBorder = Border.None,
-            ),
+        border = ClickableSurfaceDefaults.border(border = Border.None, focusedBorder = Border.None),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier,
     ) {
@@ -386,14 +378,6 @@ private fun UnderlineTab(
         )
     }
 }
-
-/** Phones (Z1): "All movies" and "All shows" become "All", "Genres and tags" becomes "Genres" */
-fun shortTabName(label: String): String =
-    when {
-        label.startsWith("All ") -> "All"
-        label.startsWith("Genres") -> "Genres"
-        else -> label
-    }
 
 /** How tall the tab line is, so the page below starts under it */
 fun doorTabsHeight(wide: Boolean): Dp = if (wide) 52.dp else 46.dp

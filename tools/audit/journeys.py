@@ -249,8 +249,12 @@ def look_around(name):
 
 
 def tabs_trip():
-    """The other tabs of Movies, Shows and Anime (All, Collections, Genres), and inside one collection"""
-    for door, tabs in (("Movies", [r"^All( movies)?$", r"^Collections$", r"^Genres"]), ("Shows", [r"^All( shows)?$", r"^Genres"]), ("Anime", [r"^Shows$", r"^Genres"])):
+    """The other words of Movies, Shows and Anime (Find a movie, Movie sets, This week), and inside one set"""
+    for door, tabs in (
+        ("Movies", [r"^Find a movie$", r"^Funny$", r"^Movie sets$"]),
+        ("Shows", [r"^Find a show$", r"^Short episodes$"]),
+        ("Anime", [r"^This week$", r"^Find an anime$", r"^Dubbed$"]),
+    ):
         for rx in tabs:
             if d.out_of_time():
                 return
@@ -259,9 +263,9 @@ def tabs_trip():
                 break
             word = re.sub(r"[^A-Za-z]", "", rx.split("(")[0])
             name = f"{door}-{word}"
-            # Collections, Genres and Anime's Shows are filters inside the All tab (December 2026)
-            if not rx.startswith("^All"):
-                tops = [n for n in d.nodes(d.dump()) if n.get("text") == "All" and 0 < d.bounds(n)[1] < 500]
+            # Funny, Short episodes and Dubbed are words inside Find a movie, Find a show and Find an anime
+            if re.match(r"\^(Funny|Short episodes|Dubbed)", rx):
+                tops = [n for n in d.nodes(d.dump()) if re.match(r"Find an? ", n.get("text") or "") and 0 < d.bounds(n)[1] < 500]
                 if tops:
                     d.tap(tops[0])
                     time.sleep(3)
@@ -274,7 +278,7 @@ def tabs_trip():
             time.sleep(4)
             step(name)
             look_around(name)
-            if word != "Collections":
+            if word != "Moviesets":
                 continue
             if MODE == "tv":
                 d.key("DPAD_CENTER", wait=1)
@@ -282,7 +286,7 @@ def tabs_trip():
             else:
                 picked = first_poster_phone()
             if d.wait_for(r"in order$", 15) is None:
-                # the demo server may have no collections at all
+                # the demo server may have no sets at all
                 step("collection-did-not-open", opened=picked)
                 continue
             step("collection-page", opened=picked)

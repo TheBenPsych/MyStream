@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.door
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +46,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.services.VoicesFilter
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
+import com.github.damontecres.wholphin.ui.main.rememberSaidNow
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.TapAgainTop
 import com.github.damontecres.wholphin.ui.nav.TitleTrail
@@ -55,6 +54,7 @@ import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LazyVerticalGrid
@@ -64,6 +64,7 @@ import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.extensions.ticks
 import java.time.LocalDate
 import java.util.Locale
@@ -76,12 +77,16 @@ enum class TitleSort(
 ) {
     /** The order the list came in (See all / My List). Anime and Stand-up rows come A to Z, so not "Recently added". */
     AS_LISTED("Usual order"),
-    NEWEST_EPISODE("Newest episode"),
-    NEWEST("Newest added"),
+    NEWEST_EPISODE("Newest episode first"),
+    NEWEST("Newest first"),
     A_TO_Z("A to Z"),
-    YEAR("Release year"),
-    SCORE("Score"),
-    LENGTH("Length"),
+    YEAR("By year"),
+    SCORE("Best first"),
+    LENGTH("Shortest first"),
+    ;
+
+    /** After the count: "64 funny movies · best first" */
+    val said: String get() = if (this == A_TO_Z) label else label.replaceFirstChar { it.lowercase(Locale.US) }
 }
 
 /** The Anime pick: OK or a tap opens a list of the three (Easier to use e4, Ben 2026-12-26) */
@@ -151,8 +156,6 @@ fun TitleGrid(
     modifier: Modifier = Modifier,
     /** What one title / many titles are called in the count line; null = movie(s) or show(s) */
     noun: Pair<String, String>? = null,
-    /** Cards as big as the For you rows (fewer across) */
-    bigCards: Boolean = false,
     /** Calm M3: shown inside a page's tabs (Movies, Shows, Anime), where the tab already names it */
     inTab: Boolean = false,
     /** What an empty list says (My List tells you how to add something) */
@@ -161,6 +164,10 @@ fun TitleGrid(
     boxSetLine: Boolean = false,
     /** Sub and dub D1 (Ben 2026-12-18): Anime's Shows and Movies tabs get the Voices pick (All, Dubbed, Sub only) */
     voices: Boolean = false,
+    /** Whether the order and filters offer a genre too */
+    genrePick: Boolean = !boxSetLine,
+    /** False: no headings between the covers ("8 and up"), also when the order has them */
+    headed: Boolean = true,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -190,9 +197,13 @@ fun TitleGrid(
     val subDub = if (voices) com.github.damontecres.wholphin.services.AnimeSubDub.items else emptyMap()
     // Easier to use 23 (Ben 2026-12-26): one genre at a time, on top of the other picks (it goes when you leave the page)
     var genre by rememberSaveable(rememberKey) { mutableStateOf("") }
-    val genres = remember(items) { if (boxSetLine) emptyList() else gridGenres(items) }
+    val genres = remember(items) { if (genrePick) gridGenres(items) else emptyList() }
     var pickGenre by remember { mutableStateOf(false) }
     var pickSort by remember { mutableStateOf(false) }
+    var pickVoices by remember { mutableStateOf(false) }
+    // The one button at the end of the line over the grid: it says the count and the order, and opens the picks
+    var pickAny by remember { mutableStateOf(false) }
+    val anyFocus = remember { FocusRequester() }
     var pickAnime by remember { mutableStateOf(false) }
     var pickWatching by remember { mutableStateOf(false) }
     val save = { key: String, value: String -> prefs.edit { putString("$rememberKey-$key", value) } }
@@ -230,7 +241,7 @@ fun TitleGrid(
                 }.toList()
                 .sortedFor(sort)
         }
-    val entries = remember(shown, sort) { withHeadings(shown, sort) }
+    val entries = remember(shown, sort, headed) { if (headed) withHeadings(shown, sort) else shown.map { GridEntry.Title(it) } }
     // Easier to use 22 (Ben 2026-12-26): every order has places to jump to, not only A to Z
     val jumps =
         remember(entries, sort) {
@@ -271,28 +282,6 @@ fun TitleGrid(
         if (!ReturnSpot.settle()) first.tryRequestFocus()
     }
 
-    // D1: the Voices words; on TV they sit in the tool line, on phones on their own line under it
-    val voicesWords: @Composable () -> Unit = {
-        // D1: three words, the one picked stays bright; remembered per person
-        Text(
-            text = "Voices",
-            color = BenflixColors.Soft,
-            fontSize = BenflixType.small,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 10.dp, end = 2.dp),
-        )
-        VoicesFilter.entries.forEach { option ->
-            ToolWord(
-                label = option.label,
-                on = voicesPick == option,
-                onClick = {
-                    voicesPick = option
-                    save("voices", option.name)
-                    scope.launch { gridState.scrollToItem(0) }
-                },
-            )
-        }
-    }
     // The poster the remote is on (Collections says its name and how many above the grid)
     var lit by remember { mutableStateOf<BaseItem?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
@@ -309,53 +298,12 @@ fun TitleGrid(
         val count = shown.size
         val (one, many) = noun ?: if (movies) ("movie" to "movies") else ("show" to "shows")
         val word = if (count == 1) one else many
-        val watched = remember(shown) { shown.count { it.data.userData?.played == true } }
-        // Calm M3: the chips become one quiet line of words (sort, Anime, Watching), only the one the remote is
-        // on turns into a white pill; the count sits small and grey on the right
-        // Easier to use e4: every filter opens its choices, keeps its name, and a filtered page says how many it hides
+        // Ben 2026-12-28: one line over the grid. At its left the cover the remote is on, at its right one button with
+        // the count and the order; it opens the picks. A filtered page says how many it hides (Easier to use e4).
         val filtered =
             genre.isNotEmpty() || anime != AnimeFilter.ALL || watching != WatchingFilter.ALL || (voices && voicesPick != VoicesFilter.ALL)
         val hidden = if (filtered) items.size - count else 0
-        val tools: @Composable () -> Unit = {
-            ToolWord(label = "Sort: ${sort.label} \u25BE", onClick = { pickSort = true })
-            if (genres.size > 1 || genre.isNotEmpty()) {
-                ToolWord(
-                    label = if (genre.isEmpty()) "Genre \u25BE" else "Genre: $genre \u25BE",
-                    on = genre.isNotEmpty(),
-                    onClick = { pickGenre = true },
-                )
-            }
-            if (voices && isTv) voicesWords()
-            if (animeIds.isNotEmpty()) {
-                ToolWord(
-                    label = "Anime: ${anime.label} \u25BE",
-                    on = anime != AnimeFilter.ALL,
-                    onClick = { pickAnime = true },
-                )
-            }
-            if (!boxSetLine) {
-                ToolWord(
-                    label = "${if (movies) "Watched" else "Watching"}: ${watching.words(movies)} \u25BE",
-                    on = watching != WatchingFilter.ALL,
-                    onClick = { pickWatching = true },
-                )
-            }
-        }
-        val countWords: @Composable () -> Unit = {
-            Text(
-                text =
-                    when {
-                        hidden > 0 -> "%,d %s · %,d hidden".format(count, word, hidden)
-                        noun == null || watched > 0 -> "%,d %s · %,d watched".format(count, word, watched)
-                        else -> "%,d %s".format(count, word)
-                    },
-                color = BenflixColors.Soft,
-                fontSize = BenflixType.small,
-                fontWeight = FontWeight.Normal,
-                maxLines = 1,
-                modifier = Modifier.padding(end = 16.dp),
-            )
-        }
+        val counted = "%,d %s".format(count, word) + if (hidden > 0) " · %,d hidden".format(hidden) else ""
         val showEverything: @Composable () -> Unit = {
             if (filtered) {
                 ToolWord(
@@ -381,43 +329,34 @@ fun TitleGrid(
                 )
             }
         }
-        val line = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp)
         if (isTv) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = line) {
-                // (with every pick in use the words are wider than the page, so they slide and the count stays put)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                ) {
-                    tools()
-                    showEverything()
-                }
-                countWords()
-            }
-        } else {
-            // Phones: the picks slide sideways and the count gets its own line, so nothing is cut off
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = line.horizontalScroll(rememberScrollState()),
-            ) { tools() }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)) {
-                countWords()
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().height(LINE_TALL).padding(end = 4.dp),
+            ) {
+                // The lit cover is only looked up inside the line, so moving about redraws that one line of words
+                Box(Modifier.weight(1f)) { OwnPart { LitLine(lit = { lit }, sets = boxSetLine) } }
                 showEverything()
+                ToolWord(
+                    label = "$counted · ${sort.said} \u25BE",
+                    onClick = { pickAny = true },
+                    modifier = Modifier.focusRequester(anyFocus),
+                )
             }
-        }
-        if (voices && !isTv) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) { voicesWords() }
-        }
-        if (boxSetLine && isTv) {
-            // Calm M5: the box set the remote is on, and how many of it you've watched, in one line above the grid
-            OwnPart { BoxSetLine(lit) }
-        } else if (isTv && shown.isNotEmpty()) {
-            // Jellyfin feel G1 (Ben 2026-12-16): one line above the grid names the cover the remote is on, like
-            // Jellyfin's own TV app. Covers still have no names under them. The lit cover is only looked up inside
-            // the line, so moving about redraws that one line of words and nothing else.
-            LitTitleLine { lit }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+                Text(
+                    text = counted,
+                    color = BenflixColors.Soft,
+                    fontSize = BenflixType.small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                showEverything()
+                ToolWord(label = "${sort.label} \u25BE", onClick = { pickAny = true })
+            }
         }
         if (shown.isEmpty()) {
             Text(
@@ -438,27 +377,27 @@ fun TitleGrid(
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                     val columns =
                         when {
-                            // The For you rows' card size: 120dp on TVs, about 3.5 across on phones
-                            bigCards && isTv -> ((maxWidth + 12.dp) / (BIG_CARD + 12.dp)).toInt().coerceIn(4, 8)
-
-                            bigCards -> ((maxWidth / 128.dp).toInt()).coerceIn(2, 6)
-
-                            isTv -> 8
-
+                            isTv -> TV_ACROSS
                             else -> ((maxWidth / 110.dp).toInt()).coerceIn(3, 8)
                         }
-                    val width = (maxWidth - 12.dp * (columns - 1) - 8.dp) / columns
+                    val gap = if (isTv) TV_GAP else 12.dp
+                    val width = (maxWidth - gap * (columns - 1) - 12.dp) / columns
                     // TV: Right from the last cover of a line goes to the jump list
                     val ends =
                         remember(entries, columns, jumps) {
                             if (isTv && jumps.size > 1) lineEnds(entries.map { it is GridEntry.Heading }, columns) else emptySet()
                         }
                     val firstTitle = remember(entries) { entries.indexOfFirst { it is GridEntry.Title } }
+                    // Up from any cover of the first line goes to the button with the order
+                    val firstLine =
+                        remember(entries, columns) {
+                            (firstTitle until firstTitle + columns).takeWhile { entries.getOrNull(it) is GridEntry.Title }.toSet()
+                        }
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(columns),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalArrangement = Arrangement.spacedBy(if (isTv) TV_GAP else 14.dp),
                         contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp, end = 8.dp, start = 4.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -512,7 +451,14 @@ fun TitleGrid(
                                                 Modifier
                                                     .then(if (index == firstTitle) Modifier.focusRequester(first) else Modifier)
                                                     .then(if (index == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier)
-                                                    .then(if (index in ends) Modifier.focusProperties { right = listFocus } else Modifier),
+                                                    .then(if (index in ends) Modifier.focusProperties { right = listFocus } else Modifier)
+                                                    .then(
+                                                        if (isTv && index in firstLine) {
+                                                            Modifier.focusProperties { up = anyFocus }
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    ),
                                         )
                                     }
                                 }
@@ -582,6 +528,46 @@ fun TitleGrid(
                 }
             }
         }
+    }
+    if (pickAny) {
+        BenflixChoiceDialog(
+            title = "Order and filters",
+            choices =
+                listOfNotNull(
+                    BenflixChoice("Order", { pickSort = true }, value = sort.label),
+                    if (genres.size > 1 || genre.isNotEmpty()) {
+                        BenflixChoice("Genre", { pickGenre = true }, value = genre.ifEmpty { "Every genre" })
+                    } else {
+                        null
+                    },
+                    if (voices) BenflixChoice("Voices", { pickVoices = true }, value = voicesPick.label) else null,
+                    if (animeIds.isNotEmpty()) BenflixChoice("Anime", { pickAnime = true }, value = anime.label) else null,
+                    if (boxSetLine) {
+                        null
+                    } else {
+                        BenflixChoice(if (movies) "Watched" else "Watching", { pickWatching = true }, value = watching.words(movies))
+                    },
+                ),
+            onDismissRequest = { pickAny = false },
+        )
+    }
+    if (pickVoices) {
+        BenflixChoiceDialog(
+            title = "Voices",
+            choices =
+                VoicesFilter.entries.map { option ->
+                    BenflixChoice(
+                        label = option.label,
+                        selected = option == voicesPick,
+                        onClick = {
+                            voicesPick = option
+                            save("voices", option.name)
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                },
+            onDismissRequest = { pickVoices = false },
+        )
     }
     if (pickGenre) {
         BenflixChoiceDialog(
@@ -777,9 +763,6 @@ private fun headingFor(
 private const val JUMP_WAIT_MS = 120L
 private const val JUMP_TRIES = 8
 
-/** A cover further down opens with about a row above it */
-private const val ROW_BEFORE = 8
-
 /** The covers need a moment to be drawn before the remote can go onto one */
 private const val FIRST_COVER_MS = 120L
 
@@ -788,6 +771,7 @@ private const val FIRST_COVER_MS = 120L
 private fun ToolWord(
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     on: Boolean = false,
 ) {
     val shape = BenflixShapes.Pill
@@ -804,6 +788,7 @@ private fun ToolWord(
                 pressedContentColor = BenflixColors.OnFocusFill,
             ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier,
     ) {
         Text(
             text = label,
@@ -817,69 +802,51 @@ private fun ToolWord(
 }
 
 /**
- * Calm M5 (Ben 2026-12-02): the box set the remote is on, with "3 movies · 2 watched", in one line above the grid.
- * Always the same height, so the grid never moves. No names under the covers.
+ * Jellyfin feel G1 (Ben 2026-12-16): the cover the remote is on, by name with a few facts, in the line above the grid.
+ * Covers have no names under them. For a set it says how many movies there are and how many you've watched.
  */
 @Composable
-private fun BoxSetLine(item: BaseItem?) {
+private fun LitLine(
+    lit: () -> BaseItem?,
+    sets: Boolean,
+) {
+    val item = lit() ?: return
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth().height(28.dp).padding(start = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
     ) {
-        if (item == null) return@Row
         Text(
             text = item.title.orEmpty(),
             color = BenflixColors.Text,
-            fontSize = BenflixType.body,
+            fontSize = BenflixType.lead,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        boxSetCount(item)?.let {
-            Text(text = it, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
+        val kids = KidsLook.on
+        val facts = if (sets) boxSetCount(item) else rememberSaidNow(item, kids) { _, at -> litFacts(item, at.takeUnless { kids }) }
+        if (!facts.isNullOrBlank()) {
+            Text(text = facts, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/**
- * Jellyfin feel G1 (Ben 2026-12-16): the cover the remote is on, by name, with its year, length and score, in one
- * line above the grid. Always the same height, so the grid never moves.
- */
-@Composable
-private fun LitTitleLine(lit: () -> BaseItem?) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth().height(28.dp).padding(start = 4.dp, end = 16.dp),
-    ) {
-        val item = lit() ?: return@Row
-        Text(
-            text = item.title.orEmpty(),
-            color = BenflixColors.Text,
-            fontSize = BenflixType.body,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        val facts = remember(item.id) { litFacts(item) }
-        if (facts.isNotBlank()) {
-            Text(text = facts, color = BenflixColors.Soft, fontSize = BenflixType.small, maxLines = 1)
-        }
-    }
-}
-
-/** "2016 · 2h 4m · ★ 6.7" for the cover the remote is on (whatever of it is known) */
-private fun litFacts(item: BaseItem): String {
+/** "2024 · 1h 38m · PG · done by 9:20", or what is known of it. [at] words the time so many minutes from now. */
+internal fun litFacts(
+    item: BaseItem,
+    at: ((Long) -> String)?,
+): String {
     val d = item.data
-    val length =
-        d.runTimeTicks
-            ?.takeIf { d.type == org.jellyfin.sdk.model.api.BaseItemKind.MOVIE && it > 0 }
-            ?.let { lengthText(it.ticks) }
-    val score = d.communityRating?.takeIf { it > 0f }?.let { "\u2605 %.1f".format(it) }
-    return listOfNotNull(d.productionYear?.toString(), length, score).joinToString(" · ")
+    val length = d.runTimeTicks?.takeIf { d.type == BaseItemKind.MOVIE && it > 0 }?.ticks
+    val seen = d.userData?.played == true
+    return listOfNotNull(
+        d.productionYear?.toString(),
+        length?.let { lengthText(it) },
+        d.officialRating?.takeIf { it.isNotBlank() },
+        if (seen) "Watched" else length?.let { l -> at?.let { "done by ${it(l.inWholeMinutes)}" } },
+    ).joinToString(" · ")
 }
 
 /** "3 movies · 2 watched" for a box set (just "3 movies" when nothing is watched yet) */
@@ -894,5 +861,12 @@ internal fun boxSetCount(item: BaseItem): String? {
 
 private const val PREFS = "benflix-grid"
 
-/** A For you row card's width on TVs */
-private val BIG_CARD = 120.dp
+/** Covers across on a TV, and the room between them for the lit one's lift */
+private const val TV_ACROSS = 7
+private val TV_GAP = 16.dp
+
+/** A cover further down opens with about a row above it */
+private const val ROW_BEFORE = TV_ACROSS
+
+/** The line over the grid: the lit cover's name, and the button with the count and the order */
+private val LINE_TALL = 38.dp

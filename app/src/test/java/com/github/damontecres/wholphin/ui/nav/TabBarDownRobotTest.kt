@@ -206,10 +206,10 @@ class TabBarDownRobotTest {
         }
     }
 
-    /** New UI 4: inside All the line of filters sits between the tabs and the page, and Down and Up pass through it */
+    /** New UI 4: inside Find a movie the line of words sits between the tabs and the page, and Down and Up pass through it */
     private fun allFilters(look: ThemeLook) {
         GlowfinTheme.look = look
-        walk("Movies filters inside All") {
+        walk("The words inside Find a movie") {
             val state = remember { DoorFrameState(BenflixDoor.MOVIES, "all", jumps = false) }
             val sections = remember { doorSections(BenflixDoor.MOVIES, easy = false) }
             DoorFrame(state, sections, tabs = true, tabsInHeader = true) { inner ->

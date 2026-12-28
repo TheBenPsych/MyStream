@@ -99,6 +99,8 @@ internal fun BoxScope.HomePicture(
     ask: () -> DiscoverItem?,
     grow: Float,
     intro: () -> Float,
+    /** Movie sets: the covers of the movies in the set, the biggest first. Null for a title with a picture of its own. */
+    standing: (BaseItem) -> List<BaseItem>? = { null },
 ) {
     val title = item()
     val asked = ask()
@@ -107,6 +109,19 @@ internal fun BoxScope.HomePicture(
     // An episode has its show's picture (Ben 2026-12-28), the one its own page has, so OK leaves the picture where it is
     val wide: (Int) -> String? = { tall ->
         if (asked != null) asked.backDropUrl else title?.let { images.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = tall) }
+    }
+    val covers = if (asked == null) title?.let(standing) else null
+    if (title != null && covers != null) {
+        LightPicture(
+            // (the covers of a set may come a moment after its name)
+            title = title.id to covers.map { it.id },
+            url = { null },
+            place = HOME_SETS,
+            grow = grow,
+            intro = intro,
+            records = { tall -> covers.mapNotNull { images.getItemImageUrl(it, ImageType.PRIMARY, fillHeight = tall) } },
+        )
+        return
     }
     LightPicture(
         // (nothing yet: the lines alone, until the first title is there)
@@ -144,6 +159,9 @@ private fun askTall(
     step: Float,
 ): Int = ((place.tall + PICTURE_MORE) * step).roundToInt()
 
+/** How wide each record of a mix is, the biggest first, and the room between them */
+private val RECORDS = listOf(190f, 144f, 100f)
+
 /** How big a picture on the lines is and how far from the page's top it starts, in steps */
 internal class LightSize(
     val wide: Float,
@@ -151,6 +169,9 @@ internal class LightSize(
     val top: Float,
     /** A cover keeps its own shape inside this place, standing on the lines */
     val ownShape: Boolean = false,
+    /** How wide the covers standing beside each other are, the biggest first, and how tall for their width */
+    val beside: List<Float> = RECORDS,
+    val besideTall: Float = 1f,
 )
 
 /**
@@ -218,7 +239,7 @@ internal fun BoxScope.LightPicture(
             known = true
             return@LaunchedEffect
         }
-        val covers = records?.invoke(tall)?.take(RECORDS.size)
+        val covers = records?.invoke(tall)?.take(place.beside.size)
         val from = if (covers != null) covers.joinToString("\n").ifEmpty { null } else url(tall)
         // (another episode of the same show has the same picture, so it just stays)
         val load: suspend () -> HomeLook = {
@@ -470,7 +491,7 @@ private suspend fun loadRecords(
 ): HomeLook =
     withContext(WholphinDispatchers.IO) {
         try {
-            val side = (RECORDS.first() * step).roundToInt()
+            val side = (place.beside.first() * place.besideTall * step).roundToInt()
             val covers =
                 urls.mapNotNull { url ->
                     val request =
@@ -521,14 +542,15 @@ private fun standRecords(
         }
     var right = wide.toFloat()
     covers.forEachIndexed { i, cover ->
-        val side = (RECORDS[i] * step).roundToInt()
+        val side = (place.beside[i] * step).roundToInt()
+        val high = (place.beside[i] * place.besideTall * step).roundToInt()
         val left = right - side
-        val top = (tall - side).toFloat()
-        val shape = Path().apply { addRoundRect(0f, 0f, side.toFloat(), side + round * 2, round, round, Path.Direction.CW) }
+        val top = (tall - high).toFloat()
+        val shape = Path().apply { addRoundRect(0f, 0f, side.toFloat(), high + round * 2, round, round, Path.Direction.CW) }
         shape.op(Path(above).apply { offset(-left, -top) }, Path.Op.INTERSECT)
         canvas.save()
         canvas.translate(left, top)
-        canvas.drawPath(shape, fillingPaint(cover, side, side))
+        canvas.drawPath(shape, fillingPaint(cover, side, high))
         canvas.restore()
         right = left - RECORD_GAP * step
     }
@@ -669,8 +691,10 @@ internal val HOME_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top =
 /** The same place for a cover (a manga, an anime with no wide picture): whole, in its own shape */
 internal val HOME_COVER_SIZE = LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f, ownShape = true)
 
-/** How wide each record of a mix is, the biggest first, and the room between them */
-private val RECORDS = listOf(190f, 144f, 100f)
+/** Movie sets: three covers, the next movie the biggest */
+private val HOME_SETS =
+    LightSize(wide = HOME_PICTURE_WIDTH, tall = 220f, top = 56f, beside = listOf(146f, 126f, 104f), besideTall = 1.5f)
+
 private const val RECORD_GAP = 12f
 
 /** The place for so many records of a mix: only as wide as they are, so the words get the rest */
