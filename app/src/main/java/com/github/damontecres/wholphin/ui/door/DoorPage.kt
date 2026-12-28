@@ -971,7 +971,6 @@ internal fun DoorRow(
                         },
                         modifier = mod,
                         stripes = stripes,
-                        tick = !isTv,
                     )
                 } else {
                     // (worked out once per poster, not on every redraw of the row)
@@ -1002,7 +1001,6 @@ internal fun DoorRow(
                             modifier = mod,
                             stripes = stripes,
                             dateChip = dateChip,
-                            tick = !isTv,
                         )
                     }
                     // Coming up and Airing this season: the day it comes stands over the cover, on one line that goes

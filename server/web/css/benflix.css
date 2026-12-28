@@ -4547,9 +4547,8 @@ body.nav-on .oneup { padding-left: calc(var(--nrail) + 32px); }
 @media (min-width: 761px) {
   html:not(.kids):not(.touch) :is(.ghome, .tp-home) .hline { font-size: max(21px, calc(var(--u) * 24)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   html:not(.kids):not(.touch) .ghome .dt-name .t.named, html:not(.kids):not(.touch) .tp-home h1.t.named { font-size: max(21px, calc(var(--u) * 24)); }
-  /* Rows of covers here have a little more air, no frame around the lit one and no checkmarks (the top says Watched) */
+  /* Rows of covers here have a little more air and no frame around the lit one */
   html:not(.kids):not(.touch) .ghome .rows .strip:has(> .poster:not(.kw)) { column-gap: 18px; }
-  html:not(.kids):not(.touch) .ghome .rows .poster .tick { display: none; }
   /* A movie's or show's own page: everything stands where it stands on Home */
   html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) { --steps: 276; min-height: calc(var(--u) * 292 + 46px); }
   .tp-home .tp-light .hlines { top: calc(var(--u) * 258); }
