@@ -426,13 +426,7 @@ private fun CalmAskSheet(
                             )
                         }
                         item.overview?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it,
-                                fontSize = BenflixType.small,
-                                color = com.github.damontecres.wholphin.ui.theme.BenflixColors.Soft,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            AskStory(title = item.title.orEmpty(), story = it, maxLines = 4)
                         }
                     }
                 }

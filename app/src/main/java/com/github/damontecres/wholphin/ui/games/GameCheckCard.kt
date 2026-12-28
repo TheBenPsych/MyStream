@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +37,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 
 /*
  * The game check (Games: Download or Stream, piece 2; design batch 1 part 3, approved 2026-12-15): one card on
@@ -128,14 +128,14 @@ private fun GameCheckPage(
     val focus = remember { FocusRequester() }
     com.github.damontecres.wholphin.ui.touch.Dialog(onDismissRequest = onDismiss) {
         LaunchedEffect(Unit) { focus.tryRequestFocus() }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        RemoteScrollColumn(
+            state = rememberRemoteScroll(closedTop = true),
+            spacing = 12.dp,
             modifier =
                 Modifier
                     .widthIn(max = 460.dp)
                     .heightIn(max = 500.dp)
                     .background(BenflixColors.Panel, BenflixShapes.Panel)
-                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
         ) {
             Text("Game check", fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
