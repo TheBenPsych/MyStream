@@ -114,6 +114,7 @@
     // logos, common with anime, keep the typed name)
     // Ben 2026-11-24 (missing logos): no logo, or one that won't load, asks Tower to find one. Tower says if Jellyfin
     // has a working one, or puts on the best English one from TMDB / TheTVDB / Fanart.tv (never replacing a good one).
+    const whiteIfDark = (img) => B.tpLight(img).then((l) => { if (l != null && l < 0.3) img.classList.add("tp-logo-white"); });
     const findLogo = () => {
       if (!listed || !opts.logoId || B._logoAsked?.has(opts.logoId)) return;
       (B._logoAsked = B._logoAsked || new Set()).add(opts.logoId);
@@ -125,7 +126,7 @@
         if (!name) return;
         const img = document.createElement("img");
         img.className = "tp-logo"; img.alt = opts.title || ""; img.hidden = true;
-        img.addEventListener("load", () => { if (!img.naturalWidth) return img.remove(); img.hidden = false; const l = B.tpLight(img); if (l != null && l < 0.3) img.classList.add("tp-logo-white"); name.classList.add("tp-hid"); });
+        img.addEventListener("load", () => { if (!img.naturalWidth) return img.remove(); img.hidden = false; whiteIfDark(img); name.classList.add("tp-hid"); });
         img.addEventListener("error", () => img.remove());
         name.before(img); img.src = url;
       }).catch(() => {});
@@ -138,7 +139,7 @@
         if (!logo.naturalWidth || !logo.naturalHeight) { logo.remove(); return findLogo(); }
         logo.hidden = false;
         // A logo drawn in a dark colour is drawn in white, like the rest of the words (Ben 2026-11-22)
-        if (listed) { const l = B.tpLight(logo); if (l != null && l < 0.3) logo.classList.add("tp-logo-white"); }
+        if (listed) whiteIfDark(logo);
         const h1 = root.querySelector(".tp-name .t"); if (h1) h1.classList.add("tp-hid");
       };
       if (logo.complete && logo.naturalWidth) fit(); else { logo.addEventListener("load", fit); logo.addEventListener("error", () => { logo.remove(); findLogo(); }); }
@@ -156,7 +157,7 @@
     // A very bright picture is turned down a little and the words get a faint edge (Ben 2026-11-22)
     if (listed && opts.picture && !opts.cover) {
       const im = new Image();
-      im.onload = () => { const l = B.tpLight(im); if (l != null && l > 0.62) root.classList.add("tp-bright"); };
+      im.onload = () => { B.tpLight(im).then((l) => { if (l != null && l > 0.62) root.classList.add("tp-bright"); }); };
       im.src = opts.picture;
     }
     // Going down the page: the top shrinks to a small title (the art dims with a plain fade)
@@ -275,8 +276,10 @@
   };
 
   // How light a picture is, 0 to 1, from a tiny copy (only the parts you can see). Null when the browser won't say.
-  B.tpLight = (img) => {
+  B.tpLight = async (img) => {
     try {
+      const small = B.readable(img.src);
+      if (small !== img.src) { img = new Image(); img.src = small; await img.decode(); }
       const c = document.createElement("canvas"); c.width = 32; c.height = 32;
       const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 32, 32);
       const d = x.getImageData(0, 0, 32, 32).data;
