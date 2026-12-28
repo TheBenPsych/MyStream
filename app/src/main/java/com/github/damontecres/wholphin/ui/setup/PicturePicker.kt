@@ -63,9 +63,9 @@ import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import java.util.UUID
 
 /**
- * Pick one of the 56 profile pictures (Ben's pick 2026-12-23). On a TV: the one the remote is on, big and with its name
- * on the left, and a row per group on the right; OK saves it. On a phone or tablet: all of them with their names, and a
- * tap saves it. [onPick] gets the picture's number, or null for the automatic one.
+ * Pick one of the 100 profile pictures. On a TV: the one the remote is on, big and with its name on the left, and a row
+ * per group on the right; OK saves it. On a phone or tablet: all of them with their names, and a tap saves it. [onPick]
+ * gets the picture's number, or null for the automatic one.
  */
 @Composable
 fun AvatarPickerDialog(

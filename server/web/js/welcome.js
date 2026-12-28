@@ -60,7 +60,7 @@
     const picturePage = () => {
       const chosen = () => (pic ? B.drawnPic(pic) : B.picHtml(B.me, "", 340));
       const el = frame("wpic", `<h1>Pick your picture</h1><div class="wbig" id="big">${chosen()}</div>${buttons}`,
-        `<div class="wgrid">${B.PIC_GROUPS.flatMap((g) => g.pics).map(([, key, title]) => `<button type="button" data-pick="${key}" aria-label="${esc(title)}" aria-pressed="${key === pic}">${B.drawnPic(key)}</button>`).join("")}</div>`, "1 of 3");
+        `<div class="wgrid">${B.PIC_GROUPS.flatMap((g) => g.pics).map(([, key, title]) => `<button type="button" data-pick="${key}" aria-label="${esc(title)}" aria-pressed="${key === pic}">${B.drawnPic(key, true)}</button>`).join("")}</div>`, "1 of 3");
       $(".wgrid", el).onclick = (e) => {
         const b = e.target.closest("[data-pick]"); if (!b) return;
         pic = b.dataset.pick;
