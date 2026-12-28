@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import com.github.damontecres.wholphin.ui.components.BoardRow
 import com.github.damontecres.wholphin.ui.components.ListBoard
 import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 
 /**

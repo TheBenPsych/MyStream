@@ -11,17 +11,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +50,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.LastRemoteKey
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
@@ -236,20 +241,36 @@ fun HubRows(
     header: (@Composable () -> Unit)? = null,
     // Phones: don't jump past the header to the first poster
     autoFocus: Boolean = true,
+    // What stands under the header while there are no rows (still loading, or nothing yet)
+    whenEmpty: (@Composable () -> Unit)? = null,
 ) {
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(rows) {
-        if (!autoFocus) return@LaunchedEffect
+    val openedAt = remember { android.os.SystemClock.uptimeMillis() }
+    var hasFocus by remember { mutableStateOf(false) }
+    var lostFocusAt by remember { mutableLongStateOf(0L) }
+    // Ben 2026-12-28: rows arrive one at a time, and each one put the remote back on the first poster. Now that only
+    // happens until you press something. After that the remote stays put, unless the poster it was on has gone.
+    val signature = rows.map { r -> r.title to r.items.map { it.id } }
+    LaunchedEffect(signature) {
+        if (!autoFocus || rows.isEmpty()) return@LaunchedEffect
+        val changedAt = android.os.SystemClock.uptimeMillis()
         // Wait a frame so the first poster is on screen before it takes focus
-        kotlinx.coroutines.delay(80)
-        firstFocus.tryRequestFocus()
+        kotlinx.coroutines.delay(FOCUS_WAIT_MS)
+        val untouched = LastRemoteKey.pressAt <= openedAt
+        val dropped = !hasFocus && lostFocusAt >= changedAt - FOCUS_WAIT_MS && !LastRemoteKey.pressedRecently(FOCUS_WAIT_MS * 2)
+        if (untouched || dropped) firstFocus.tryRequestFocus()
     }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(bottom = 48.dp),
-        modifier = modifier,
+        modifier =
+            modifier.onFocusChanged {
+                if (hasFocus && !it.hasFocus) lostFocusAt = android.os.SystemClock.uptimeMillis()
+                hasFocus = it.hasFocus
+            },
     ) {
-        header?.let { item { it() } }
+        header?.let { item(key = "header") { it() } }
+        if (rows.isEmpty() && whenEmpty != null) item(key = "empty") { whenEmpty() }
         rows.forEachIndexed { rowIndex, row ->
             item(key = row.title) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.scrollAsOneBlock()) {
@@ -349,6 +370,7 @@ fun GenreTile(
 fun NavigationManager.openGenreHub(genre: BenflixGenre) = navigateTo(Destination.GenreHub(genre.serverName))
 
 private val HUB_CARD_WIDTH = 120.dp
+private const val FOCUS_WAIT_MS = 80L
 private const val HUB_ROW_MAX = 20
 private const val HUB_ROW_MIN = 4
 private const val TWO_HOURS_TICKS = 2L * 60 * 60 * 10_000_000

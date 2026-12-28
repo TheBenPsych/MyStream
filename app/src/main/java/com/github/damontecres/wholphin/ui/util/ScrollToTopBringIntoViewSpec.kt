@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.util
 
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.lazy.LazyColumn
 
 /**
  * Overrides scrolling so that the item being scrolled to is at the top of the view offset by the provided pixels
