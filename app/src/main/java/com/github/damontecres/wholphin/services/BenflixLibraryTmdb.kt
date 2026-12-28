@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.jellyfin.sdk.api.client.ApiClient
@@ -41,6 +43,7 @@ class BenflixLibraryTmdb
         private val seerrService: SeerrService,
         private val showArrival: ShowArrival,
         private val helper: GameLibraryClient,
+        private val diskCache: DiskCache,
     ) {
         private val lock = Mutex()
 
@@ -75,7 +78,10 @@ class BenflixLibraryTmdb
                         try {
                             lock.withLock {
                                 val found = load()
-                                if (found != null && cachedFor == me) cached = System.currentTimeMillis() to found
+                                if (found != null && cachedFor == me) {
+                                    cached = System.currentTimeMillis() to found
+                                    keep(me, found)
+                                }
                             }
                         } catch (ex: Exception) {
                             Timber.v(ex, "Could not refresh what's on Glowfin")
@@ -88,11 +94,40 @@ class BenflixLibraryTmdb
             }
             return lock.withLock {
                 cached?.takeIf { System.currentTimeMillis() - it.first < FRESH_MS }?.let { return@withLock it.second }
-                val found = load() ?: return@withLock cached?.second ?: emptyMap()
+                val found = load() ?: return@withLock cached?.second ?: keptCopy(me) ?: emptyMap()
                 cached = System.currentTimeMillis() to found
+                keep(me, found)
                 found
             }
         }
+
+        /** The same list for a page about to show its rows: never waits long, see [freshOrKept] */
+        suspend fun soon(): Map<String, UUID> {
+            val me = serverRepository.currentUser?.id
+            return freshOrKept(background.async { keys() }) { keptCopy(me) } ?: emptyMap()
+        }
+
+        /** Whose list was last saved on this device, and the list, so nothing is written again while it stays the same */
+        @Volatile
+        private var saved: Pair<UUID, Map<String, UUID>>? = null
+
+        private suspend fun keep(
+            user: UUID?,
+            found: Map<String, UUID>,
+        ) {
+            if (user == null || saved?.let { it.first == user && it.second === found } == true) return
+            withContext(WholphinDispatchers.IO) { diskCache.write("on-glowfin-$user", KEPT, found.mapValues { it.value.toString() }) }
+            saved = user to found
+        }
+
+        private suspend fun keptCopy(user: UUID?): Map<String, UUID>? =
+            withContext(WholphinDispatchers.IO) {
+                diskCache
+                    .read("on-glowfin-$user", KEPT, Long.MAX_VALUE)
+                    ?.mapNotNull { (key, id) -> runCatching { UUID.fromString(id) }.getOrNull()?.let { key to it } }
+                    ?.toMap()
+                    ?.takeIf { it.isNotEmpty() }
+            }
 
         private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
@@ -272,5 +307,6 @@ class BenflixLibraryTmdb
             }
     }
 
+private val KEPT = MapSerializer(String.serializer(), String.serializer())
 private const val FRESH_MS = 2 * 60_000L
 private const val STALE_OK_MS = 30 * 60_000L

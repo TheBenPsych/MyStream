@@ -96,7 +96,7 @@ B.route(/^\/home(?:\?v=(\w+))?$/, async (m, nav) => {
   if (!B.alive(nav)) return;
   const grow = B.doorsGrow; B.doorsGrow = false;
   if (!B.me.kids) {
-    // Light Trails (Ben 2026-12-23): three words along the top, Home | What fits tonight | Choose your rows (js/home.js)
+    // Light Trails (Ben 2026-12-23): three words along the top, For you | What fits tonight | Choose your rows (js/home.js)
     B.openHome(m[1] || "", nav, grow);
     return;
   }

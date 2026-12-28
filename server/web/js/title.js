@@ -17,6 +17,10 @@
   //         buttons: [{ id, label, icon, href, off, note, onClick }], status,
   //         story, strip, overviewExtra, tabs: [{ name, id, html, load(pane), keep }], open }
   B.titlePage = (opts) => {
+    // Movies and shows on a computer stand like Home (Ben 2026-12-28): the same picture in the same place, and the big
+    // line, the name, the facts and the story beside it, over the buttons. opts.top: { line, facts, score, more }
+    const home = opts.top && opts.picture && !(B.me && B.me.kids) && B.calmLayout && B.calmLayout() && innerWidth > 760 && !document.documentElement.classList.contains("touch") ? opts.top : null;
+    if (home) opts = Object.assign({}, opts, { logo: "", logoId: "", chips: [], status: [opts.status, ...(opts.chips || [])].filter(Boolean).join(" \u00B7 "), strip: (home.more || "") + (opts.strip || "") });
     // The "where am I" line names this page by its title
     const pageName = opts.title || "";
     B.placeName = pageName;
@@ -79,15 +83,17 @@
     // A pane, with any calm tabs that sit inside it ("under") added after its own words
     const paneHtml = (t) => `<div class="tp-pane" id="${t.id}" hidden>${t.id === "tpOverview" ? overview : (rows && opts.aboutFirst && t.html ? `<h3 class="tp-h">${esc(t.name)}</h3>` : "") + (t.html || "")}${calm ? tabs.filter((x) => x.under === t.id).map((x) => `<div class="tp-sub" id="${x.id}">${x.html || ""}</div>`).join("") : ""}</div>`;
     const tabWords = tabs.filter((t) => !(calm && t.under));
-    B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}${calm ? " tp-calm" : ""}" style="--door:${opts.color || "var(--ink)"}">
+    B.page().innerHTML = B.top("") + `<div class="details tp ${rows ? "tp-rows" : ""}${calm ? " tp-calm" : ""}${home ? " tp-home" : ""}" style="--door:${opts.color || "var(--ink)"}">
       <div class="tp-hero ${opts.cover ? "covered" : ""}" style="${opts.picture ? `background-image:url('${opts.picture}')` : ""}">${pic}
-        <div class="main">
+        <div class="main">${home ? `
+          <div class="tp-big">${home.line ? `<p class="hline">${esc(home.line)}</p>` : ""}<h1 class="t${home.line ? " named" : ""}${String(opts.title || "").length > 22 ? " long" : ""}">${esc(opts.title || "")}</h1>
+            <div class="meta">${home.facts.filter(Boolean).map((x) => `<span>${esc(String(x))}</span>`).join("")}${home.score ? `<span data-one="1">${esc(home.score)}</span>` : ""}</div>${opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}</div>` : `
           <div class="tp-name">${opts.kicker ? `<span class="tp-kick">${esc(opts.kicker)}</span>` : ""}${opts.logo ? `<img class="tp-logo" id="tpLogo" src="${esc(opts.logo)}" alt="${esc(opts.title || "")}" hidden>` : ""}<h1 class="t${String(opts.title || "").length > 26 ? " long" : ""}">${esc(opts.title || "")}</h1>${opts.original && opts.original !== opts.title ? `<div class="t2">${esc(opts.original)}</div>` : opts.tagline && !kids ? `<div class="t2 tp-tag">${esc(opts.tagline)}</div>` : ""}<i class="tp-line"></i></div>
           <div class="meta">${meta}${opts.infoExtra || ""}</div>
           ${listed && !kids && (opts.rating || opts.scores) ? B.scoreIcons(opts.rating, opts.scores, "tp-icons") : ""}
           ${chips.length ? `<div class="tp-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
           ${rows && !opts.aboutFirst ? `<button type="button" class="tp-story tp-open" id="tpStory">${opts.story ? `<span class="tp-st">${esc(opts.story)}</span>` : ""}<b>Story and details ›</b></button>` : ""}
-          ${pic && calm && !kids && opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}
+          ${pic && calm && !kids && opts.story ? `<p class="tp-say">${esc(opts.story)}</p>` : ""}`}
           <div class="btns">${buttons.map(btn).join("")}</div>
           <div class="tp-why" id="tpWhy">${esc(opts.status || "")}</div>
           <div class="tp-tabs" role="tablist" ${rows ? "hidden" : ""}>${tabWords.map((t) => `<button role="tab" class="tp-tab" data-tab="${t.id}">${esc(t.name)}</button>`).join("")}</div>
@@ -98,6 +104,19 @@
     </div>`;
     B.wireTop();
     const root = $(".details.tp");
+    // Every button has its word inside while they all fit beside the picture, else the words stand under the icons
+    if (home) {
+      const line = root.querySelector(".btns"), lines = root.querySelector(".hlines"), fit = () => {
+        root.classList.add("tp-words"); root.classList.remove("tp-nosay");
+        if (line.scrollWidth > line.clientWidth + 1) root.classList.remove("tp-words");
+        // (a long name in a low window: the story makes room, it is under About too)
+        if (lines && line.getBoundingClientRect().bottom > lines.getBoundingClientRect().top) root.classList.add("tp-nosay");
+      };
+      fit();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (root.isConnected) fit(); });
+      addEventListener("resize", fit);
+      B.onLeave(() => removeEventListener("resize", fit));
+    }
     if (root.querySelector(".tp-light")) {
       B.lightLeave();
       const img = new Image(), art = root.querySelector(".tp-light .art");

@@ -642,8 +642,8 @@ B.pickNextEpisode = (eps) => {
   return list[last + 1] || null;
 };
 B.watchedEp = (it) => !!it && it.Type === "Episode" && !!(it.UserData || {}).Played;
-B.nextEpisode = (seriesId, fields) => B.get(`/Shows/${seriesId}/Episodes?userId=${B.uid()}&IsMissing=false&EnableUserData=true${fields ? `&Fields=${fields},SpecialEpisodeNumbers&ImageTypeLimit=1` : "&Fields=SpecialEpisodeNumbers&EnableImages=false"}`)
-  .then((r) => B.pickNextEpisode(r.Items)).catch(() => null);
+B.showEpisodes = (seriesId, fields) => B.get(`/Shows/${seriesId}/Episodes?userId=${B.uid()}&IsMissing=false&EnableUserData=true${fields ? `&Fields=${fields},SpecialEpisodeNumbers&ImageTypeLimit=1` : "&Fields=SpecialEpisodeNumbers&EnableImages=false"}`).then((r) => r.Items || []);
+B.nextEpisode = (seriesId, fields) => B.showEpisodes(seriesId, fields).then((list) => B.pickNextEpisode(list)).catch(() => null);
 // Next up lists: a show offered with an already-watched episode, or offered twice (Jellyfin's rewatching mode adds a
 // pick after the episode played most recently), gets its real next episode above, rewatches included. Picks part way
 // through are left out (they're in Keep watching). Costs nothing when no show needs it.
@@ -1632,7 +1632,7 @@ B.posterCard = (it, opts) => {
   const blur = src ? B.blurOf(it) : "";
   const pct = opts.progress ? B.partSeen(ud) : 0;
   const year = it.ProductionYear ? String(it.ProductionYear) : "";
-  return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(it.Name)}">
+  return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}"${opts.say ? ` data-say="${esc(opts.say)}"` : ""} title="${esc(it.Name)}">
     <div class="im"${blur ? ` style="background:url('${blur}') center/cover"` : ""}>${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
       ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
       ${ud.Played && !opts.noTick ? `<span class="tick">${I("check")}</span>` : ""}
@@ -1642,38 +1642,42 @@ B.posterCard = (it, opts) => {
     <div class="cap"><span class="nm">${esc(it.Type === "Episode" ? it.SeriesName : it.Name)}</span><small>${esc(opts.sub || year)}</small></div>
   </a>`;
 };
-// Glowfin Finish (Ben 2026-12-15, W1 + B4): Keep watching and Up next are wide cards, the same as on the TV. The
-// picture is the show's own background wallpaper (a film's own for a film), never the episode's still. The name,
-// the episode and the time left sit inside the card. A title with no wallpaper shows its cover on the left over a
-// soft wash of its own colour. Kids keeps tall covers. opts.ep is the episode when [it] is its show.
+// Keep watching, New episodes for you and Up next (Ben 2026-12-28): the cover on the left and the words beside it, the
+// same as on the TV and as Keep reading in Books. They were wide pictures, and the top of the page then showed the same
+// picture a second time. Phones get a Play button on each card. Kids keeps tall covers. opts.ep is the episode when [it]
+// is its show; opts.note is said instead ("S1 · E7 · Today", "After Night Ferry").
+B.keepLines = (it, ep, note) => {
+  const x = ep || it, ud = x.UserData || {}, pct = note ? 0 : B.partSeen(ud);
+  const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} \u00B7 E${ep.IndexNumber}` : "";
+  const length = x.RunTimeTicks && x.Type !== "Series" ? B.len(B.minutes(x.RunTimeTicks)) : "";
+  const both = (...words) => words.filter(Boolean).join(" \u00B7 ");
+  if (note) return note.startsWith(where + " \u00B7 ") && where ? [where, both(note.slice(where.length + 3), length)] : [note, "Start something new"];
+  if (pct && x.RunTimeTicks) return [where || "Movie", `${B.len(B.minutes(Math.max(0, x.RunTimeTicks - (ud.PlaybackPositionTicks || 0))))} left`];
+  // Better rows (Ben 2026-12-26): a brand new episode says so here, where it has no row of its own (Anime)
+  return ep ? [where, both(B.isNewEp(Object.assign({ Type: "Episode" }, ep)) ? "New episode" : "Next episode", length)] : [length];
+};
 B.keepCard = (it, opts) => {
   opts = opts || {};
   if (B.me && B.me.kids) return B.posterCard(it, Object.assign({ progress: true }, opts));
   B.items[it.Id] = it;
-  const ep = opts.ep || (it.Type === "Episode" ? it : null);
-  const ud = (ep || it).UserData || {};
-  const w = Math.min(1280, Math.ceil((420 * (window.devicePixelRatio || 1)) / 160) * 160);
-  let src = "";
-  if (it.Type !== "Episode" && it.BackdropImageTags && it.BackdropImageTags.length) src = B.img(it.Id, "Backdrop", { w, tag: it.BackdropImageTags[0], index: 0 });
-  else if (ep && ep.ParentBackdropItemId && ep.ParentBackdropImageTags && ep.ParentBackdropImageTags.length) src = B.img(ep.ParentBackdropItemId, "Backdrop", { w, tag: ep.ParentBackdropImageTags[0], index: 0 });
-  const cover = src ? "" : B.poster(it, B.posterH());
-  // no wallpaper: the cover's own colours fill the rest of the card (a 16 dot copy of the cover, stretched; no blur)
-  const tiny = cover ? B.poster(it, 24) : "";
-  const pct = opts.note ? 0 : B.partSeen(ud);
+  const ep = opts.ep || (it.Type === "Episode" ? it : null), x = ep || it;
+  const cover = B.poster(it, B.posterH()), pct = opts.note ? 0 : B.partSeen(x.UserData || {});
   const name = (ep && ep.SeriesName) || it.SeriesName || it.Name || "";
-  const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
-  const run = (ep || it).RunTimeTicks;
-  const mins = pct && run ? B.minutes(Math.max(0, run - (ud.PlaybackPositionTicks || 0))) : 0;
-  // Better rows (Ben 2026-12-26): a brand new episode says so here, where it has no row of its own (Anime)
-  const fresh = !opts.note && !!ep && B.isNewEp(Object.assign({ Type: "Episode" }, ep));
-  const line = opts.note || [where, mins > 0 ? `${B.len(mins)} left` : ""].filter(Boolean).join(" · ");
-  return `<a class="poster kw${src ? "" : " nowall"}" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">
-    <div class="im" style="--door:${B.doorOf(it)}${tiny ? `;--kwtiny:url('${esc(tiny)}')` : ""}">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : cover ? `<img class="art kwcover" src="${cover}" alt="" loading="lazy" decoding="async">` : ""}
-      <div class="kwcap${pct ? " wp" : ""}"><span class="nm">${esc(name)}</span>${line || fresh ? `<small>${fresh ? `<b class="kwnew">New episode</b>${line ? " · " : ""}` : ""}${esc(line)}</small>` : ""}</div>
-      ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
-    </div>
+  const lines = B.keepLines(it, ep, opts.note).filter(Boolean);
+  // (a whole show has no one thing to start: a tap shows its episodes)
+  const play = x.Type === "Series" ? "" : `<span class="kwplay" role="button" data-start="#/play/${esc(x.Id)}?resume=1" aria-label="Play ${esc(name)}">${I("play")}</span>`;
+  return `<a class="poster kw" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(name)}">
+    <div class="im">${cover ? `<img class="art" src="${cover}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(name)}</span></div>`}</div>
+    <div class="kwtx"><b class="nm">${esc(name)}</b>${lines.map((l) => `<small>${esc(l)}</small>`).join("")}${pct ? `<i class="kwbar"><i style="width:${pct}%"></i></i>` : ""}</div>${play}
   </a>`;
 };
+// Before anything else on the page hears the click (a card's own click opens the title)
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-start]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  B.go(b.dataset.start);
+}, true);
 // Ben 2026-11-24 "Just released": this year's movies and shows, newest first. A show counts only when brand new:
 // the day season 1 episode 1 aired. keep(item) picks which ones belong on this page. Gives poster cards with a date chip.
 B.releasedChip = (day) => {
@@ -1715,7 +1719,7 @@ B.justReleased = async (o) => {
     .filter((x) => x.it && x.day && keep(x.it));
   all.sort((a, b) => b.day - a.day);
   // (more than a row shows, so the row knows whether there is a See all; o.all = every one of them)
-  return B.keep(all.map((x) => x.it)).slice(0, o.all ? 500 : 30).map((it) => B.posterCard(it, { chip: B.releasedChip(all.find((x) => x.it === it).day) }));
+  return B.keep(all.map((x) => x.it)).slice(0, o.all ? 500 : 30).map((it) => { const { day } = all.find((x) => x.it === it); return B.posterCard(it, { chip: B.releasedChip(day), say: B.topLine.released(day) }); });
 };
 // Ben 2026-12-02: the holiday row (same as the TV and phone, see HolidayRows.kt). Only a row of titles that really fit
 // the holiday: hand-picked names, TMDB tags, and holiday words in names.
@@ -1948,8 +1952,10 @@ B.row = (title, cards, opts) => {
   if (!cards || !cards.length) return "";
   // Better rows (Ben 2026-12-26): See all stands beside the row's name too, not only after its last cover
   const more = opts.more || opts.seeAll;
+  // Phones: Keep watching is cards under each other, the first three until Show all is pressed
+  const stack = cards.length > 3 && / kw"/.test(cards[0].slice(0, 40)) ? '<button type="button" class="more kwall">Show all</button>' : "";
   return `<section class="rowx at0" ${opts.id ? `id="${opts.id}"` : ""}>
-    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${(opts.ratings || []).map((r) => `<small class="rage">${esc(r)}</small>`).join("")}${more ? `<a class="more" href="${more}">See all</a>` : ""}</h3>
+    <h3>${esc(title)}${opts.note ? `<small class="rnote">${esc(opts.note)}</small>` : ""}${(opts.ratings || []).map((r) => `<small class="rage">${esc(r)}</small>`).join("")}${more ? `<a class="more" href="${more}">See all</a>` : ""}${stack}</h3>
     <button class="arrow l" data-scroll="-1" aria-label="Scroll left">${I("left")}</button>
     <div class="strip${opts.days ? " days" : ""}">${cards.join("")}${opts.seeAll ? `<a class="poster see" href="${opts.seeAll}">See all</a>` : ""}</div>
     <button class="arrow r" data-scroll="1" aria-label="Scroll right">${I("right")}</button>
@@ -1963,6 +1969,10 @@ B.rowOf = (title, items, card, see, opts) => {
 };
 // The page with a row's whole list (media.js)
 B.rowLink = (place, key, title, about) => `#/row/${place}/${key}?title=${encodeURIComponent(title)}${about ? `&about=${about}` : ""}`;
+document.addEventListener("click", (e) => {
+  const all = e.target.closest(".kwall");
+  if (all) all.textContent = all.closest(".rowx").classList.toggle("kwopen") ? "Show fewer" : "Show all";
+});
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-scroll]");
   if (!a) return;
@@ -1994,7 +2004,7 @@ B.t10num = (n) => {
   }
   return `<span class="num" aria-label="${n}"><svg viewBox="0 0 150 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><text x="75" y="294" text-anchor="middle"${n >= 10 ? ' textLength="138" lengthAdjust="spacingAndGlyphs"' : ""}>${n}</text></svg></span>`;
 };
-B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t10num(i + 1)}${B.posterCard(it)}</div>`);
+B.top10 = (items) => items.slice(0, 10).map((it, i) => `<div class="top10">${B.t10num(i + 1)}${B.posterCard(it, { say: `Number ${i + 1} this week.` })}</div>`);
 
 // Glowfin (ui-7): the word tabs along the top of every page (the same places as the TV and phones).
 // New UI 4 (Ben 2026-12-21): Movies, Shows, Anime, Music, Books and Games all have the same three tabs, For you | All |
@@ -2003,7 +2013,7 @@ const BOOKS = [["Your books", "#/books"], ["Find a book", "#/books?p=find"], ["S
 const KIDS_BOOKS = [["For you", "#/books"], ["Books", "#/books?p=book", true], ["Audiobooks", "#/books?p=audiobook", true], ["Series", "#/books?p=series", true], ["My List", "#/books?p=want"]];
 B.PAGE_TABS = {
   // Light Trails (Ben 2026-12-23): Home's own three words
-  home: [["Home", "#/home"], ["What fits tonight", "#/home?v=fits"], ["Choose your rows", "#/home?v=rows"]],
+  home: [["For you", "#/home"], ["What fits tonight", "#/home?v=fits"], ["Choose your rows", "#/home?v=rows"]],
   movies: [["For you", "#/movies"], ["All movies", "#/grid/movies?anime=hide&title=All%20movies", true], ["Collections", "#/grid/movies?type=BoxSet&title=Collections", true], ["Genres", "#/browse/movies/genres", true], ["Famous lists", "#/famous/movies", true], ["My List", "#/grid/movies?mine=1&title=My%20List"]],
   shows: [["For you", "#/shows"], ["All shows", "#/grid/shows?anime=hide&title=All%20shows", true], ["Genres", "#/browse/shows/genres", true], ["Famous lists", "#/famous/shows", true], ["My List", "#/grid/shows?mine=1&title=My%20List"]],
   anime: [["For you", "#/anime"], ["Shows", "#/grid/shows?anime=only&title=Anime%20shows", true], ["Movies", "#/grid/movies?anime=only&title=Anime%20movies", true], ["Genres and tags", "#/browse/anime/genres", true], ["My List", "#/grid/shows?mine=1&anime=only&title=My%20List"]],
@@ -2074,6 +2084,16 @@ B.pageTabs = (hash) => {
 B.scoreKey = (label) => {
   const l = String(label || "").toLowerCase();
   return l === "imdb" ? "imdb" : /rotten|critics/.test(l) ? "rt" : /metacritic/.test(l) ? "mc" : l === "anilist" ? "al" : /^mal$|myanimelist/.test(l) ? "mal" : /tmdb|users|audience|goodreads|open library/.test(l) ? "user" : "";
+};
+// "IMDb 7.8": the one score that is said beside a title's facts
+B.oneScore = (it) => (B.me && B.me.kids ? "" : it.CommunityRating ? `IMDb ${(+it.CommunityRating).toFixed(1)}` : it.CriticRating ? `Rotten Tomatoes ${Math.round(it.CriticRating)}%` : "");
+// It takes the place of the score that stands there (a show's on its episode, MyAnimeList's on anime)
+B.putOneScore = (scope, words) => {
+  const meta = scope && scope.querySelector(".meta");
+  if (!meta || !words) return;
+  let s = meta.querySelector("[data-one]");
+  if (!s) { s = document.createElement("span"); s.dataset.one = "1"; meta.appendChild(s); }
+  s.textContent = words;
 };
 B.scores = (it) => {
   const out = [];

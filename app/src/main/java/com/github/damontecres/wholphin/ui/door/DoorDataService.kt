@@ -50,6 +50,12 @@ data class LikeRow(
     val items: List<BaseItem>,
 )
 
+/** A title in Picked for tonight, and why it is there: "Because you watched The Quiet Coast" */
+data class Pick(
+    val item: BaseItem,
+    val why: String,
+)
+
 /** A show in Airing this season, and its next episode when Sonarr (or Harbor) knows the day */
 data class AiringShow(
     val show: BaseItem,
@@ -456,7 +462,29 @@ class DoorDataService
             type: BaseItemKind,
             exclude: Set<UUID>,
             within: ((UUID) -> Boolean)? = null,
+        ): LikeRow? = firstLike(userId, type, exclude, within, lovedOf(userId, type, within))
+
+        /** The first of [sources] with enough titles like it */
+        private suspend fun firstLike(
+            userId: UUID,
+            type: BaseItemKind,
+            exclude: Set<UUID>,
+            within: ((UUID) -> Boolean)?,
+            sources: List<Pair<UUID, String>>,
         ): LikeRow? {
+            for ((id, name) in sources) {
+                val similar = unfinishedLike(userId, id, type, exclude, within)
+                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
+            }
+            return null
+        }
+
+        /** Titles this person loves, in a new order every time, with their names */
+        private suspend fun lovedOf(
+            userId: UUID,
+            type: BaseItemKind,
+            within: ((UUID) -> Boolean)?,
+        ): List<Pair<UUID, String>> {
             val favourites =
                 safe {
                     api.itemsApi
@@ -482,18 +510,12 @@ class DoorDataService
                         .mapNotNull { it.toUUIDOrNull() }
                         .takeLast(LOVED_ASKED),
                 )
-            val sources =
-                (favourites.filter { it.userData?.likes == true } + marked.map { it.data })
-                    .filter { it.type == type && (within == null || within(it.id)) }
-                    .distinctBy { it.id }
-                    .mapNotNull { dto -> dto.name?.let { dto.id to it } }
-                    .shuffled()
-                    .take(BECAUSE_TRIES)
-            for ((id, name) in sources) {
-                val similar = unfinishedLike(userId, id, type, exclude, within)
-                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
-            }
-            return null
+            return (favourites.filter { it.userData?.likes == true } + marked.map { it.data })
+                .filter { it.type == type && (within == null || within(it.id)) }
+                .distinctBy { it.id }
+                .mapNotNull { dto -> dto.name?.let { dto.id to it } }
+                .shuffled()
+                .take(BECAUSE_TRIES)
         }
 
         /**
@@ -506,7 +528,15 @@ class DoorDataService
             exclude: Set<UUID>,
             /** Glowfin: only titles that pass this (anime only on Anime, no anime on Movies and Shows) */
             within: ((UUID) -> Boolean)? = null,
-        ): LikeRow? {
+        ): LikeRow? = firstLike(userId, type, exclude, within, watchedLately(userId, type, exclude, within))
+
+        /** The last titles of this kind watched, the latest first, with their names */
+        private suspend fun watchedLately(
+            userId: UUID,
+            type: BaseItemKind,
+            exclude: Set<UUID>,
+            within: ((UUID) -> Boolean)?,
+        ): List<Pair<UUID, String>> {
             val watchType = if (type == BaseItemKind.SERIES) BaseItemKind.EPISODE else BaseItemKind.MOVIE
             val played =
                 safe {
@@ -525,22 +555,71 @@ class DoorDataService
                             ),
                         ).content.items
                 }
-            val sources =
-                played
-                    .mapNotNull { dto ->
-                        if (watchType == BaseItemKind.EPISODE) {
-                            dto.seriesId?.let { id -> dto.seriesName?.let { id to it } }
-                        } else {
-                            dto.name?.let { dto.id to it }
-                        }
-                    }.distinctBy { it.first }
-                    .filter { it.first !in exclude && (within == null || within(it.first)) }
-                    .take(BECAUSE_TRIES)
-            for ((id, name) in sources) {
-                val similar = unfinishedLike(userId, id, type, exclude, within)
-                if (similar.size >= BECAUSE_MIN) return LikeRow(id, name, similar)
+            return played
+                .mapNotNull { dto ->
+                    if (watchType == BaseItemKind.EPISODE) {
+                        dto.seriesId?.let { id -> dto.seriesName?.let { id to it } }
+                    } else {
+                        dto.name?.let { dto.id to it }
+                    }
+                }.distinctBy { it.first }
+                .filter { it.first !in exclude && (within == null || within(it.first)) }
+                .take(BECAUSE_TRIES)
+        }
+
+        /**
+         * Picked for tonight on Home (Ben 2026-12-28): one row in place of a row for each title you watched. The best
+         * matches of the last movies and shows you watched, and of something you love, take turns ([Picks.mix]).
+         */
+        suspend fun picked(
+            userId: UUID,
+            exclude: Set<UUID>,
+        ): List<Pick> =
+            coroutineScope {
+                val kinds = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+                val watched =
+                    kinds
+                        .map { type ->
+                            async { watchedLately(userId, type, exclude, null).map { type to it } }
+                        }.map { it.await() }
+                val loved = kinds.map { type -> async { lovedOf(userId, type, null).take(1).map { type to it } } }.map { it.await() }
+
+                fun like(
+                    from: List<Pair<BaseItemKind, Pair<UUID, String>>>,
+                    words: String,
+                ) = from.map { (type, title) ->
+                    async {
+                        unfinishedLike(
+                            userId,
+                            title.first,
+                            type,
+                            exclude,
+                        ).filter { !it.started }.map { Pick(it, "$words ${title.second}") }
+                    }
+                }
+                // (the latest movie, the latest show, the movie before it...)
+                val turns = (0 until PICK_FROM).flatMap { i -> watched.mapNotNull { it.getOrNull(i) } }
+                val lists = like(turns, "Because you watched") + like(loved.flatten(), "Because you loved")
+                Picks.mix(lists.map { it.await() }, (watched.flatten() + loved.flatten()).mapTo(HashSet()) { it.second.first })
             }
-            return null
+
+        /**
+         * The show finished in the last week, and the closest one to it, for its place in Keep watching (Ben 2026-12-28).
+         * It is only ever that one: started, seen or not for you, and the place is gone.
+         */
+        suspend fun afterShow(
+            userId: UUID,
+            lastWatched: Map<UUID, LocalDateTime>,
+            dislikes: Set<UUID>,
+        ): AfterShow? {
+            val since = LocalDateTime.now().minusDays(AFTER_DAYS)
+            val lately = lastWatched.filterValues { it.isAfter(since) }.entries.sortedByDescending { it.value }
+            val shows = byIds(userId, lately.take(AFTER_LOOK).map { it.key })
+            val done = shows.firstOrNull { it.played } ?: return null
+            val pick = similarTo(userId, done.id).firstOrNull { it.type == BaseItemKind.SERIES } ?: return null
+            val now = byIds(userId, listOf(pick.id)).firstOrNull() ?: return null
+            if (now.started || now.id in dislikes || now.id in lastWatched) return null
+            return AfterShow(done.name.orEmpty(), lastWatched.getValue(done.id), now)
         }
 
         /** Glowfin "Continue watching" for shows: only episodes you're partway through, one per show */
@@ -1543,6 +1622,13 @@ class DoorDataService
             /** How long a big grid's list is shown from memory before it must be asked for again */
             private const val KEEP_MS = 10 * 60_000L
             private const val BECAUSE_TRIES = 4
+
+            /** Picked for tonight goes by this many of the last movies and as many shows */
+            private const val PICK_FROM = 3
+
+            /** How long the closest show stands in a finished show's place, and how many shows are looked at */
+            private const val AFTER_DAYS = 7L
+            private const val AFTER_LOOK = 8
 
             /** The newest titles they love, looked up for the row */
             private const val LOVED_ASKED = 40

@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -712,8 +713,10 @@ internal fun DoorRow(
     dim: (() -> Boolean)? = null,
     /** How much darker those rows get, 0 to 1 */
     dimBy: Float = DIM_POSTERS,
-    /** Finish B4: how wide a Keep watching or Up next card is here (the TV's size unless the page says) */
-    wideWidth: Dp = WIDE_CARD_WIDTH,
+    /** How wide a Keep watching or Up next card is here (the TV's size unless the page says) */
+    wideWidth: Dp = KEEP_CARD_WIDTH,
+    /** The space between two covers (Home on a TV has a little more, for the lift of the lit one) */
+    gap: Dp = COVER_GAP,
 ) {
     val isTv = rememberIsTv()
     // Easier to use 25 (Ben 2026-12-26): the title's own page knows this row, for its Next and Previous
@@ -721,7 +724,6 @@ internal fun DoorRow(
         if (isTv) TitleTrail.from(row.items, item)
         onClick(item)
     }
-    val wideHeight = if (wideWidth == WIDE_CARD_WIDTH) WIDE_CARD_HEIGHT else wideWidth * WIDE_RATIO
     val listState =
         rememberLazyListState(
             // The next few posters along the row are built (and their pictures asked for) before you reach them
@@ -817,8 +819,8 @@ internal fun DoorRow(
         // already between rows (the row still reports its old height), so no row moved.
         val stripes = !showName
         val room = if (stripes) FocusStripesRoom else 0.dp
-        // Finish W1 + B4 (Ben 2026-12-15): Keep watching and Up next are wide cards with the show's wallpaper, on TV
-        // and on phones and tablets (both pass showName = false); Kids keeps its tall covers
+        // Keep watching and Up next are cards with words ([KeepCard]) on TV, phones and tablets (they pass
+        // showName = false); Kids keeps its tall covers
         val wide = !showName && !KidsLook.on && row.style == DoorRowStyle.POSTERS && row.key in WIDE_ROWS
         LazyRow(
             state = listState,
@@ -841,7 +843,7 @@ internal fun DoorRow(
                         },
                     ),
             // Glowfin T1: each Top 10 number has its own box beside its poster, so the posters keep a gap too
-            horizontalArrangement = Arrangement.spacedBy(if (row.style == DoorRowStyle.TOP10) 14.dp else COVER_GAP),
+            horizontalArrangement = Arrangement.spacedBy(if (row.style == DoorRowStyle.TOP10 || wide) maxOf(gap, 14.dp) else gap),
         ) {
             if (row.style == DoorRowStyle.DISCOVER) {
                 itemsIndexed(row.discover, key = { _, it -> "d-${it.type}-${it.id}" }) { index, item ->
@@ -870,7 +872,7 @@ internal fun DoorRow(
                         Modifier.rowSpot(spot, index)
                     }
                 if (wide) {
-                    DoorWideCard(
+                    KeepCard(
                         item = item,
                         onClick = {
                             holidayPick(row, item)
@@ -881,10 +883,7 @@ internal fun DoorRow(
                             lastLit = item.id.toString()
                             onFocus(index, item)
                         },
-                        modifier = mod,
-                        stripes = stripes,
-                        width = wideWidth,
-                        height = wideHeight,
+                        modifier = mod.width(wideWidth),
                         note = row.chips[item.id.toString()],
                     )
                 } else if (row.style == DoorRowStyle.TOP10) {
@@ -903,6 +902,7 @@ internal fun DoorRow(
                         },
                         modifier = mod,
                         stripes = stripes,
+                        tick = !isTv,
                     )
                 } else {
                     // (worked out once per poster, not on every redraw of the row)
@@ -933,6 +933,7 @@ internal fun DoorRow(
                             modifier = mod,
                             stripes = stripes,
                             dateChip = dateChip,
+                            tick = !isTv,
                         )
                     }
                     // Coming up and Airing this season: the day it comes stands over the cover, on one line that goes
@@ -950,7 +951,7 @@ internal fun DoorRow(
             if (row.seeAll) {
                 item(key = "see-all") {
                     // (in a wide row the tile is as tall as the wide cards, so the row keeps one height)
-                    SeeAllTile(width = if (wide) wideHeight * POSTER_RATIO else posterWidth, onClick = onSeeAll)
+                    SeeAllTile(width = if (wide) KEEP_CARD_HEIGHT * POSTER_RATIO else posterWidth, onClick = onSeeAll)
                 }
             }
         }
@@ -1034,10 +1035,16 @@ internal fun PhoneDoor(
     // New UI 1 (Ben 2026-12-21): a tap opens the title right under its row. Another tap on it, Close or Back shuts it.
     var opened by viewModel.opened
     BackHandler(enabled = opened != null) { opened = null }
+    val density = LocalDensity.current
+    // Phones held upright: Keep watching is cards under each other with their own Play (Ben 2026-12-28)
+    val config = LocalConfiguration.current
+    val stacked = !easy && !KidsLook.on && greeting == null && config.screenWidthDp < STACKED_UP_TO
     val openAt = opened?.let { at -> state.entries().indexOfFirst { it.key == at.row } } ?: -1
     LaunchedEffect(opened) {
-        // The row goes to the top, so the panel under it has the screen
-        if (openAt >= 0) columnState.animateScrollToItem(openAt)
+        // The row goes to the top, so the panel under it has the screen (of cards under each other, the one you tapped)
+        val row = opened?.row?.takeIf { stacked && it in WIDE_ROWS }?.let { key -> state.rows.firstOrNull { it.key == key } }
+        val card = row?.items?.indexOfFirst { it.id == opened?.id }?.coerceAtLeast(0) ?: 0
+        if (openAt >= 0) columnState.animateScrollToItem(openAt, with(density) { stackedAbove(card).roundToPx() })
     }
     LaunchedEffect(Unit) { snapshotFlow { columnState.firstVisibleItemIndex == 0 }.collect { frame.atTop = it } }
     frame.toTop = { scope.launch { columnState.animateScrollToItem(0) } }
@@ -1075,6 +1082,19 @@ internal fun PhoneDoor(
                             WaitingRow(posterWidth = posterWidth, showName = false, side = PHONE_SIDE)
                             return@item
                         }
+                        if (stacked && row.key in WIDE_ROWS) {
+                            PhoneStack(
+                                row = row,
+                                opened = opened?.takeIf { it.row == row.key }?.id,
+                                onTap = { item ->
+                                    val at = OpenedCard(row.key, item.id)
+                                    if (item.opensInPlace()) opened = if (opened == at) null else at else onClick(item)
+                                },
+                                onPlay = { onOpen(Destination.Playback(it)) },
+                                under = { card -> OpenedUnder(card, row.key, viewModel) { opened = null } },
+                            )
+                            return@item
+                        }
                         Column {
                             DoorRow(
                                 row = row,
@@ -1099,32 +1119,43 @@ internal fun PhoneDoor(
                                 wideWidth = wideWidth,
                             )
                             val card = opened?.takeIf { it.row == row.key }?.let { at -> row.items.firstOrNull { it.id == at.id } }
-                            AnimatedVisibility(
-                                visible = card != null,
-                                enter = expandVertically(BenflixMotion.enter()) + fadeIn(BenflixMotion.enter()),
-                                exit = shrinkVertically(BenflixMotion.exit()) + fadeOut(BenflixMotion.exit()),
-                            ) {
-                                // (the last title keeps showing while the panel closes)
-                                val last = remember { mutableStateOf(card) }
-                                if (card != null) last.value = card
-                                val showing = last.value ?: return@AnimatedVisibility
-                                val model: TitleOpenViewModel = hiltViewModel(key = "open-${viewModel.pageKey}")
-                                val story: StoryViewModel = hiltViewModel(key = "open-story-${viewModel.pageKey}")
-                                OpenTitlePanel(
-                                    card = showing,
-                                    pinned = row.key == DoorViewModel.HOLIDAY && showing.type == BaseItemKind.EPISODE,
-                                    model = model,
-                                    story = story,
-                                    side = PHONE_SIDE,
-                                    onClose = { opened = null },
-                                    modifier = Modifier.padding(top = 14.dp),
-                                )
-                            }
+                            OpenedUnder(card, row.key, viewModel) { opened = null }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** The title you tapped, open right under its row or card */
+@Composable
+private fun OpenedUnder(
+    card: BaseItem?,
+    row: String,
+    viewModel: DoorViewModel,
+    onClose: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = card != null,
+        enter = expandVertically(BenflixMotion.enter()) + fadeIn(BenflixMotion.enter()),
+        exit = shrinkVertically(BenflixMotion.exit()) + fadeOut(BenflixMotion.exit()),
+    ) {
+        // (the last title keeps showing while the panel closes)
+        val last = remember { mutableStateOf(card) }
+        if (card != null) last.value = card
+        val showing = last.value ?: return@AnimatedVisibility
+        val model: TitleOpenViewModel = hiltViewModel(key = "open-${viewModel.pageKey}")
+        val story: StoryViewModel = hiltViewModel(key = "open-story-${viewModel.pageKey}")
+        OpenTitlePanel(
+            card = showing,
+            pinned = row == DoorViewModel.HOLIDAY && showing.type == BaseItemKind.EPISODE,
+            model = model,
+            story = story,
+            side = PHONE_SIDE,
+            onClose = onClose,
+            modifier = Modifier.padding(top = 14.dp),
+        )
     }
 }
 
@@ -1181,12 +1212,14 @@ private const val TOP_SHARE = 0.52f
 /** Calm H7 + H14: the facts, story and picture wait this long after you stop, then change together */
 private const val REST_DELAY_MS = 350L
 
-/** Finish B4: a wide card's shape, how much of a phone's width one takes, and the widest it gets on a tablet */
-private const val WIDE_RATIO = 9f / 16f
+/** Finish B4: how much of a phone's width a card takes, and the widest it gets on a tablet */
 private const val PHONE_WIDE_ACROSS = .74f
 private val PHONE_WIDE_MOST = 300.dp
 
-/** Finish W1: the rows that are wide cards */
+/** Screens narrower than this have Keep watching as cards under each other */
+private const val STACKED_UP_TO = 600
+
+/** The rows of cards that say where you are */
 private val WIDE_ROWS = setOf(DoorViewModel.KEEP, DoorViewModel.NEW_EPISODES, DoorViewModel.NEXT_UP)
 
 /** The space between two covers in a row */

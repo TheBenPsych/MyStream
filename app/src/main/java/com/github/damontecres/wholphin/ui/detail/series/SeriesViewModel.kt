@@ -803,7 +803,7 @@ class SeriesViewModel
         fun startFrom(episode: BaseItemDto) {
             if (nextUpChecked || episode.seriesId != seriesId) return
             nextUpReady = episode
-            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
+            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label, nextUp = episode) } }
         }
 
         /**
@@ -814,7 +814,7 @@ class SeriesViewModel
             if (episode.seriesId != seriesId) return
             pinnedEpisode = episode
             nextUpReady = episode
-            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label) } }
+            ClickedEpisode.playLabel(episode)?.let { label -> _state.update { it.copy(nextUpLabel = label, nextUp = episode) } }
             val series = state.value.series.successValue
             if (nextUpChecked && series != null) {
                 viewModelScope.launchIO { prepareNextUp(episode, series.data) }
@@ -828,7 +828,7 @@ class SeriesViewModel
         ) {
             nextUpReady = episode
             // Benflix look A: the show page's Play button names the episode ("Resume S2 · E4", "Play Mugen Train")
-            _state.update { it.copy(nextUpLabel = ClickedEpisode.playLabel(episode)) }
+            _state.update { it.copy(nextUpLabel = ClickedEpisode.playLabel(episode), nextUp = episode) }
             val full =
                 try {
                     api.userLibraryApi.getItem(episode.id).content
@@ -1272,4 +1272,6 @@ data class SeriesState(
     val isAdmin: Boolean = false,
     /** Benflix look A: "Resume S2 · E4" on the show page's Play button */
     val nextUpLabel: String? = null,
+    /** The episode Play starts, for the big line at the top ("22 minutes left") */
+    val nextUp: BaseItemDto? = null,
 )

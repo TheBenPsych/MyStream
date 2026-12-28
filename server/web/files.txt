@@ -57,6 +57,7 @@ js/signin.js
 js/welcome.js
 js/start.js
 js/title.js
+js/topline.js
 manifest.webmanifest
 reader.html
 sounds/game_boost.wav

@@ -61,10 +61,32 @@ class TestTonight {
         )
         val dandadan = rows[1].items[0].id.toString()
         assertEquals("S2 · E4 · Today", rows[1].chips[dandadan])
-        assertEquals("S2 · E4 · arrived today", rows[1].notes[dandadan])
         assertEquals("You asked", rows[2].chips[asked.id.toString()])
         assertEquals("Tomorrow", rows[3].days[soon.show.id.toString()])
-        assertEquals("Season 2, episode 2 · Tomorrow", rows[3].notes[soon.show.id.toString()])
+        assertEquals("It's here. You asked for it.", rows[2].notes[asked.id.toString()])
+        assertEquals("It came today.", rows[2].notes[rows[2].items[1].id.toString()])
+        assertEquals("The next episode comes tomorrow.", rows[3].notes[soon.show.id.toString()])
+    }
+
+    @Test
+    fun `the closest show takes the place of the one you finished`() {
+        val pick = item("Low Water", BaseItemKind.SERIES)
+        val older = episode("Severance")
+        val after = AfterShow("Night Ferry", today.atTime(9, 0), pick)
+        val keep =
+            Tonight
+                .rows(
+                    partWay = emptyList(),
+                    nextUp = listOf(older),
+                    newest = listOf(pick),
+                    asked = emptySet(),
+                    soon = emptyList(),
+                    today = today,
+                    after = after,
+                ).first()
+        assertEquals("Keep watching" to setOf("Low Water", "Severance"), keep.title to keep.items.map { it.title }.toSet())
+        assertEquals("After Night Ferry", keep.chips[pick.id.toString()])
+        assertEquals("You finished Night Ferry. This one comes closest.", keep.notes[pick.id.toString()])
     }
 
     @Test
@@ -113,7 +135,6 @@ class TestTonight {
             rows.shape(),
         )
         assertEquals(listOf("S2 · E4 · Yesterday", "S2 · E4 · Wednesday"), rows[1].items.map { rows[1].chips[it.id.toString()] })
-        assertEquals("S2 · E4 · arrived Wednesday", rows[1].notes[rows[1].items[1].id.toString()])
     }
 
     @Test

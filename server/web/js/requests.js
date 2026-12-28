@@ -1541,7 +1541,9 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   B.animeIdAsked = B.animeIdAsked || new Set();
   const idMap = B.animeIdMap, idAsked = B.animeIdAsked;
   const malOf = (c) => c.idMal || (c.id < 0 ? -c.id : null);
-  const mapIds = async (cards) => {
+  // One at a time: a row whose anime another row is already asking about waits for that answer too
+  const mapIds = (cards) => (B.animeIdLine = (B.animeIdLine || Promise.resolve()).then(() => askIds(cards)).catch(() => null));
+  const askIds = async (cards) => {
     const al = [...new Set(cards.map((c) => c.id).filter((i) => i > 0 && !idAsked.has("al:" + i)))];
     const mal = [...new Set(cards.map(malOf).filter((i) => i > 0 && !idAsked.has("mal:" + i)))];
     al.forEach((i) => idAsked.add("al:" + i)); mal.forEach((i) => idAsked.add("mal:" + i));

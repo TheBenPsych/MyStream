@@ -47,26 +47,25 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrItemType
+import com.github.damontecres.wholphin.services.AnimeSubDub
 import com.github.damontecres.wholphin.services.LiteMode
 import com.github.damontecres.wholphin.ui.components.rankedLead
+import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.door.DoorEntry
 import com.github.damontecres.wholphin.ui.door.DoorFrameState
 import com.github.damontecres.wholphin.ui.door.DoorPageState
 import com.github.damontecres.wholphin.ui.door.DoorRow
 import com.github.damontecres.wholphin.ui.door.DoorRowData
 import com.github.damontecres.wholphin.ui.door.DoorRowStyle
-import com.github.damontecres.wholphin.ui.door.DoorScoreIcons
 import com.github.damontecres.wholphin.ui.door.DoorViewModel
 import com.github.damontecres.wholphin.ui.door.LEFT_WORDS
 import com.github.damontecres.wholphin.ui.door.POSTER_RATIO
 import com.github.damontecres.wholphin.ui.door.PrefetchEpisodeArtWidths
+import com.github.damontecres.wholphin.ui.door.TopLine
 import com.github.damontecres.wholphin.ui.door.TopWaiting
 import com.github.damontecres.wholphin.ui.door.WaitingRow
-import com.github.damontecres.wholphin.ui.door.doorFacts
-import com.github.damontecres.wholphin.ui.door.doorTag
-import com.github.damontecres.wholphin.ui.door.doorTimeLeft
 import com.github.damontecres.wholphin.ui.door.entries
-import com.github.damontecres.wholphin.ui.formatTime
+import com.github.damontecres.wholphin.ui.door.rememberSeriesOf
 import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
@@ -77,7 +76,6 @@ import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.LazyColumn
-import com.github.damontecres.wholphin.ui.util.LocalClock
 import com.github.damontecres.wholphin.ui.util.ScrollSlideSpec
 import com.github.damontecres.wholphin.ui.util.onFirstUserMove
 import com.github.damontecres.wholphin.ui.util.rememberCoverRowSpec
@@ -86,7 +84,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.extensions.ticks
 
 /**
  * Light Trails, part 1 (Ben approved 2026-12-23): Home on a TV. The words about the cover you're on stand at the top
@@ -232,12 +229,7 @@ internal fun LightHome(
         val bar = LocalTopBarOverlap.current.coerceAtLeast(BAR_LEAST)
         val density = LocalDensity.current
 
-        val notes: (BaseItem) -> String? = { item ->
-            state.rows
-                .firstOrNull { it.key == (litRow.value ?: firstKey) }
-                ?.notes
-                ?.get(item.id.toString())
-        }
+        val rowOn: () -> DoorRowData? = { state.rows.firstOrNull { it.key == (litRow.value ?: firstKey) } }
 
         Box(Modifier.fillMaxWidth().height(top)) {
             HomePicture(
@@ -251,7 +243,7 @@ internal fun LightHome(
                 rested = rested,
                 asked = asked,
                 first = firstItem,
-                notes = notes,
+                row = rowOn,
                 modifier = Modifier.padding(start = SIDE, top = bar).width(words),
             )
         }
@@ -274,16 +266,16 @@ internal fun LightHome(
                     val row = (entry as? DoorEntry.Real)?.row
                     item(key = entry.key) {
                         if (row == null) {
-                            WaitingRow(posterWidth = LIGHT_COVER, showName = false)
+                            WaitingRow(posterWidth = HOME_COVER, showName = false)
                             return@item
                         }
                         // A Top 10 cover has its number to its left, so it rests further in
-                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, LIGHT_COVER / POSTER_RATIO) else SIDE
+                        val lead = if (row.style == DoorRowStyle.TOP10) rankedLead(SIDE, HOME_COVER / POSTER_RATIO) else SIDE
                         CompositionLocalProvider(LocalBringIntoViewSpec provides rememberCoverRowSpec(defaultSpec, lead)) {
                             DoorRow(
                                 row = row,
-                                posterWidth = LIGHT_COVER,
-                                wideWidth = WIDE_COVER,
+                                posterWidth = HOME_COVER,
+                                gap = HOME_GAP,
                                 showName = false,
                                 onOpen = { viewModel.navigationManager.navigateTo(it) },
                                 startIndex = if (row.key == targetRow) targetIndex else 0,
@@ -329,28 +321,24 @@ internal class HomeRowSpec(
     ): Float = offset - place() + (under?.let { (size + it - containerSize).coerceAtLeast(0f) } ?: 0f)
 }
 
-/** Name, facts and scores on one line, where you are, and three lines of the story */
+/** The sentence, the name, the facts and the story of the cover you're on */
 @Composable
 private fun HomeWords(
     focused: State<BaseItem?>,
     rested: State<BaseItem?>,
     asked: State<DiscoverItem?>,
     first: BaseItem?,
-    notes: (BaseItem) -> String?,
+    row: () -> DoorRowData?,
     modifier: Modifier,
 ) {
     val ask = asked.value
     if (ask != null) {
         val kind = if (ask.type == SeerrItemType.TV) "Show" else "Movie"
-        TopWords(
+        BigWords(
+            line = if (ask.jellyfinItemId == null) "Not here yet. You can ask." else null,
             name = ask.title.orEmpty(),
-            facts =
-                listOfNotNull(
-                    ask.releaseDate?.year?.toString(),
-                    kind,
-                ).joinToString(" · "),
+            facts = listOfNotNull(kind, ask.releaseDate?.year?.toString()).joinToString(" · "),
             story = ask.overview,
-            note = { if (ask.jellyfinItemId == null) NoteLine("Not on Glowfin yet") },
             modifier = modifier,
         )
         return
@@ -360,18 +348,44 @@ private fun HomeWords(
         TopWaiting(modifier)
         return
     }
-    TopWords(
+    val here = row()
+    // (Kids gets the name alone: no clock times to work out)
+    val kids = KidsLook.on
+    val line = rememberSaidNow(item, here, kids) { today, at -> if (kids) null else rowLine(item, here, today, at) }
+    val facts = remember(item, AnimeSubDub.items) { homeFacts(item) }
+    // (the score is looked up, so it comes with the picture, once you stop; it is the last fact, so nothing moves)
+    val score = if (!kids && (rested.value ?: first)?.id == item.id) restedScore(item) else null
+    BigWords(
+        line = line,
         name = item.title.orEmpty(),
-        facts = remember(item) { doorFacts(item) },
+        facts = listOfNotNull(facts.ifEmpty { null }, score).joinToString(" · "),
         story = item.data.overview,
-        // (the scores are looked up, so they come with the picture, once you stop; nothing after them moves. Kids has none)
-        scores = { if (!KidsLook.on && (rested.value ?: first)?.id == item.id) DoorScoreIcons(item = item) },
-        note = { HomeNote(item, notes(item)) },
         modifier = modifier,
     )
 }
 
-/** The words at the top left of Home, Movies, Shows, Anime and Requests */
+@Composable
+private fun restedScore(item: BaseItem): String? {
+    val scored = if (item.type == BaseItemKind.EPISODE) rememberSeriesOf(item) else item
+    return scored?.let { rememberScoreParts(it) }?.oneScore()
+}
+
+/** The big line for a title in a row: what the row knows about it, or else what there is to say about any title */
+internal fun rowLine(
+    item: BaseItem,
+    row: DoorRowData?,
+    today: java.time.LocalDate,
+    at: (Long) -> String,
+): String? {
+    val id = item.id.toString()
+    val place = row?.takeIf { it.style == DoorRowStyle.TOP10 }?.items?.indexOfFirst { it.id == item.id } ?: -1
+    return row?.notes?.get(id)
+        ?: "Number ${place + 1} this week.".takeIf { place >= 0 }
+        ?: TopLine.released(row?.dates?.get(id), today)
+        ?: TopLine.about(item, today, at, next = row?.key == DoorViewModel.KEEP || row?.key == DoorViewModel.NEXT_UP)
+}
+
+/** The words at the top left of Requests and Books */
 @Composable
 internal fun TopWords(
     name: String,
@@ -422,70 +436,6 @@ internal fun TopWords(
                 modifier = Modifier.padding(top = 8.dp).widthIn(max = STORY_WIDTH),
             )
         }
-    }
-}
-
-/** "S2 E4 · 31 min left · ends at 8:51 PM", "New movie", "Season 2, episode 2 · Tomorrow" */
-@Composable
-private fun HomeNote(
-    item: BaseItem,
-    note: String?,
-) {
-    NoteLine(note ?: homeNoteNow(item) ?: return)
-}
-
-@Composable
-private fun NoteLine(words: String) {
-    Text(
-        text = words,
-        color = Glowfin.Aqua,
-        fontSize = BenflixType.body,
-        fontWeight = FontWeight.Medium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-}
-
-/** [homeNote] by the clock on the wall (made again when its minute changes, not every two seconds) */
-@Composable
-private fun homeNoteNow(item: BaseItem): String? {
-    val context = LocalContext.current
-    val minute = LocalClock.current.timeString.value
-    return remember(item, minute) {
-        homeNote(item) { minutes ->
-            formatTime(
-                context,
-                java.time.LocalTime
-                    .now()
-                    .plusMinutes(minutes),
-            )
-        }
-    }
-}
-
-/** Where you are in a title, or null when there is nothing to say. [at] words the time so many minutes from now. */
-internal fun homeNote(
-    item: BaseItem,
-    at: (Long) -> String,
-): String? {
-    val d = item.data
-    val episode = item.type == BaseItemKind.EPISODE
-    val where =
-        if (episode) {
-            listOfNotNull(d.parentIndexNumber?.let { "S$it" }, d.indexNumber?.let { "E$it" })
-                .joinToString(" ")
-                .takeIf { it.isNotEmpty() }
-        } else {
-            null
-        }
-    val total = d.runTimeTicks?.ticks
-    val left = total?.let { (it - item.playbackPosition).inWholeMinutes }?.takeIf { it > 0 }
-    val started = item.playbackPosition.inWholeSeconds > 0
-    return when {
-        started && left != null -> listOfNotNull(where, doorTimeLeft(item), "ends at ${at(left)}").joinToString(" · ")
-        episode && where != null -> listOfNotNull(where, d.name?.takeIf { it.isNotBlank() }).joinToString(" · ")
-        else -> doorTag(item)
     }
 }
 
@@ -554,6 +504,11 @@ private val CLOCK_ROOM = 176.dp
 /** The words stand level with the clock, which sits a little under the middle of the header */
 private val CLOCK_LINE = 12.dp
 
+/** A cover on Home, Movies, Shows and Anime, and the room for the lit one's lift */
+private val HOME_COVER = 95.dp
+private val HOME_GAP = 16.dp
+
+/** The covers and wide cards of Requests */
 internal val LIGHT_COVER = 104.dp
 internal val WIDE_COVER = 212.dp
 private val ROW_GAP = 14.dp
