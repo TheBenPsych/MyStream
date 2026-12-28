@@ -51,6 +51,9 @@ class HiddenRequests
         private var lists = Lists(null)
         private val tower = Mutex()
 
+        /** Changes for everyone that Tower is being told right now: key to title, or to [BACK] */
+        private val telling = HashMap<String, String>()
+
         private val _keys = MutableStateFlow<Set<String>>(emptySet())
 
         /** Hidden for whoever is signed in, the way Tower names them: "movie:603", and sets like "films:87359" */
@@ -134,7 +137,10 @@ class HiddenRequests
                 val mine = own.associateTo(LinkedHashMap()) { it.optString("key") to it.optString("title") }
                 synchronized(this) {
                     kept("waiting-$user").forEach { (key, what) -> if (what == BACK) mine.remove(key) else mine[key] = what }
-                    if (lists.user == user) put(Lists(user, mine, everyone.associate { it.optString("key") to it.optString("title") }))
+                    // (an answer from just before a change for everyone doesn't undo it on the page)
+                    val forAll = everyone.associateTo(LinkedHashMap()) { it.optString("key") to it.optString("title") }
+                    telling.forEach { (key, what) -> if (what == BACK) forAll.remove(key) else forAll[key] = what }
+                    if (lists.user == user) put(Lists(user, mine, forAll))
                 }
             }
 
@@ -181,9 +187,11 @@ class HiddenRequests
         ) {
             val user = user() ?: return
             if (lists.user != user) load()
+            val change = if (back) BACK else what.title
+            if (what.forEveryone) synchronized(this) { telling[what.key] = change }
             show(user, what, back)
             if (!what.forEveryone) {
-                wait(user, what.key, if (back) BACK else what.title)
+                wait(user, what.key, change)
                 scope.launchIO { tower.withLock { tellTower(user) } }
                 return
             }
@@ -201,7 +209,13 @@ class HiddenRequests
                             false
                         }
                     }
-                show(user, what, if (done) back else !back)
+                synchronized(this@HiddenRequests) {
+                    // (changed again in the meantime: that one says how it ends)
+                    if (telling[what.key] == change) {
+                        telling.remove(what.key)
+                        show(user, what, if (done) back else !back)
+                    }
+                }
                 showToast(
                     context,
                     when {
