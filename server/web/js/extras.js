@@ -262,6 +262,7 @@
   B.putAnimeScores = (scope, s) => {
     if (!scope || !s || (!s.al && !s.mal)) return;
     // Ben 2026-12-05: MyAnimeList first, then AniList
+    if (scope.querySelector(".hline, .tp-big")) return B.putOneScore(scope, s.mal ? `MAL ${s.mal}` : `AniList ${s.al}`);
     const html = [s.mal && `<span data-s="mal"><b>${esc(s.mal)}</b>MAL</span>`, s.al && `<span data-s="al"><b>${esc(s.al)}</b>AniList</span>`].filter(Boolean).join("");
     let line = scope.querySelector(".tp-scores");
     if (!line) {

@@ -3479,22 +3479,24 @@ html.calm:not(.kids) .top .place:not(.where) { color: var(--ink) !important; }
 /* B4: wide Keep watching and Up next cards (B.keepCard). The show's or film's background wallpaper with the name,
    the episode and the time left inside the card. With no wallpaper the cover sits on the left and a matching
    colour fills the rest. Kids keeps its tall covers. */
-.poster.kw { width: calc(var(--poster-w) * 1.92); background: none; }
-.poster.kw .im { aspect-ratio: 16/9; background: var(--pg3); }
-.poster.kw .kwcap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 34px 12px 11px; background: linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.55) 52%, rgba(0,0,0,0)); pointer-events: none; }
-.poster.kw .kwcap.wp { padding-bottom: 20px; }
-.poster.kw .kwcap .nm { font-size: var(--fs-3); font-weight: 600; line-height: 1.25; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.poster.kw .kwcap small { font-size: var(--fs-2); font-weight: 400; line-height: 1.3; color: rgba(255,255,255,.84); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.poster.kw .kwcap small .kwnew { color: var(--aqua); font-weight: 400; }
-.poster.kw .prog { left: 12px; right: 12px; bottom: 9px; }
-.poster.kw.nowall .im { background: linear-gradient(rgba(6,8,12,.5), rgba(6,8,12,.5)), var(--kwtiny, none) center/cover no-repeat, color-mix(in srgb, var(--door) 34%, #0b0f14); }
-.poster.kw.nowall .im > img.kwcover { inset: 0 auto 0 0; width: 37.5%; height: 100%; }
-.poster.kw.nowall .kwcap { left: 37.5%; top: 0; justify-content: center; padding: 12px 12px 20px; background: none; }
-.poster.kw.nowall .kwcap .nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.poster.kw.nowall .prog { left: calc(37.5% + 12px); }
+.poster.kw { display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 340px; height: 158px; padding: 12px 16px 12px 12px; border-radius: var(--r); background: rgba(255,255,255,.09); }
+.poster.kw .im { flex: none; width: 89px; height: 134px; aspect-ratio: auto; border-radius: var(--r-s); }
+.kwtx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kwtx .nm { font-size: var(--fs-4); font-weight: 500; line-height: 1.22; margin-bottom: 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kwtx small { color: var(--ink2); font-size: var(--fs-2); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kwbar { display: block; height: 4px; margin-top: 9px; border-radius: var(--r-pill); background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.kwbar i { display: block; height: 100%; background: var(--aqua); }
+.kwplay, .kwall { display: none; }
+/* The card you're on is white with dark words, like every lit thing on the TV */
+html:not(.touch) .poster.kw:focus-visible, html:not(.touch) .poster.kw:focus-visible small { background-color: #fff; color: #0b0f14; }
+.poster.kw:is(:hover, :focus-visible, :focus) .im { box-shadow: none !important; transform: none !important; }
+html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
+@media (hover: hover) { .poster.kw:hover, .poster.kw:hover small { background-color: #fff; color: #0b0f14; } .poster.kw:hover .kwbar i { background: #1f8f92; } }
 @media (max-width: 900px) {
   /* phone size: one and a bit across */
-  .poster.kw { width: min(74vw, 300px); }
+  .poster.kw { width: min(74vw, 300px); height: 104px; gap: 12px; padding: 9px 12px 9px 9px; }
+  .poster.kw .im { width: 57px; height: 86px; }
+  .kwtx .nm { font-size: var(--fs-3); }
 }
 
 /* B5: a soft colour behind the top words, taken from the picture of the title the mouse is on (the same tiny
@@ -4561,11 +4563,44 @@ body.nav-on .oneup { padding-left: calc(var(--nrail) + 32px); }
 @keyframes lightwipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .hfacts { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 .hfacts .meta, .hfacts .dt-icons { flex: none; margin: 0; }
-.hnote { margin: 0; color: var(--aqua); font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The big thin sentence at the top of Home and of a title's page, and the name under it (Ben 2026-12-28) */
+.hline { margin: 0; color: var(--ink); font-weight: 300; line-height: 1.2; text-wrap: balance; }
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) :is(.ghome, .tp-home) .hline { font-size: max(21px, calc(var(--u) * 24)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  html:not(.kids):not(.touch) .ghome .dt-name .t.named, html:not(.kids):not(.touch) .tp-home h1.t.named { font-size: max(21px, calc(var(--u) * 24)); }
+  /* Rows of covers here have a little more air, no frame around the lit one and no checkmarks (the top says Watched) */
+  html:not(.kids):not(.touch) .ghome .rows .strip:has(> .poster:not(.kw)) { column-gap: 18px; }
+  html:not(.kids):not(.touch) .ghome .rows .poster .tick { display: none; }
+  /* A movie's or show's own page: everything stands where it stands on Home */
+  html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) { --steps: 276; min-height: calc(var(--u) * 292 + 46px); }
+  .tp-home .tp-light .hlines { top: calc(var(--u) * 258); }
+  html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) .main { gap: 0; padding-top: calc(var(--htop) + 64px); }
+  html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) .main > :not(.tp-tabs) { max-width: calc(100% - (var(--u) * 276 - var(--htop)) * 1.8 - var(--u) * 16 - 20px); }
+  .tp-big { display: flex; flex-direction: column; gap: calc(var(--u) * 5); }
+  .tp-home h1.t { margin: 0; font-size: max(28px, calc(var(--u) * 34)); font-weight: 600; line-height: 1.12; letter-spacing: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tp-home .tp-big .meta { display: block; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tp-home .tp-big .meta span + span::before { content: "\00B7"; margin: 0 9px; }
+  html:not(.touch) .tp-home .tp-hero:has(.tp-light) .tp-say { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 2; padding: 0; color: rgba(255,255,255,.82); margin: 0; font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; }
+  html:not(.touch) .tp-home.tp-nosay .tp-hero:has(.tp-light) .tp-say { display: none; }
+  .tp-home .btns { margin-top: calc(var(--u) * 14); }
+  .tp-home.tp-words .btns { gap: 8px; margin-bottom: 8px; }
+  .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) { min-width: 0; padding: 0 15px; border-radius: var(--r-c); }
+  .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) > svg { display: none; }
+  .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) > span:not(.tp-left) { position: static; transform: none; color: inherit; font-size: var(--fs-3); }
+}
 /* A tall window has room for the story beside a title's picture (it is always under About too) */
 .tp-say { display: none; }
 @media (min-width: 761px) and (min-height: 860px) {
   html:not(.touch) .tp-hero:has(.tp-light) .tp-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; padding-right: 8%; color: var(--ink2); font-size: var(--fs-3); line-height: 1.45; }
+}
+/* Phones: Keep watching is cards under each other, as wide as the screen, each with its own Play button */
+@media (max-width: 600px) {
+  .rowx:has(.poster.kw) .strip { flex-direction: column; gap: 8px; overflow: visible; }
+  .rowx .strip > .poster.kw { width: 100%; }
+  .rowx:not(.kwopen) .strip > .poster.kw:nth-of-type(n + 4) { display: none; }
+  .kwplay { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #0b0f14; }
+  .kwplay svg { width: 18px; height: 18px; }
+  .kwall { display: inline-block; border: 0; background: none; font-family: inherit; cursor: pointer; }
 }
 html.touch :is(.hlines, .tp-light) { display: none; }
 @media (max-width: 760px) { .hlines, .tp-light { display: none; } }

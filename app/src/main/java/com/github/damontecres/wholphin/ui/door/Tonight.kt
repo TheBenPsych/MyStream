@@ -23,6 +23,13 @@ data class SoonShow(
     val day: LocalDate,
 )
 
+/** You finished the show called [name]: [pick] comes closest to it (Ben 2026-12-28) */
+data class AfterShow(
+    val name: String,
+    val finishedAt: LocalDateTime,
+    val pick: BaseItem,
+)
+
 internal object Tonight {
     private const val ARRIVED = 10
     private const val WEEK_DAYS = 7L
@@ -44,6 +51,8 @@ internal object Tonight {
         lastWatched: Map<UUID, LocalDateTime> = emptyMap(),
         /** Someone who switched New episodes for you off finds those episodes in Keep watching */
         withNewEpisodes: Boolean = true,
+        /** A show like the one just finished, in its place in Keep watching ([lastWatched] says when that was) */
+        after: AfterShow? = null,
     ): List<DoorRowData> {
         fun BaseItem.added(): LocalDate? = data.dateCreated?.toLocalDate()
 
@@ -53,7 +62,8 @@ internal object Tonight {
         val newEpisodes = newEpisodes(if (withNewEpisodes) next else emptyList(), today)
         val newIds = newEpisodes.items.mapTo(HashSet()) { it.id }
 
-        val watching = (resuming + next).mapTo(HashSet()) { it.titleId }
+        val following = after?.takeIf { it.pick.id !in resumingIds && next.none { n -> n.titleId == it.pick.id } }
+        val watching = (resuming + next + listOfNotNull(following?.pick)).mapTo(HashSet()) { it.titleId }
         val titles = newest.filter { it.titleId !in watching && !it.played }
         val todays = titles.filter { it.added() == today }
         val arrivedToday = todays.filter { it.id in asked } + todays.filter { it.id !in asked }
@@ -65,21 +75,27 @@ internal object Tonight {
         val keep =
             WatchingOrder.sort(
                 partWay = resuming,
-                nextUp = next.filter { it.id !in newIds },
-                lastWatched = lastWatched,
+                nextUp = next.filter { it.id !in newIds } + listOfNotNull(following?.pick),
+                lastWatched = if (following == null) lastWatched else lastWatched + (following.pick.id to following.finishedAt),
                 today = today,
             )
         val coming = soon.filter { it.show.id !in watching && it.show.id !in arrivedIds }.distinctBy { it.show.id }
 
         return listOf(
-            DoorRowData(DoorViewModel.KEEP, "Keep watching", keep),
+            DoorRowData(
+                key = DoorViewModel.KEEP,
+                title = "Keep watching",
+                items = keep,
+                chips = following?.let { mapOf(it.pick.id.toString() to "After ${it.name}") }.orEmpty(),
+                notes = following?.let { mapOf(it.pick.id.toString() to "You finished ${it.name}. This one comes closest.") }.orEmpty(),
+            ),
             newEpisodes,
             DoorRowData(
                 key = DoorViewModel.ARRIVED,
                 title = if (arrivedToday.isEmpty()) "Arrived this week" else "Arrived today",
                 items = arrived,
                 chips = arrived.filter { it.id in asked }.associate { it.id.toString() to "You asked" },
-                notes = arrived.associate { it.id.toString() to arrivedNote(it, it.id in asked) },
+                notes = arrived.associate { it.id.toString() to arrivedNote(it, it.id in asked, today) },
             ),
             DoorRowData(
                 key = DoorViewModel.COMING,
@@ -87,7 +103,7 @@ internal object Tonight {
                 items = coming.map { it.show },
                 days = coming.associate { it.show.id.toString() to dayWords(it.day, today) },
                 notes =
-                    coming.associate { it.show.id.toString() to soonNote(it, today) },
+                    coming.associate { it.show.id.toString() to TopLine.coming(it, today) },
             ),
         )
     }
@@ -117,13 +133,6 @@ internal object Tonight {
             title = "New episodes for you",
             items = items,
             chips = items.associate { it.id.toString() to line(it, day(it)) },
-            notes =
-                items.associate { item ->
-                    val day = day(item)
-                    // ("arrived today", but "arrived Sunday")
-                    val said = if (day == "Today" || day == "Yesterday") day.lowercase(Locale.US) else day
-                    item.id.toString() to line(item, "arrived $said")
-                },
         )
     }
 
@@ -138,20 +147,15 @@ internal object Tonight {
             else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US)
         }
 
-    /** "Season 2, episode 5 · Tomorrow" */
-    fun soonNote(
-        next: SoonShow,
-        today: LocalDate,
-    ): String = "Season ${next.season}, episode ${next.episode} · ${dayWords(next.day, today)}"
-
     private fun arrivedNote(
         item: BaseItem,
         asked: Boolean,
+        today: LocalDate,
     ): String =
-        when {
-            asked -> "You asked for this, and it's here"
-            item.type == BaseItemKind.SERIES -> "New show"
-            else -> "New movie"
+        if (asked) {
+            "It's here. You asked for it."
+        } else {
+            TopLine.came(item.data.dateCreated?.toLocalDate() ?: today, today)
         }
 
     /** "Today", "Tomorrow", "Sunday" within a week, else "January 9" */

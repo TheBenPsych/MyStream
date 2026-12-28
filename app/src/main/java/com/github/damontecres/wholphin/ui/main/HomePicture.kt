@@ -65,9 +65,12 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.TitleColors
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.jellyfin.sdk.model.api.ImageType
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -100,15 +103,46 @@ internal fun BoxScope.HomePicture(
     val title = item()
     val asked = ask()
     val images = LocalImageUrlService.current
+    val step = with(LocalDensity.current) { (1.dp * grow).toPx() }
+    // An episode has its show's picture (Ben 2026-12-28), the one its own page has, so OK leaves the picture where it is
+    val wide: (Int) -> String? = { tall ->
+        if (asked != null) asked.backDropUrl else title?.let { images.getItemImageUrl(it, ImageType.BACKDROP, fillHeight = tall) }
+    }
     LightPicture(
         // (nothing yet: the lines alone, until the first title is there)
         title = asked?.id ?: title?.id,
-        url = { tall -> if (asked != null) asked.backDropUrl else title?.let { titleArtUrl(images, it, tall) } },
+        url = { tall -> wide(tall) ?: if (asked != null) null else title?.let { titleArtUrl(images, it, tall) } },
         place = HOME_SIZE,
         grow = grow,
         intro = intro,
+        seen = remember(title?.id, asked?.id, step) { wide(askTall(HOME_SIZE, step)) },
     )
 }
+
+/**
+ * The picture that was on the page last, with its lines: a title's page opened from Home stands there with it at once,
+ * and so does Home when you come back (Ben 2026-12-28). One picture, already as small as it is shown.
+ */
+private class LastLook(
+    val look: HomeLook,
+    private val step: Float,
+    private val place: LightSize,
+) {
+    fun fits(
+        url: String,
+        step: Float,
+        place: LightSize,
+    ) = look.url == url && this.step == step && this.place.wide == place.wide && this.place.tall == place.tall
+}
+
+@Volatile
+private var lastLook: LastLook? = null
+
+/** How many pixels tall a picture is asked for */
+private fun askTall(
+    place: LightSize,
+    step: Float,
+): Int = ((place.tall + PICTURE_MORE) * step).roundToInt()
 
 /** How big a picture on the lines is and how far from the page's top it starts, in steps */
 internal class LightSize(
@@ -148,7 +182,7 @@ internal fun PageLight(
  * How many pixels tall Home, Movies, Shows and Anime ask for their picture on a page this wide. A title's own page asks
  * for the same one, so the picture you were just looking at is there at once instead of being fetched again.
  */
-internal fun Density.homePictureTall(page: Dp): Int = ((HOME_SIZE.tall + PICTURE_MORE) * (1.dp * homeGrow(page)).toPx()).roundToInt()
+internal fun Density.homePictureTall(page: Dp): Int = askTall(HOME_SIZE, (1.dp * homeGrow(page)).toPx())
 
 /** The picture on the lines in the page's top right corner: Home's, and the one on a title's own page */
 @Composable
@@ -165,15 +199,18 @@ internal fun BoxScope.LightPicture(
     intro: () -> Float = { 1f },
     /** A mix: the covers of the records in it, up to three, for ones so many pixels tall. They stand in for [url]. */
     records: ((Int) -> List<String>)? = null,
+    /** The picture's address, when it is known at once: if it is the one that was on the page before, it is there already */
+    seen: String? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val step = with(density) { (1.dp * grow).toPx() }
-    var look by remember(step) { mutableStateOf(emptyLook(step)) }
-    var known by remember { mutableStateOf(false) }
+    val before = remember(step) { lastLook?.takeIf { seen != null && it.fits(seen, step, place) }?.look }
+    var look by remember(step) { mutableStateOf(before ?: emptyLook(step)) }
+    var known by remember { mutableStateOf(before != null) }
     LaunchedEffect(title, step) {
         if (title == null) return@LaunchedEffect
-        val tall = ((place.tall + PICTURE_MORE) * step).roundToInt()
+        val tall = askTall(place, step)
         if (drawn != null) {
             val address = url(tall)
             val name = "${drawn.key} $address"
@@ -187,13 +224,27 @@ internal fun BoxScope.LightPicture(
         val load: suspend () -> HomeLook = {
             if (covers != null) loadRecords(context, covers, step, place) else loadLook(context, from, step, place, ask)
         }
-        if (from == null || from != look.url) look = load()
+        if (from == null || from != look.url) {
+            coroutineScope {
+                // A slow picture: the one of the title before doesn't stand beside this title's words for long. Its
+                // lines and the page's colour stay until the new ones are there, so nothing flashes.
+                val leave =
+                    launch {
+                        delay(OLD_PICTURE_MS)
+                        if (look.picture != null) look = HomeLook(null, null, look.lines, look.colors)
+                    }
+                val next = load()
+                leave.cancel()
+                look = next
+            }
+        }
         known = true
         if (from != null && look.picture == null) {
             // A server that was slow for a moment: one more try while you are still on this title
             delay(TRY_AGAIN_MS)
             look = load()
         }
+        if (look.picture != null) lastLook = LastLook(look, step, place)
     }
     val ground = look.colors?.ground.takeIf { !GlowfinTheme.glass }
     PageLight(known, ground)
@@ -633,6 +684,10 @@ private const val PICTURE_MORE = 6f
 
 /** How long after a picture that didn't come it is asked for once more */
 private const val TRY_AGAIN_MS = 3_000L
+
+/** How long the picture of the title before may stay while the next one loads */
+private const val OLD_PICTURE_MS = 700L
+
 internal const val PICTURE_END = 16f
 private const val CORNER = 7f
 

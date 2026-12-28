@@ -50,7 +50,7 @@ object PageRows {
                     DoorViewModel.HOLIDAY to "Holiday movies (Christmas and more)",
                     DoorViewModel.MY_LIST to "My List",
                     DoorViewModel.TOP_10 to "Top 10 this week",
-                    DoorViewModel.BECAUSE to "Because you watched…",
+                    DoorViewModel.BECAUSE to "Picked for tonight",
                     DoorViewModel.NEW to "Recently added",
                     DoorViewModel.JUST_RELEASED to "Just released",
                     DoorViewModel.TRENDING_MISSING to "Trending, not on Glowfin",
