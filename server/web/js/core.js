@@ -1490,7 +1490,15 @@ B.FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,Critic
 // every episode counted (RecursiveItemCount, slow for Jellyfin), the file's path, taglines, air days and end dates.
 B.ROW_FIELDS = "Overview,Genres,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,DateCreated,PremiereDate,ChildCount,ProviderIds,Status,PrimaryImageAspectRatio";
 B.items = {}; // id -> item, for the focus line and clicks
-B.keep = (list) => { (list || []).forEach((it) => { B.items[it.Id] = it; }); return list || []; };
+// Some lists are asked for with only names (what you watched lately, what you loved). A title already here keeps its story
+// and facts then, or the top of the page would have nothing to say about it.
+B.keep = (list) => {
+  (list || []).forEach((it) => {
+    const had = B.items[it.Id];
+    B.items[it.Id] = had && had.Overview && !it.Overview ? Object.assign({}, had, it) : it;
+  });
+  return list || [];
+};
 // Arrived today or in the six days before it, counted in whole days as the app does (WatchingOrder.kt)
 B.isNew = (it) => !!it.DateCreated && new Date(it.DateCreated) >= new Date().setHours(0, 0, 0, 0) - 6 * 86400000;
 B.hrefOf = (it) => {

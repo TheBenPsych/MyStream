@@ -292,9 +292,8 @@ async function likeTheTv(browser) {
     for (let i = 1; i <= 2; i++) { await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(1500); await step(page, vp, `${d}-down-${i}`, false); }
   }
   for (const d of ["movies", "shows"]) {
-    await go("#/" + d);
-    if (await clickText(page, /^\s*All\s*$/)) {
-      await page.waitForTimeout(2500);
+    await go(`#/grid/${d}?anime=hide&title=All%20${d}`);
+    {
       await step(page, vp, `${d}-all`, false);
       const card = page.locator("#page .poster:visible").nth(2);
       if (await card.count()) {
