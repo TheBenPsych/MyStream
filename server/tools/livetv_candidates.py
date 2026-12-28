@@ -17,16 +17,6 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import benflix_livetv as lt  # noqa: E402
 
-# The other English-speaking countries' lists of the same services
-OTHERS = [
-    ("pluto_ca", "/plutotv_ca.m3u", "/PlutoTV/ca.xml.gz"),
-    ("pluto_gb", "/plutotv_gb.m3u", "/PlutoTV/gb.xml.gz"),
-    ("samsung_ca", "/samsungtvplus_ca.m3u", "/SamsungTVPlus/ca.xml.gz"),
-    ("samsung_gb", "/samsungtvplus_gb.m3u", "/SamsungTVPlus/gb.xml.gz"),
-    ("plex_ca", "/plex_ca.m3u", "/Plex/ca.xml.gz"),
-    ("plex_gb", "/plex_gb.m3u", "/Plex/gb.xml.gz"),
-    ("plex_au", "/plex_au.m3u", "/Plex/au.xml.gz"),
-]
 SLOW = threading.Semaphore(3)  # Plex and Tubi answer "too many at once" when asked quickly
 
 
@@ -89,8 +79,7 @@ def shows(data):
 
 def main():
     chans, guides = [], {}
-    lists = [(k, u, g) for k, _, u, g in lt.SOURCES] + [(k, lt.PLAYLISTS + u, lt.GUIDES + g) for k, u, g in OTHERS]
-    for key, url, guide in lists:
+    for key, _, url, guide in lt.SOURCES:
         _, _, data = lt._get(url, timeout=60)
         found, named = lt.parse_m3u(data.decode("utf-8", "replace"), key)
         guides[key] = guide or named

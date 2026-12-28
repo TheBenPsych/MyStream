@@ -4,14 +4,15 @@ Benflix Live TV: free, legal live channels for Jellyfin's Live TV, checked every
 Where the channels come from (all free and public, no logins):
 - Pluto TV, Samsung TV Plus, Plex, Roku and Tubi free channels (US lists rebuilt daily at
   github.com/BuddyChewChew/app-m3u-generator, guides from github.com/matthuisman/i.mjh.nz).
-  These come with a TV guide.
+  Then the same services' Canadian, British and Australian lists, for the English channels the US ones don't
+  have (Ben, 2026-12-28). These all come with a TV guide.
 - iptv-org's public list of English channels (https://github.com/iptv-org/iptv). No guide for these.
 
 What it does, once at start-up (when the saved list is old) and then every 24 hours:
 1. Downloads the lists and keeps only the channels in Ben's line-up (benflix_livetv_lineup.py, matched by name).
 2. Tries every copy of them and drops the ones that don't answer (dead links).
 3. Keeps one working copy of each channel (one with a guide first).
-4. Numbers them in blocks by type: News 100s, Movies 200s, Comedy 300s and so on (CATEGORIES).
+4. Numbers them in blocks by type: News from 100, Local News from 200, Movies from 300 and so on (CATEGORIES).
    Benflix uses those blocks to show the types on the Channels page.
 5. Saves channels.m3u and a matching guide.xml, which Jellyfin reads:
      Tuner (M3U):   http://<server>:8097/livetv/channels.m3u
@@ -89,26 +90,44 @@ SOURCES = [
     ("plex", "Plex", PLAYLISTS + "/plex_us.m3u", GUIDES + "/Plex/us.xml.gz"),
     ("roku", "Roku", PLAYLISTS + "/roku_all.m3u", GUIDES + "/Roku/all.xml.gz"),
     ("tubi", "Tubi", PLAYLISTS + "/tubi_all.m3u", None),  # its guide is named in the list
+    ("pluto_ca", "Pluto TV Canada", PLAYLISTS + "/plutotv_ca.m3u", GUIDES + "/PlutoTV/ca.xml.gz"),
+    ("samsung_ca", "Samsung TV Plus Canada", PLAYLISTS + "/samsungtvplus_ca.m3u", GUIDES + "/SamsungTVPlus/ca.xml.gz"),
+    ("plex_ca", "Plex Canada", PLAYLISTS + "/plex_ca.m3u", GUIDES + "/Plex/ca.xml.gz"),
+    ("pluto_gb", "Pluto TV UK", PLAYLISTS + "/plutotv_gb.m3u", GUIDES + "/PlutoTV/gb.xml.gz"),
+    ("samsung_gb", "Samsung TV Plus UK", PLAYLISTS + "/samsungtvplus_gb.m3u", GUIDES + "/SamsungTVPlus/gb.xml.gz"),
+    ("plex_gb", "Plex UK", PLAYLISTS + "/plex_gb.m3u", GUIDES + "/Plex/gb.xml.gz"),
+    ("plex_au", "Plex Australia", PLAYLISTS + "/plex_au.m3u", GUIDES + "/Plex/au.xml.gz"),
     ("iptv", "iptv-org", "https://iptv-org.github.io/iptv/languages/eng.m3u", None),
 ]
 
-# Channel types with the first channel number of each block. Keep in step with LiveTvGroups in the app
-# (services/Channels.kt) and TYPES in server/web/js/livetv.js. 1000 (was Music) is left empty (Ben, 2026-11-08).
+# Channel types with the first channel number of each block; a type's numbers run up to the next block. Keep in step
+# with LiveTvGroups in the app (services/Channels.kt) and TYPES in server/web/js/livetv.js. Both still know the
+# numbers from before 2026-12-28 (no channel above 1399), so a TV that updates before Tower shows the right types.
 CATEGORIES = [
     ("News", 100),
-    ("Movies", 200),
-    ("Comedy", 300),
-    ("Drama & Crime", 400),
-    ("Reality", 500),
-    ("Kids & Family", 600),
-    ("Sports", 700),
-    ("Sci-Fi & Anime", 800),
-    ("Classic TV", 900),
-    ("Documentaries & Nature", 1100),
-    ("Food & Home", 1200),
-    ("Holiday", 1300),
+    ("Local News", 200),
+    ("Movies", 300),
+    ("Drama & Crime", 500),
+    ("True Crime", 700),
+    ("Comedy", 900),
+    ("Reality", 1100),
+    ("Game Shows", 1300),
+    ("Kids & Family", 1400),
+    ("Sports", 1600),
+    ("Sci-Fi & Anime", 1800),
+    ("Classic TV", 1900),
+    ("Westerns", 2000),
+    ("Documentaries & Nature", 2100),
+    ("Food & Home", 2300),
+    ("Cars & Outdoors", 2500),
+    ("Music", 2600),
+    ("Relax & Scenery", 2800),
+    ("Holiday", 2900),
+    ("Shopping & Faith", 3000),
 ]
-PER_BLOCK = 99
+LAST_NUMBER = 3099
+# How many channels fit in each type
+ROOM = {t: nxt - first - 1 for (t, first), nxt in zip(CATEGORIES, [f for _, f in CATEGORIES[1:]] + [LAST_NUMBER + 1])}
 
 NOT_ENGLISH = re.compile(
     r"espa[nñ]ol|spanish|latino|latina|en vivo|novela|cine |telemundo|univision|\bmexic|portugu|brasil|"
@@ -119,6 +138,9 @@ NOT_ENGLISH = re.compile(
 NOT_WANTED = re.compile(r"xxx|adult|\b18\+|erotic|playboy|\[geo-blocked\]|\[not 24/7\]", re.I)
 # Whole groups left out: shopping and religious channels (iptv-org has hundreds of them)
 NOT_WANTED_GROUPS = re.compile(r"shop|religio", re.I)
+# Channels people normally pay for that a free service also gives away: only the free service's copy is used, never
+# one from iptv-org's list
+FREE_COPY_ONLY = {"cnn", "cnbc", "comedycentral", "nicktoons", "lifetimemovies", "mtvclassic", "pop", "theweathernetwork"}
 
 _lock = threading.Lock()
 _state = {"running": False}
@@ -237,7 +259,7 @@ def build():
             found, named_guide = parse_m3u(data.decode("utf-8", "replace"), key)
             guides[key] = guide or named_guide
             kept = [c for c in found if wanted(c)]
-            # US channels first, then UK/Canada, then the rest (each type only keeps 99 channels)
+            # US channels first, then UK/Canada, then the rest (when a type is full, the first ones stay)
             kept.sort(key=lambda c: 0 if re.search(r"\.us\b", c["id"]) else 1 if re.search(r"\.(uk|ca)\b", c["id"]) else 2)
             report["sources"][label] = {"listed": len(found), "english": len(kept)}
             channels += kept
@@ -248,6 +270,8 @@ def build():
     lineup = {_key(n): (t, i) for t, names in LINEUP.items() for i, n in enumerate(names)}
     seen_urls, candidates = set(), []
     for c in channels:
+        if c["source"] == "iptv" and _key(c["name"]) in FREE_COPY_ONLY:
+            continue
         if _key(c["name"]) in lineup and c["url"] not in seen_urls:
             seen_urls.add(c["url"])
             candidates.append(c)
@@ -282,7 +306,7 @@ def build():
     for k, c in sorted(best.items(), key=lambda kc: lineup[kc[0]][1]):
         name = lineup[k][0]
         block = per_cat.setdefault(name, [])
-        if name in bases and len(block) < PER_BLOCK:
+        if name in bases and len(block) < ROOM[name]:
             c["number"] = bases[name] + len(block) + 1
             c["category"] = name
             block.append(c)
@@ -864,7 +888,7 @@ def status():
 
 def _lists_key():
     """Changes whenever the lists in SOURCES, the channel types or the line-up change, so an update remakes the list"""
-    return hashlib.sha1(json.dumps([SOURCES, CATEGORIES, PER_BLOCK, LINEUP, CHECK_VERSION]).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps([SOURCES, CATEGORIES, LINEUP, CHECK_VERSION]).encode()).hexdigest()[:12]
 
 
 def start():
