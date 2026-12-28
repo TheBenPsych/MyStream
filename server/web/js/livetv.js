@@ -124,7 +124,7 @@ document.addEventListener("load", (e) => {
   if (!(img instanceof HTMLImageElement) || !img.matches(".lv-pic img:not(.logo)")) return;
   const shape = img.naturalWidth / (img.naturalHeight || 1);
   if (img.closest(".cov")) img.parentElement.classList.toggle("wide", shape > 1.1);
-  else img.classList.toggle("whole", shape < 1.6 || shape > 2);
+  else img.classList.toggle("whole", false);
 }, true);
 const chCard = (c) => {
   const p = nowOn(c);

@@ -4694,16 +4694,13 @@ html .letters button.on { color: var(--aqua) !important; }
 .lvc b, .lv-on .say b { font-size: var(--fs-3); font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .lvc small, .lv-row small { font-size: var(--fs-2); font-weight: 400; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvc .end { margin-top: auto; }
-.lvc.cov { flex-direction: row; align-items: center; gap: 13px; width: 276px; padding: 10px; }
+.lvc.cov { flex-direction: row; align-items: center; gap: 13px; width: 330px; padding: 8px; }
 .lvc.cov .say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .lvc.cov b { -webkit-line-clamp: 2; }
-.lvc.cov .lv-pic { width: 72px; height: 100%; border-radius: var(--r-s); }
-.lv-pic { flex: none; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; background: var(--pg4); }
+.lvc.cov .lv-pic { width: 152px; height: auto; aspect-ratio: 16 / 9; border-radius: var(--r-s); }
+.lv-pic { flex: none; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; background: #22252f; }
 .lv-pic img { width: 100%; height: 100%; object-fit: cover; }
-.lv-pic img.whole { object-fit: contain; }
-.lvc.cov .lv-pic.wide { width: 116px; height: auto; aspect-ratio: 16 / 9; }
-.lv-pic img.logo { width: 60%; height: auto; max-height: 56%; object-fit: contain; padding: 4px; border-radius: var(--r-s); background: #fff; }
-.lv-pic img.logo.lightlogo { background: #3A4064; }
+.lv-pic img.logo { width: 68%; height: 62%; object-fit: contain; }
 .lv-bar { display: block; flex: none; height: 4px; margin-top: 7px; border-radius: var(--r-pill); background: rgba(128, 132, 142, .45); overflow: hidden; }
 .lv-bar b { display: block; height: 100%; border-radius: var(--r-pill); background: var(--aqua); }
 .lvhome .strip { gap: 14px; }
@@ -4713,7 +4710,7 @@ html .lvhome .lvc:not(:hover):not(:focus-visible) { background: color-mix(in srg
 @media (max-width: 760px) { .lvhome #doorTop { display: none; } #page .home.lvhome { padding-left: 0; padding-right: 0; } }
 @media (min-width: 761px) { html:not(.touch) #page .lvhome .dt-name .t.why { font-weight: 300; } }
 /* The guide. Each part of the list has its height before it is drawn, so the page never jumps. */
-.lv-guide { --lvh: 104px; --lvs: 60px; padding: 0 var(--gutter) 12px; }
+.lv-guide { --lvh: 116px; --lvs: 60px; padding: 0 var(--gutter) 12px; }
 .lv-heads, .lv-row { display: grid; grid-template-columns: minmax(130px, 18%) minmax(0, 40fr) minmax(0, 21fr) minmax(0, 21fr); column-gap: 10px; }
 #page:has(.lv-guide) > .ptabs { position: sticky; top: var(--bar); z-index: 12; margin-top: 0; margin-bottom: 0; background: var(--tray); }
 #page:has(.lv-guide) > .top { background: var(--tray); }
@@ -4734,7 +4731,7 @@ html .lvhome .lvc:not(:hover):not(:focus-visible) { background: color-mix(in srg
 .lv-row svg.i { width: 12px; height: 12px; margin: 0 5px 0 0; vertical-align: -1px; }
 .lv-ch svg.i, .lv-name svg.i { margin: 0 0 0 6px; fill: currentColor; }
 .lv-on { display: flex; overflow: hidden; border-radius: var(--r-p); background: var(--pg2); }
-.lv-on .lv-pic { height: 100%; aspect-ratio: 16 / 9; }
+.lv-on .lv-pic { height: calc(100% - 16px); aspect-ratio: 16 / 9; margin: 8px 0 8px 8px; border-radius: var(--r-s); }
 .lv-on .say { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 16px; }
 .lv-on .say b { -webkit-line-clamp: 2; }
 .lv-name, .lv-then { display: none; }
