@@ -9,11 +9,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.seconds
 import android.view.KeyEvent as AndroidKeyEvent
 
 /** Ben 2026-12-27: Up while watching brings the controls up with the remote on the seek bar; other buttons start on Play */
 @RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [30])
 class TestUpGoesToSeekBar {
     private val controls = ControllerViewState(1_000L, true)
     private val handler =
