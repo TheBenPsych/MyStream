@@ -1238,6 +1238,9 @@ def main():
             d.tap(n)
             time.sleep(1)
     if d.wait_for(d.DOORS_RE, 60) is None:
+        d.shot("never got to Home")
+        with open(f"{OUT}/logcat.txt", "w") as f:
+            f.write(d.adb("logcat", "-d", "-v", "time", timeout=120))
         j.problem("robot", "never got to Home")
         return
     DEEP["timings"]["first start to Home (with sign-in)"] = round(time.time() - start, 1)

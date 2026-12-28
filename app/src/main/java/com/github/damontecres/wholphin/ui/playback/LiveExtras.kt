@@ -174,7 +174,8 @@ fun LiveExtras(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier =
             modifier
-                .padding(24.dp)
+                // Under the clock
+                .padding(start = 24.dp, top = 52.dp, end = 24.dp, bottom = 24.dp)
                 .onPreviewKeyEvent {
                     onStay()
                     false
