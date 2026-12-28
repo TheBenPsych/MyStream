@@ -18,8 +18,9 @@ What it does, once at start-up (when the saved list is old) and then every 24 ho
      Tuner (M3U):   http://<server>:8097/livetv/channels.m3u
      Guide (XMLTV): http://<server>:8097/livetv/guide.xml
    http://<server>:8097/livetv/status shows when it last ran and how many channels it kept.
-6. If a check finds far fewer channels working than last time (usually Tower's internet dropping for a
-   moment), the old list is kept and the check runs again 30 minutes later.
+6. The check asks a few channels a second and rests when answers stop coming. A channel that gives no
+   answer at all stays if it worked in the last days; one that says it is gone goes. If a check still finds
+   far fewer channels than last time, the old list is kept and the check runs again 30 minutes later.
 7. The TV guide is fetched again every 3 hours (a saved copy is used if a download fails), and Jellyfin
    is asked to read it, so the guide never runs out.
 
@@ -28,6 +29,7 @@ Only uses the Python standard library.
 
 import gzip
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -76,8 +78,29 @@ FINAL_FILE = os.path.join(DIR, "final.json")
 HOLD_SHARE = 0.6
 HOLD_RETRY = 30 * 60
 HOLD_MAX = 3
+# ...unless most of the lost ones gave no answer at all: that is Tower's internet, not closed channels, so it waits longer
+HOLD_LONG = 100
+# Each free service's channel list as last downloaded, used when the download fails
+LIST_SAVED = os.path.join(DIR, "list-{}.m3u")
+# When each copy last answered. One that gives no clear answer tonight (the service is busy, Tower's internet blinked)
+# stays when it worked this recently; one that says it is gone goes straight away.
+WORKED_FILE = os.path.join(DIR, "worked.json")
+WORKED_DAYS = 3
+# The check asks calmly. On 2026-12-28 it asked for 3,714 copies in 18 seconds: about 95 answered, then every service
+# failed at once, four checks in a row, and 93 of about 1,400 channels were left. So: a few new ones a second, and when
+# most answers stop coming, a rest before the unanswered ones are asked again.
+A_SECOND = 5
+AT_ONCE = 12
+BATCH = 60
+QUIET_SHARE = 0.6
+REST = 75
+RESTS_MAX = 8
+# Still no clear answer from more than this share: check again in an hour instead of tomorrow, a few times
+UNSURE_SHARE = 0.05
+UNSURE_RETRY = 60 * 60
+UNSURE_MAX = 5
 # Bump to make every Tower redo its list straight after updating
-CHECK_VERSION = 2
+CHECK_VERSION = 3
 UA = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
 # key, name, channel list, guide (None = use the one the list names, if any)
@@ -152,9 +175,59 @@ BAD_FOR = 600
 _admin = {"token": None}  # a Jellyfin admin's sign-in, only in memory, to ask Jellyfin to re-read the list
 
 
+_found = {}  # {(name, port): (when, addresses)}
+FOUND_FOR = 10 * 60
+
+
+def _connect(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, **_):
+    """socket.create_connection that remembers where a service lives for ten minutes. A check asks the same few services
+    thousands of times, and each time asked the house's DNS again, which can stop answering when it gets too many."""
+    now = time.time()
+    with _lock:
+        at, places = _found.get(address, (0, None))
+    if not places or now - at > FOUND_FOR:
+        places = list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(address[0], address[1], 0, socket.SOCK_STREAM)))
+        with _lock:
+            _found[address] = (now, places)
+    problem = None
+    for place in places[:4]:
+        try:
+            return socket.create_connection((place, address[1]), timeout, source_address)
+        except OSError as e:
+            problem = e
+    with _lock:
+        _found.pop(address, None)
+    raise problem or OSError("no address")
+
+
+class _Http(http.client.HTTPConnection):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._create_connection = _connect
+
+
+class _Https(http.client.HTTPSConnection):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._create_connection = _connect
+
+
+class _HttpOpen(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_Http, req)
+
+
+class _HttpsOpen(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_Https, req)
+
+
+_open = urllib.request.build_opener(_HttpOpen, _HttpsOpen).open
+
+
 def _get(url, limit=None, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _open(req, timeout=timeout) as r:
         data = r.read(limit) if limit else r.read()
         return r.status, r.geturl(), data
 
@@ -205,8 +278,19 @@ def wanted(ch):
     return not NOT_WANTED.search(text) and not NOT_ENGLISH.search(text) and not NOT_WANTED_GROUPS.search(ch["group"])
 
 
+_why = {}
+
+
+def _no_answer(problem):
+    """Counts why a copy gave no clear answer (shown in /livetv/status) and answers None"""
+    why = f"HTTP {problem.code}" if isinstance(problem, urllib.error.HTTPError) else str(getattr(problem, "reason", problem) or type(problem).__name__)[:60]
+    with _lock:
+        _why[why] = _why.get(why, 0) + 1
+
+
 def alive(url):
-    """True when the channel answers with a playable stream, None when the service said "too many at once"."""
+    """True when the channel answers with a playable stream, False when it says it is gone or sends something else,
+    None when there was no clear answer (too many at once, refused, a service error, or nothing at all)."""
     try:
         status, final, data = _get(url, limit=256 * 1024, timeout=12)
         if status != 200 or not data:
@@ -227,21 +311,91 @@ def alive(url):
                     return status == 200 and (b"#EXTINF" in sub or b"#EXT-X-TARGETDURATION" in sub)
         return "#EXTINF" in text or "#EXT-X-TARGETDURATION" in text
     except urllib.error.HTTPError as e:
-        return None if e.code == 429 else False
-    except Exception:
-        return False
+        return False if e.code in (400, 404, 410) else _no_answer(e)
+    except Exception as e:
+        return _no_answer(e)
 
 
-def _check_all(urls):
-    """alive() for every address. Services that answer "too many at once" (Plex, Tubi) are asked again
-    slowly afterwards, so their channels aren't dropped just because the check was quick."""
-    with ThreadPoolExecutor(max_workers=24) as pool:
-        results = list(pool.map(alive, urls))
-    for i, ok in enumerate(results):
-        if ok is None:
-            time.sleep(0.5)
-            results[i] = bool(alive(urls[i]))
-    return results
+def _check_all(channels):
+    """(alive() for every channel's address, {why there was no clear answer: how many}), asked calmly. Every channel's
+    first copy is asked before anyone's second."""
+    results = [None] * len(channels)
+    copies, order = {}, []
+    for i, c in enumerate(channels):
+        key = _key(c["name"])
+        copies[key] = copies.get(key, 0) + 1
+        order.append((copies[key], i))
+    todo = [i for _, i in sorted(order)]
+    unclear, rests = [], 0
+    _why.clear()
+    with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
+        for again in (False, True):
+            while todo:
+                batch, todo = todo[:BATCH], todo[BATCH:]
+                jobs = []
+                for i in batch:
+                    jobs.append((i, pool.submit(alive, channels[i]["url"])))
+                    time.sleep(1 / A_SECOND)
+                for i, job in jobs:
+                    results[i] = job.result()
+                silent = [i for i in batch if results[i] is None]
+                if len(batch) >= BATCH / 2 and len(silent) > len(batch) * QUIET_SHARE and rests < RESTS_MAX:
+                    rests += 1
+                    print(f"Live TV: {len(silent)} of {len(batch)} gave no answer, resting {REST} s", flush=True)
+                    time.sleep(REST)
+                    # (at the back of the line, so one closed service doesn't hold up the others)
+                    todo += silent
+                elif not again:
+                    unclear += silent
+            if again or not unclear:
+                break
+            # Everyone who gave no clear answer gets one more try after a rest
+            time.sleep(REST)
+            todo, unclear = unclear, []
+    return results, dict(_why)
+
+
+def _worked_lately(channels, results):
+    """[plays?] for each channel: a clear answer counts; without one it stays when it worked in the last few days"""
+    try:
+        with open(WORKED_FILE) as f:
+            worked = json.load(f)
+    except (OSError, ValueError):
+        worked = {}
+    now = int(time.time())
+    for c, ok in zip(channels, results):
+        if ok:
+            worked[c["url"]] = now
+        elif ok is False:
+            worked.pop(c["url"], None)
+    worked = {url: at for url, at in worked.items() if now - at < WORKED_DAYS * 86400}
+    with open(WORKED_FILE + ".tmp", "w") as f:
+        json.dump(worked, f)
+    os.replace(WORKED_FILE + ".tmp", WORKED_FILE)
+    return [bool(ok) or (ok is None and c["url"] in worked) for c, ok in zip(channels, results)]
+
+
+def _list_text(url, key):
+    """A service's channel list; the copy from last time when it can't be downloaded"""
+    saved = LIST_SAVED.format(key)
+    for attempt in range(3):
+        try:
+            _, _, data = _get(url, timeout=60)
+            if b"#EXTINF" not in data:
+                raise ValueError("no channels in it")
+            with open(saved + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(saved + ".tmp", saved)
+            return data.decode("utf-8", "replace")
+        except Exception as e:
+            problem = e
+            time.sleep(5 * (attempt + 1))
+    try:
+        with open(saved, "rb") as f:
+            print(f"Live TV: using the saved {key} list ({problem})", flush=True)
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        raise problem from None
 
 
 def _key(name):
@@ -253,10 +407,10 @@ def build():
     report = {"started": int(started), "sources": {}, "lists": _lists_key()}
     channels = []
     guides = {}
+    os.makedirs(DIR, exist_ok=True)
     for key, label, url, guide in SOURCES:
         try:
-            _, _, data = _get(url, timeout=60)
-            found, named_guide = parse_m3u(data.decode("utf-8", "replace"), key)
+            found, named_guide = parse_m3u(_list_text(url, key), key)
             guides[key] = guide or named_guide
             kept = [c for c in found if wanted(c)]
             # US channels first, then UK/Canada, then the rest (when a type is full, the first ones stay)
@@ -282,10 +436,16 @@ def build():
     report["reported_broken"] = len(broken)
     candidates = [c for c in candidates if c["url"] not in broken]
 
-    results = _check_all([c["url"] for c in candidates])
-    working = [c for c, ok in zip(candidates, results) if ok]
+    results, report["no_answer"] = _check_all(candidates)
+    working = [c for c, ok in zip(candidates, _worked_lately(candidates, results)) if ok]
     report["checked"] = len(candidates)
     report["dead"] = len(candidates) - len(working)
+    # What each service answered, so /livetv/status says where channels were lost
+    report["answers"] = {}
+    for c, ok in zip(candidates, results):
+        tally = report["answers"].setdefault(c["source"], {"plays": 0, "gone": 0, "unclear": 0})
+        tally["plays" if ok else "unclear" if ok is None else "gone"] += 1
+    unclear = sum(t["unclear"] for t in report["answers"].values())
 
     # The guides, read once: used to pick the copy with show info, then written out for Jellyfin
     guide_data = load_guides(guides)
@@ -320,8 +480,12 @@ def build():
     # people have now and try again in a while.
     before = status()
     had = before.get("kept")
+    again = int(before.get("unclear_checks") or 0) + 1
+    if unclear > len(candidates) * UNSURE_SHARE and again <= UNSURE_MAX:
+        report["unclear_checks"] = again
+        report["retry_at"] = int(time.time()) + UNSURE_RETRY
     held = int(before.get("held") or 0)
-    if had and os.path.isfile(M3U_FILE) and len(final) < had * HOLD_SHARE and held < HOLD_MAX:
+    if had and os.path.isfile(M3U_FILE) and len(final) < had * HOLD_SHARE and (held < HOLD_MAX or (held < HOLD_LONG and unclear > report["dead"] / 2)):
         before.pop("running", None)
         before.pop("ready", None)
         before["held"] = held + 1
@@ -331,6 +495,7 @@ def build():
                                f"was kept and will be checked again in {HOLD_RETRY // 60} minutes.")
         before["retry_at"] = int(time.time()) + HOLD_RETRY
         before["lists"] = report["lists"]
+        before["answers"], before["no_answer"] = report["answers"], report["no_answer"]
         with open(STATUS_FILE + ".tmp", "w") as f:  # crash-safe (Batch list 4, M1)
             json.dump(before, f, indent=1)
         os.replace(STATUS_FILE + ".tmp", STATUS_FILE)
