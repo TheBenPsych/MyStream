@@ -4,6 +4,7 @@
 import json
 import os
 import sys
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
@@ -51,6 +52,15 @@ keys = sorted(lt._copies)
 with ThreadPoolExecutor(max_workers=16) as pool:
     res = list(pool.map(tv_plays, keys))
 bad = [(k, r[1]) for k, r in zip(keys, res) if not r[0]]
+print(f"first try, everything at once: {len(keys) - len(bad)} of {len(keys)}")
+# 1,500 channels from one address in a few minutes: the services say "too many requests" to the last ones. A TV asks for
+# one channel, so the ones that failed get a second try, a few at a time and after a rest.
+if bad:
+    time.sleep(120)
+    lt._bad.clear()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        again = list(pool.map(tv_plays, [k for k, _ in bad]))
+    bad = [(k, r[1]) for (k, _), r in zip(bad, again) if not r[0]]
 print(f"PLAYS ON THE TV: {len(keys) - len(bad)} of {len(keys)} channels in the list")
 for k, why in bad:
     print(f"  doesn't play: {k}: {why} (copies: {len(lt._copies[k])})")

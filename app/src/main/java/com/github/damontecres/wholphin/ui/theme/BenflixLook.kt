@@ -87,6 +87,13 @@ object BenflixColors {
     /** "Couldn't find it" on Requests */
     val CantFind = Color(0xFFFF8A8A)
 
+    /** Live TV: see-through cards that take the page's colour, quieter ones for later shows, and the line for how far along */
+    val LiveCard = Color(0x17FFFFFF)
+    val LiveCardLater = Color(0x0BFFFFFF)
+    val LiveTrack = Color(0x38FFFFFF)
+    val LiveTrackOnLight = Color(0x22000000)
+    val AquaOnLight = Color(0xFF138FA0)
+
     // Glowfin (Ben 2026-11-18): every area uses the same blue that Shows always had. The old Benflix colour per
     // area (orange Movies, pink Games, aqua Live TV and Books, violet Music) is gone. Kids keeps its own colours.
     private val Area: Color get() = GlowfinTheme.look.area

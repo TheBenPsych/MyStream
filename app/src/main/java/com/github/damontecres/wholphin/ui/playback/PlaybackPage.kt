@@ -597,7 +597,7 @@ fun PlaybackPageContent(
                     if (it.type == KeyEventType.KeyUp) showSideGuide = true
                     return@onPreviewKeyEvent true
                 }
-                // Watching a channel: Up/Down flips to the next or previous channel
+                // Watching a channel: Up/Down flips to the next or previous channel, Right back to the last one
                 if (com.github.damontecres.wholphin.services.ChannelSession.handlePlayerKey(
                         it,
                         controllerViewState.controlsVisible,
@@ -1075,6 +1075,8 @@ fun PlaybackPageContent(
             channelName = liveItem?.name,
             channelNumber = liveItem?.data?.channelNumber ?: liveItem?.data?.number,
             streamUrl = state.currentPlayback?.mediaSourceInfo?.path,
+            channelId = (destination as? Destination.Playback)?.itemId,
+            navigationManager = viewModel.navigationManager,
             modifier = Modifier.align(Alignment.TopEnd),
         )
 

@@ -100,24 +100,7 @@ object LiveChannels {
                     group
                         .map { batch ->
                             async {
-                                try {
-                                    api.liveTvApi
-                                        .getPrograms(
-                                            GetProgramsDto(
-                                                minEndDate = from,
-                                                maxStartDate = from.plusHours(GUIDE_HOURS),
-                                                channelIds = batch.map { rows[it].live.id },
-                                                sortBy = listOf(ItemSortBy.START_DATE),
-                                                userId = userId,
-                                                fields = listOf(ItemFields.OVERVIEW),
-                                            ),
-                                        ).content.items
-                                } catch (ex: CancellationException) {
-                                    throw ex
-                                } catch (ex: Exception) {
-                                    Timber.w(ex, "Live TV guide failed for a batch")
-                                    null
-                                }
+                                programs(api, userId, batch.map { rows[it].live.id }, from, GUIDE_HOURS)
                             }
                         }.awaitAll()
                 }
@@ -138,6 +121,46 @@ object LiveChannels {
         writeKept(diskCache, userId, dtos, allPrograms)
         return rows
     }
+
+    private suspend fun programs(
+        api: ApiClient,
+        userId: UUID?,
+        channels: List<UUID>,
+        from: LocalDateTime,
+        hours: Long,
+    ): List<BaseItemDto>? =
+        try {
+            api.liveTvApi
+                .getPrograms(
+                    GetProgramsDto(
+                        minEndDate = from,
+                        maxStartDate = from.plusHours(hours),
+                        channelIds = channels,
+                        sortBy = listOf(ItemSortBy.START_DATE),
+                        userId = userId,
+                        fields = listOf(ItemFields.OVERVIEW),
+                    ),
+                ).content.items
+                // (about 1,500 channels: long stories are cut, so the whole guide fits an old TV's memory)
+                .map { p -> if ((p.overview?.length ?: 0) > KEPT_STORY) p.copy(overview = p.overview?.take(KEPT_STORY)) else p }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Timber.w(ex, "Live TV guide failed for a batch")
+            null
+        }
+
+    /** What's on the next half day, for the few channels you're looking at; the page itself asks for two hours of all of them */
+    suspend fun later(
+        api: ApiClient,
+        userId: UUID?,
+        channels: List<UUID>,
+    ): Map<UUID, List<ChannelProgram>> =
+        programs(api, userId, channels, LocalDateTime.now(), LATER_HOURS)
+            .orEmpty()
+            .groupBy { it.channelId }
+            .mapNotNull { (id, items) -> id?.let { it to items.mapNotNull { p -> p.toProgram() } } }
+            .toMap()
 
     /** [schedule] without the shows that have ended; a channel with none left says "Live" */
     private fun stillOn(
@@ -191,18 +214,7 @@ object LiveChannels {
     ) {
         if (diskCache == null || userId == null || programs.isEmpty()) return
         try {
-            // Long descriptions are cut short in the kept copy so it stays quick to read on a slow TV
-            val slim =
-                programs.map { p ->
-                    if ((p.overview?.length ?: 0) >
-                        KEPT_STORY
-                    ) {
-                        p.copy(overview = p.overview?.take(KEPT_STORY))
-                    } else {
-                        p
-                    }
-                }
-            diskCache.write(keptName(userId), SavedGuide.serializer(), SavedGuide(channels, slim))
+            diskCache.write(keptName(userId), SavedGuide.serializer(), SavedGuide(channels, programs))
         } catch (ex: Exception) {
             Timber.w(ex, "Live TV guide not kept")
         }
@@ -236,10 +248,13 @@ object LiveChannels {
 
     private const val FRESH_MS = 15L * 60_000L
     private const val HOUR_MS = 3_600_000L
-    private const val GUIDE_HOURS = 4L
+    private const val GUIDE_HOURS = 2L
+    private const val LATER_HOURS = 12L
     private const val GUIDE_BATCH = 100
     private const val GUIDE_AT_ONCE = 3
     private const val KEPT_MAX_AGE_MS = 24L * HOUR_MS
+
+    /** Enough for the two lines a story gets */
     private const val KEPT_STORY = 300
     private const val NO_NUMBER = 5000
 }

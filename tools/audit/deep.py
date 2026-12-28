@@ -617,45 +617,65 @@ def speed():
 
 
 def live_tv():
-    """Live TV's guide: moving about, favourites, a channel type's own page, Edit guide and Back (phones: a look)"""
+    """Live TV: On now, the menu under a held OK, the guide, All channels, Edit guide and a channel with its buttons"""
     if not d.open_place("Live TV"):
         j.problem("could not open a page from the menu", "Live TV")
         return
     time.sleep(6)
-    j.step("live-first-look")
+    j.step("live-on-now")
     if MODE != "tv":
+        for word in ("Guide", "All channels"):
+            if d.press(rf"^{word}$", timeout=6):
+                time.sleep(3)
+                j.step(f"live-{word.lower().replace(' ', '-')}")
         return
-    d.key("DPAD_DOWN", 2, wait=0.6)
-    d.key("DPAD_RIGHT", wait=1.5)
-    j.step("live-later-show")
-    d.key("DPAD_CENTER", wait=2)
-    j.step("live-later-show-opened")
-    d.key("BACK", wait=1.5)
-    d.key("DPAD_LEFT", wait=0.6)
-    d.sh("input keyevent --longpress DPAD_CENTER")
-    time.sleep(1.5)
-    j.step("live-made-a-favourite")
-    d.key("DPAD_DOWN", 8, wait=0.4)
-    j.step("live-last-channel")
-    d.key("BACK", wait=2)
-    j.step("live-back-to-the-first")
-    d.key("DPAD_UP", 1, wait=1)
-    d.key("DPAD_RIGHT", 3, wait=0.5)
-    d.key("DPAD_CENTER", wait=2)
-    j.step("live-one-type")
     d.key("DPAD_DOWN", wait=1.5)
-    j.step("live-one-type-down")
+    j.step("live-second-row")
+    d.sh("input keyevent --longpress DPAD_CENTER")
+    time.sleep(3)
+    j.step("live-menu")
+    d.key("DPAD_CENTER", wait=1.5)  # the first choice makes it a favourite
+    if d.find(d.dump(), r"favorites$") is not None:
+        d.key("BACK", wait=1.5)
+    d.key("BACK", wait=1.5)
+    j.step("live-back-to-the-first")
+    # The guide, one word along
     d.key("DPAD_UP", wait=1)
-    d.key("DPAD_RIGHT", 9, wait=0.4)
+    d.key("DPAD_RIGHT", wait=1)
     d.key("DPAD_CENTER", wait=2)
-    d.key("DPAD_DOWN", 2, wait=0.6)
-    j.step("live-edit-guide")
+    d.key("DPAD_DOWN", wait=3)
+    j.step("live-guide")
+    d.key("DPAD_RIGHT", 2, wait=1)
+    j.step("live-guide-later")
+    d.key("DPAD_RIGHT", wait=1.5)
+    j.step("live-guide-later-still")
+    d.key("DPAD_CENTER", wait=1.5)
+    j.step("live-guide-reminder")
     d.key("BACK", wait=2)
-    j.step("live-back-to-the-guide")
-    d.key("DPAD_DOWN", wait=1)
+    j.step("live-guide-back-to-the-first")
+    # Every type, one of them, and back
+    d.key("DPAD_UP", wait=1)
+    d.key("DPAD_RIGHT", wait=1)
+    d.key("DPAD_CENTER", wait=2)
+    d.key("DPAD_DOWN", wait=1.5)
+    d.key("DPAD_RIGHT", wait=1)
+    j.step("live-all-channels")
+    d.key("DPAD_CENTER", wait=3)
+    j.step("live-one-type")
+    d.key("BACK", wait=2)
+    j.step("live-back-to-all-channels")
+    if d.press(r"^Edit guide$", timeout=6):
+        time.sleep(2)
+        d.key("DPAD_DOWN", 2, wait=0.6)
+        j.step("live-edit-guide")
+        d.key("BACK", wait=2)
+    d.key("BACK", wait=2)
+    j.step("live-back-to-on-now")
     d.key("DPAD_CENTER", wait=8)
     j.step("live-watching")
-    d.key("BACK", 2, wait=2)
+    d.key("DPAD_CENTER", wait=1.5)
+    j.step("live-watching-buttons")
+    d.key("BACK", 3, wait=2)
 
 
 def open_again():

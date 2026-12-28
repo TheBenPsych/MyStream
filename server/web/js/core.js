@@ -73,6 +73,7 @@ const P = {
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   flag: '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
   back10: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text>',
   fwd10: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text>',
@@ -1588,12 +1589,12 @@ B.cardMenu = (it, href, card) => {
   }
 };
 (() => {
-  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id], a.nnrow[data-id], .guide a.ch[data-id]";
+  const CARDS = "a.poster[data-id], a.wide[data-id], a.mcard[data-id], a.chcard[data-id], a.lvc[data-id], .lv-row [data-id]";
   let timer = null, held = null;
   const open = (card) => {
     const it = B.items && B.items[card.dataset.id];
     if (!it || !it.Type) return false;
-    if (it.Type === "TvChannel" && B.channelMenu) { B.channelMenu(it); return true; }
+    if (it.Type === "TvChannel" && B.channelMenu) { B.channelMenu(it, card.dataset.p); return true; }
     B.cardMenu(it, card.getAttribute("href"), card);
     return true;
   };
@@ -2011,8 +2012,8 @@ B.PAGE_TABS = {
   music: [["Listen", "#/music"], ["Playlists", "#/mlibrary?c=playlists", true], ["Albums", "#/mlibrary?c=albums", true], ["Artists", "#/mlibrary?c=artists", true], ["Songs", "#/songs", true], ["New music", "#/newmusic"]],
   // Books (Ben 2026-12-27): Kids keeps the words it had
   get books() { return B.me && B.me.kids ? KIDS_BOOKS : BOOKS; },
-  // Ben 2026-11-18: Live TV has tabs too (no slide-out menu any more)
-  live: [["Guide", "#/live"], ["Favourites", "#/live?v=fav"], ["Recently watched", "#/live?v=recent"]],
+  // Three words since 2026-12-28 (it had one for every channel type)
+  live: [["On now", "#/live"], ["Guide", "#/live?v=guide"], ["All channels", "#/live?v=all"]],
   // Glowfin Games (G1); My List = the console games with a heart. Consoles keeps a tab of its own (Ben 2026-12-22:
   // inside All it looked like the games were gone)
   games: [["For you", "#/games"], ["Movie games", "#/games?p=movie", true], ["Consoles", "#/games?p=consoles"], ["Party", "#/games?p=party", true], ["Table", "#/games?p=table", true], ["Scores", "#/games?p=scores", true], ["My List", "#/games?p=mine"]],
@@ -2042,6 +2043,7 @@ B.tabsFor = (hash) => {
     return at(grid[1], has("mine=1") ? "My List" : /genre/.test(hash) ? "Genres" : has("BoxSet") ? "Collections" : grid[1] === "movies" ? "All movies" : "All shows");
   }
   if (/^#\/console\//.test(hash)) return at("games", "Consoles");
+  if (hash === "#/live?v=edit") return at("live", "All channels");
   const own = hash.match(/^#\/(books|games)(\?|$)/);
   return find((link, page) => link !== "#/" + page && hash.split("&")[0] === link) || (own ? { page: own[1], on: 0 } : null);
 };
@@ -2065,8 +2067,7 @@ B.pageTabs = (hash) => {
   if (now[2]) lastFilter[t.page] = now[0];
   if (filters.length) tabs.splice(1, 0, [t.page === "music" ? "Yours" : "All", (filters.find((x) => x[0] === lastFilter[t.page]) || filters[0])[1], true]);
   const link = (x, on, words) => `<a class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(x[1])}">${words}</a>`;
-  const short = (l) => (l === "Recently watched" ? "Recent" : l);
-  return `<nav class="ptabs" aria-label="${esc(t.page)} places">${tabs.map((x) => link(x, x[2] ? now[2] : x === now, `<span class="lg">${esc(x[0])}</span><span class="sm">${esc(short(x[0]))}</span>`)).join("")}</nav>`
+  return `<nav class="ptabs" aria-label="${esc(t.page)} places">${tabs.map((x) => link(x, x[2] ? now[2] : x === now, `<span class="lg">${esc(x[0])}</span><span class="sm">${esc(x[0])}</span>`)).join("")}</nav>`
     + (now[2] ? `<nav class="pfilters" aria-label="What to show">${filters.map((x) => link(x, x === now, esc(x[0]))).join("")}</nav>` : "");
 };
 // Glowfin (Idea Box 27, Ben 2026-11-22): every score's number sits in a box in its site's own colour
