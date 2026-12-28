@@ -827,6 +827,10 @@ B.img = (id, type, o) => {
   if (o.tag) q += `&tag=${enc(o.tag)}`;
   return `${B.jfBase || "api/web/jf/"}Items/${enc(id)}/Images/${type || "Primary"}${o.index != null ? "/" + o.index : ""}?${q}&api_key=${enc(B.me.token)}`;
 };
+// At home pictures come straight from Jellyfin (B.jfBase), which to a browser is another site: it shows them, but won't
+// let the page look at their colours. This is the address of a tiny copy through Tower's helper, which can be read.
+B.readable = (src) => (B.jfBase && String(src).startsWith(B.jfBase)
+  ? "api/web/jf/" + src.slice(B.jfBase.length).replace(/([?&])fill(Width|Height)=\d+/g, "$1fill$2=96") : src);
 // Speed batch 5 (E2): posters asked for at the size they are shown (times the screen's sharpness), in steps of 60
 // so the same few sizes are reused. Was a fixed 420 pixels for a 252-pixel-tall poster.
 B.posterH = () => {
@@ -2376,7 +2380,7 @@ document.addEventListener("keydown", (e) => {
       img.decoding = "async";
       img.onload = () => { try { done(colours(img)); } catch (e) { done(PLAIN); } };
       img.onerror = () => done(PLAIN);
-      img.src = url;
+      img.src = B.readable(url);
     });
     seen.set(url, p);
     return p;

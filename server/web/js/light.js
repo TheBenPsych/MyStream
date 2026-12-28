@@ -150,7 +150,7 @@
     clearTimeout(leaving);
     const src = (img && img.src) || "", turn = ++lit;
     if (!src || known.has(src)) return paint(src ? known.get(src) : null);
-    const small = readable(src);
+    const small = B.readable(src);
     if (small === src) return paint(keep(src, img));
     // The colours of the title before stay until this one's are read
     const copy = new Image();
@@ -158,10 +158,6 @@
     copy.onerror = () => { if (turn === lit) paint(null); };
     copy.src = small;
   };
-  // At home pictures come straight from Jellyfin (B.jfBase), which to a browser is another site, so it shows them but
-  // won't let the page read their colours. A tiny copy through Tower's helper can be read.
-  const readable = (src) => (B.jfBase && src.startsWith(B.jfBase)
-    ? "api/web/jf/" + src.slice(B.jfBase.length).replace(/([?&])fill(Width|Height)=\d+/g, "$1fill$2=96") : src);
   const known = new Map();
   let lit = 0;
   const keep = (src, img) => {
@@ -201,7 +197,7 @@
   B.coverLight = (src) => {
     coverNow = src || "";
     if (!src) return B.titleLight(null);
-    src = readable(src);
+    src = B.readable(src);
     coverNow = src;
     const img = new Image();
     // (a picture from another site, like a cover in Requests, may only be read when that site says so)

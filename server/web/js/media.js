@@ -88,7 +88,7 @@ B.fitDoorLogo = (box) => {
     const r = logo.naturalHeight ? logo.naturalWidth / logo.naturalHeight : 0;
     if (r < 2 || r > 5) return logo.remove();
     logo.hidden = false;
-    if (B.tpLight) { const l = B.tpLight(logo); if (l != null && l < 0.3) logo.classList.add("tp-logo-white"); }
+    if (B.tpLight) B.tpLight(logo).then((l) => { if (l != null && l < 0.3) logo.classList.add("tp-logo-white"); });
     const t = box.querySelector(".dt-name .t"); if (t) t.hidden = true;
   };
   if (logo.complete && logo.naturalWidth) fit(); else { logo.addEventListener("load", fit); logo.addEventListener("error", () => logo.remove()); }
