@@ -65,7 +65,9 @@ import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.theme.HomeLight
 import com.github.damontecres.wholphin.ui.theme.TitleColors
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.ImageType
@@ -222,7 +224,20 @@ internal fun BoxScope.LightPicture(
         val load: suspend () -> HomeLook = {
             if (covers != null) loadRecords(context, covers, step, place) else loadLook(context, from, step, place, ask)
         }
-        if (from == null || from != look.url) look = load()
+        if (from == null || from != look.url) {
+            coroutineScope {
+                // A slow picture: the one of the title before doesn't stand beside this title's words for long. Its
+                // lines and the page's colour stay until the new ones are there, so nothing flashes.
+                val leave =
+                    launch {
+                        delay(OLD_PICTURE_MS)
+                        if (look.picture != null) look = HomeLook(null, null, look.lines, look.colors)
+                    }
+                val next = load()
+                leave.cancel()
+                look = next
+            }
+        }
         known = true
         if (from != null && look.picture == null) {
             // A server that was slow for a moment: one more try while you are still on this title
@@ -669,6 +684,10 @@ private const val PICTURE_MORE = 6f
 
 /** How long after a picture that didn't come it is asked for once more */
 private const val TRY_AGAIN_MS = 3_000L
+
+/** How long the picture of the title before may stay while the next one loads */
+private const val OLD_PICTURE_MS = 700L
+
 internal const val PICTURE_END = 16f
 private const val CORNER = 7f
 
