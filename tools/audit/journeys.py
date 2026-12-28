@@ -207,6 +207,9 @@ def movie_trip(door):
             step(f"{door}-player-right")
             d.key("DPAD_DOWN", wait=1)
             step(f"{door}-player-down")
+            time.sleep(3)  # the controls put themselves away, then Up must land on the seek bar
+            d.key("DPAD_UP", wait=0.4)
+            step(f"{door}-player-up")
         d.key("BACK", wait=2)
         _, s1 = step(f"{door}-player-back-1")
         presses = 1

@@ -36,8 +36,6 @@ class PlaybackKeyHandler(
     private val onSeekToNext: () -> Unit,
     private val onPSeekToPrevious: () -> Unit,
     private val onDoubleSkipBack: () -> Unit = {},
-    /** Glowfin new look (Ben 2026-11-22): Up while the controls are hidden opens Story and details. Null = show the controls. */
-    private val onUp: (() -> Unit)? = null,
 ) {
     private var lastSkipBackAt = 0L
 
@@ -74,8 +72,9 @@ class PlaybackKeyHandler(
                     noteSkipBack()
                 } else if (skipWithLeftRight && isSkipForward(it)) {
                     seekBy(seekForward)
-                } else if (onUp != null && isUp(it)) {
-                    onUp.invoke()
+                } else if (isUp(it)) {
+                    // Ben 2026-12-27: Up goes straight to the seek bar (Story and details is in the player's Settings)
+                    controllerViewState.showControls(onSeekBar = true)
                 } else if (isEnterKey(it) && isDpadSeekVisible()) {
                     // If d-pad seek bar is visible, hide it
                     clearSkipIndicator.invoke()

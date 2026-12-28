@@ -53,6 +53,9 @@ enum class PlaybackDialogType {
     /** Benflix: seasons and episodes over the video (shown by PlaybackPage, not here) */
     EPISODES,
 
+    /** The story and details of what's playing (shown by PlaybackPage, not here) */
+    STORY,
+
     /** Benflix: mark where the intro or credits really are, when a skip was wrong */
     FIX_SKIPS,
 
@@ -98,6 +101,8 @@ data class PlaybackSettings(
     /** Full check 3O: whether this show's intro and credits are always skipped (null when it isn't a show) */
     val alwaysSkipIntro: Boolean? = null,
     val alwaysSkipOutro: Boolean? = null,
+    /** "Story and details" (not on live channels) */
+    val canShowStory: Boolean = false,
 )
 
 /**
@@ -276,6 +281,17 @@ fun PlaybackDialog(
                             },
                         ),
                     )
+                    if (settings.canShowStory) {
+                        add(
+                            PanelLine.Row(
+                                label = "Story and details",
+                                note = "What it's about, the studio, dates and more",
+                                icon = BenflixIcon.INFO,
+                                closes = false,
+                                onClick = { onClickPlaybackDialogType(PlaybackDialogType.STORY) },
+                            ),
+                        )
+                    }
                     add(
                         PanelLine.Row(
                             label = "Something wrong?",
@@ -487,6 +503,8 @@ fun PlaybackDialog(
         PlaybackDialogType.SURROUND_PASSTHROUGH -> {}
 
         PlaybackDialogType.EPISODES -> {}
+
+        PlaybackDialogType.STORY -> {}
 
         PlaybackDialogType.FIX_SKIPS -> {
             // Benflix: each fix is saved on Tower, which finds the same spot in the show's other episodes

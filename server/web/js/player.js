@@ -1028,6 +1028,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
       <h4>Quality</h4>${QUALITY_STEPS.map((k) => `<button class="opt ${(settings.quality || "auto") === k ? "on" : ""}" data-q="${k}">${QUALITY_WORDS[k]}</button>`).join("")}
       ${series ? `<h4>This show</h4><button class="opt ${alwaysSkip.intro.has(plain(series)) ? "on" : ""}" data-skip="intro">Always skip the intro</button><button class="opt ${alwaysSkip.outro.has(plain(series)) ? "on" : ""}" data-skip="outro">Always skip the credits</button>` : ""}
       ${alsoOk ? `<h4>Also counts for</h4><p class="dim" style="font-size:13px;margin:-4px 0 8px">Tick who's watching with you. When this ends, it's marked watched for them too.</p><div data-alsolist><p class="dim">Looking for family profiles…</p></div>` : ""}
+      <button class="opt more" data-story>${I("info")} Story and details<small>What it's about, the studio and more</small></button>
       <button class="opt more" data-wrong aria-expanded="false">${I("flag")} Something wrong?<small>No sound, stutters, a bad copy and more</small></button>
       <div class="wronglist hidden">
       <button class="opt" data-nosound>${I("flag")} No sound<small>Glowfin brings it back</small></button>
@@ -1081,6 +1082,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         if (!shut) wr.scrollIntoView({ block: "start", behavior: "smooth" });
         return;
       }
+      if (e.target.closest("[data-story]")) { p.remove(); return showStory(); }
       if (e.target.closest("[data-skipwrong]")) return $(".fixlist", p).classList.toggle("hidden");
       if (e.target.closest("[data-nosound]")) { p.remove(); return fixNoSound(); }
       if (e.target.closest("[data-stutter]")) { p.remove(); return fixPicture(); }
@@ -1199,6 +1201,13 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     const on = $(".epseasons .on", box); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
   };
 
+  // The same Story and details panel as the title page: the I key, or the line in Settings
+  const showStory = () => {
+    const name = isEp ? `${it.SeriesName || ""} · S${it.ParentIndexNumber}:E${it.IndexNumber} · ${it.Name || ""}` : (it.Name || "");
+    const facts = [[isEp ? "Network" : "Studio", (it.Studios || []).slice(0, 2).map((x) => x.Name).join(", ")], ["Genres", (it.Genres || []).join(", ")], ["Year", it.ProductionYear || ""]].filter((f) => f[1]);
+    B.side(`<h3>Story and details</h3><p class="dim">${esc(name)}</p>${it.Overview ? `<p class="tp-full">${esc(it.Overview)}</p>` : ""}<div class="tp-sidedet">${facts.map((f) => `<p><b>${esc(f[0])}</b> ${esc(String(f[1]))}</p>`).join("")}</div>`);
+  };
+
   // ---------- keyboard ----------
   const keys = (e) => {
     if (e.target.tagName === "INPUT" || $(".shade")) return;
@@ -1235,12 +1244,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
     else if ((k === "n" || k === "N") && $("#pNx")) $("#pNx").click();
     else if ((k === "p" || k === "P") && $("#pPv")) $("#pPv").click();
     else if (k === "e" && $("#pList")) $("#pList").click();
-    // Glowfin new look: I opens the same Story and details panel as the title page (Up stays volume here)
-    else if (k === "i" || k === "I") {
-      const name = isEp ? `${it.SeriesName || ""} · S${it.ParentIndexNumber}:E${it.IndexNumber} · ${it.Name || ""}` : (it.Name || "");
-      const facts = [[isEp ? "Network" : "Studio", (it.Studios || []).slice(0, 2).map((x) => x.Name).join(", ")], ["Genres", (it.Genres || []).join(", ")], ["Year", it.ProductionYear || ""]].filter((f) => f[1]);
-      B.side(`<h3>Story and details</h3><p class="dim">${esc(name)}</p>${it.Overview ? `<p class="tp-full">${esc(it.Overview)}</p>` : ""}<div class="tp-sidedet">${facts.map((f) => `<p><b>${esc(f[0])}</b> ${esc(String(f[1]))}</p>`).join("")}</div>`);
-    }
+    else if (k === "i" || k === "I") showStory();
     else if (/^[0-9]$/.test(k) && !e.ctrlKey && !e.metaKey) { v.currentTime = (total() * +k) / 10; }
     else if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); showKeys(); return; }
     else if (k === "Escape" && !document.fullscreenElement) leave();

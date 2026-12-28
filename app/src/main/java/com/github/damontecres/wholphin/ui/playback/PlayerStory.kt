@@ -10,9 +10,9 @@ import com.github.damontecres.wholphin.ui.detail.title.titleDetails
 import org.jellyfin.sdk.model.api.BaseItemKind
 
 /**
- * Glowfin new look "Up in the player shows Story and details" (Ben 2026-11-22): press Up while watching and the
- * same right-hand Story and details panel as the details page slides in: the story of what's playing (the
- * episode's own story for a show), then studio, dates, genres and so on. The video keeps playing; Back closes it.
+ * "Story and details" in the player's Settings (Ben 2026-12-27: it used to open with Up, which now goes to the seek
+ * bar): the same right-hand panel as the details page, with the story of what's playing (the episode's own story for
+ * a show), then studio, dates, genres and so on. The video keeps playing; Back returns to Settings.
  */
 @Composable
 internal fun PlayerStoryPanel(

@@ -27,9 +27,17 @@ class ControllerViewState internal constructor(
     /** Benflix: how tall the controls at the bottom are (in pixels), so subtitles can slide up above them */
     var controlsHeightPx by mutableStateOf(0)
 
-    fun showControls(milliseconds: Long = hideMilliseconds) {
+    /** Whether the remote starts on the seek bar (Up brought the controls up) instead of on Play */
+    var startOnSeekBar = false
+        private set
+
+    fun showControls(
+        milliseconds: Long = hideMilliseconds,
+        onSeekBar: Boolean = false,
+    ) {
         if (controlsEnabled) {
             if (!_controlsVisible) {
+                startOnSeekBar = onSeekBar
                 com.github.damontecres.wholphin.util.PlayerTimer
                     .barAsked()
             }
