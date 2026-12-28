@@ -1,0 +1,8 @@
+  [80,48][284,101] Glowfin
+  [147,52][284,97] Glowfin
+  [1697,52][1840,97] 2:55 PM
+  [764,224][1212,418] Sign in with
+your phone
+  [764,446][1844,545] Point its camera at the square, sign in there, and type this code: 628 119
+* [764,593][1059,689] 
+  [806,620][1017,663] Type it here

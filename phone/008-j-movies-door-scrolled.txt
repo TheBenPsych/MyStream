@@ -1,0 +1,27 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][204,300] For you
+  [277,283][489,300] Find a movie
+  [562,283][736,300] Movie sets
+  [809,283][928,300] My List
+  [64,359][181,411] Jungle Book
+  [64,481][181,657] King Lear
+  [215,505][415,554] King Lear
+  [215,561][512,601] Movie · 53 min left
+  [39,726][1041,781] Good for tonight
+  [39,801][311,1209] The Great Train Robbery
+  [39,1253][1041,1308] Top 10 movies this week
+  [258,1328][530,1736] King Lear
+  [783,1328][1055,1736] Night of the Living Dead
+  [39,1780][902,1835] Recently added
+  [902,1749][1041,1855] See all
+  [39,1855][311,2175] Dracula
+  [340,1855][612,2175] Sahara
+  [641,1855][913,2175] Caminandes: Llama Drama
+  [942,1855][1080,2175] Caminandes: Llamigos
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

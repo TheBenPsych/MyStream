@@ -1,0 +1,5 @@
+  [106,1134][974,1243] Type for sdk_google_atv64_x86_64
+  [106,1275][974,1368] The TV is on Search. What you type shows up there.
+* [106,1396][974,1522] 
+  [138,1432][559,1481] Movie, show or actor
+  [148,1580][239,1623] Done

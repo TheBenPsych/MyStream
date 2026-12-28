@@ -1,0 +1,30 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][204,323] For you
+  [277,283][489,323] Find a movie
+  [562,283][736,323] Movie sets
+  [809,283][928,323] My List
+  [39,373][207,413] 1903 · 12m
+  [90,428][144,474] 7.0
+  [229,428][299,474] 100
+  [39,494][1041,696] After the train station clerk is assaulted and left bound and gagged, then the departing train and its passengers robbed, a posse goes in hot pursuit of the fleeing bandits.
+  [526,759][609,805] Play
+  [69,997][167,1033] Trailer
+  [343,997][453,1033] My List
+  [643,997][715,1033] Rate
+  [890,997][1031,1033] Full page
+  [39,1087][1041,1142] Top 10 movies this week
+  [258,1162][530,1570] King Lear
+  [783,1162][1055,1570] Night of the Living Dead
+  [39,1614][902,1669] Recently added
+  [902,1583][1041,1689] See all
+  [39,1689][311,2097] Dracula
+  [340,1689][612,2097] Sahara
+  [641,1689][913,2097] Caminandes: Llama Drama
+  [942,1689][1080,2097] Caminandes: Llamigos
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

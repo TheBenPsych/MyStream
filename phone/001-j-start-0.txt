@@ -1,0 +1,4 @@
+  [59,170][307,235] Glowfin
+  [141,175][307,231] Glowfin
+  [59,535][884,627] Looking for your server
+  [59,652][474,704] Checking this Wi-Fi.

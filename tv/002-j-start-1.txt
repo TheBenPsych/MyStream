@@ -1,0 +1,9 @@
+  [80,48][284,101] Glowfin
+  [147,52][284,97] Glowfin
+  [1695,52][1840,97] 2:54 PM
+  [724,224][1342,418] Your server isn't
+on this Wi-Fi
+  [724,446][1724,545] Point your phone's camera at the square and type the address there. This TV does the rest.
+  [1085,632][1284,675] Look again
+* [724,605][1019,701] 
+  [766,632][977,675] Type it here

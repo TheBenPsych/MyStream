@@ -1,0 +1,7 @@
+  [59,170][307,235] Glowfin
+  [141,175][307,231] Glowfin
+  [59,314][776,406] What's the address?
+  [59,426][1021,541] The one you open Glowfin with when you're not at home.
+  [64,600][559,646] Like myserver.duckdns.org
+* [103,679][992,796] https://demo.jellyfin.org/stable
+  [483,895][598,947] Go in

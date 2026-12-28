@@ -1,0 +1,17 @@
+  [152,136][895,201] 53 minutes left. Done by 3:57.
+  [152,213][415,278] King Lear
+  [152,284][785,319] 1953 · 1h 22m · TV Movie · History · IMDb 8.0
+  [152,333][984,417] In this abridged television production, Lear vows revenge against his conniving daughters after they try to take swift control of his power.
+  [152,62][295,97] ‹  Dracula
+  [228,466][360,506] Resume
+  [416,469][512,504] Trailer
+  [556,469][662,504] My List
+  [706,469][775,504] Rate
+  [819,469][892,504] More
+  [435,647][533,687] About
+* [124,621][403,705] 
+  [152,647][375,687] More like this
+  [152,725][360,1037] Dracula
+  [1664,49][1774,112] 3:04
+  [1782,73][1824,106] PM
+  [36,1001][84,1049] demo
