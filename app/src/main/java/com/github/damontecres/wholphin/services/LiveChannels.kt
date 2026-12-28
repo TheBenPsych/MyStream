@@ -75,12 +75,15 @@ object LiveChannels {
             cachedAt = 0L
             return emptyList()
         }
+        val typeOf = liveTypes(dtos.mapNotNull { it.channelNumber?.toIntOrNull() })
         val rows =
             dtos
                 .mapIndexed { i, dto ->
                     val item = BaseItem(dto, useSeriesForPrimary = false)
+                    val number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i)
                     ChannelSchedule(
-                        number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i),
+                        number = number,
+                        type = typeOf(number),
                         // Until the fresh guide is in, the kept guide's shows for this channel (if any)
                         programs = keptPrograms[dto.id] ?: listOf(noGuide(item, now)),
                         live = LiveChannel(dto.id, dto.channelName ?: dto.name.orEmpty(), item),
@@ -157,6 +160,7 @@ object LiveChannels {
         return try {
             val saved = diskCache.read(keptName(userId), SavedGuide.serializer(), KEPT_MAX_AGE_MS) ?: return emptyList()
             val programs = saved.programs.groupBy { it.channelId }
+            val typeOf = liveTypes(saved.channels.mapNotNull { it.channelNumber?.toIntOrNull() })
             saved.channels
                 .mapIndexed { i, dto ->
                     val item = BaseItem(dto, useSeriesForPrimary = false)
@@ -165,8 +169,10 @@ object LiveChannels {
                             .orEmpty()
                             .mapNotNull { it.toProgram() }
                             .filter { it.endMs > now }
+                    val number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i)
                     ChannelSchedule(
-                        number = dto.channelNumber?.toIntOrNull() ?: (NO_NUMBER + i),
+                        number = number,
+                        type = typeOf(number),
                         programs = list.ifEmpty { listOf(noGuide(item, now)) },
                         live = LiveChannel(dto.id, dto.channelName ?: dto.name.orEmpty(), item),
                     )

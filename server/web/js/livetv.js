@@ -3,8 +3,17 @@
    Up/Down change channel by number, Left opens the side guide. */
 "use strict";
 
-const TYPES = [[100, "News"], [200, "Movies"], [300, "Comedy"], [400, "Drama & Crime"], [500, "Reality"], [600, "Kids & Family"], [700, "Sports"], [800, "Sci-Fi & Anime"], [900, "Classic TV"], [1100, "Documentaries & Nature"], [1200, "Food & Home"], [1300, "Holiday"]];
-const typeOf = (num) => { const n = Math.floor(parseFloat(num) / 100) * 100; const t = TYPES.find((x) => x[0] === n); return t ? t[1] : "More channels"; };
+// A type's first channel number (keep in step with CATEGORIES in benflix_livetv.py and LiveTvGroups in the app). The old
+// numbers, from before 2026-12-28, never went above 1399; they are for a Tower that hasn't got the longer list yet.
+const TYPES = [[100, "News"], [200, "Local News"], [300, "Movies"], [500, "Drama & Crime"], [700, "True Crime"], [900, "Comedy"], [1100, "Reality"], [1300, "Game Shows"], [1400, "Kids & Family"], [1600, "Sports"], [1800, "Sci-Fi & Anime"], [1900, "Classic TV"], [2000, "Westerns"], [2100, "Documentaries & Nature"], [2300, "Food & Home"], [2500, "Cars & Outdoors"], [2600, "Music"], [2800, "Relax & Scenery"], [2900, "Holiday"], [3000, "Shopping & Faith"], [3100, "More channels"]];
+const OLD_TYPES = [[100, "News"], [200, "Movies"], [300, "Comedy"], [400, "Drama & Crime"], [500, "Reality"], [600, "Kids & Family"], [700, "Sports"], [800, "Sci-Fi & Anime"], [900, "Classic TV"], [1100, "Documentaries & Nature"], [1200, "Food & Home"], [1300, "Holiday"]];
+const typesOf = (chs) => {
+  const blocks = chs.some((c) => { const n = parseFloat(c.ChannelNumber); return n >= 1400 && n < 3100; }) ? TYPES : OLD_TYPES;
+  return (num) => { const n = parseFloat(num), t = blocks.filter((x) => n >= x[0]).pop(); return t ? t[1] : "More channels"; };
+};
+// A type's name on the screen (its saved name never changes, so the types someone switched off stay off)
+const TYPE_WORDS = { "Documentaries & Nature": "Nature and history", "Sci-Fi & Anime": "Sci-fi and anime", "Classic TV": "Classic TV" };
+const typeWords = (t) => TYPE_WORDS[t] || (t.charAt(0) + t.slice(1).toLowerCase()).replace(" & ", " and ");
 // Favourites, recently watched and hidden types follow the person (same place the TV app keeps them).
 // Full check 7A: the app saves a channel as "live:cnn" and a type without a number as "Live TV", the browser saved "CNN"
 // and "More channels", so neither ever saw the other's favourites. The browser now uses the app's names, and turns its
@@ -39,12 +48,12 @@ const channelAsk = () => B.get(`/LiveTv/Channels?userId=${B.uid()}&EnableImages=
 B.channelList = () => (B.cache.channels && Date.now() - B.cache.channels.t < CHANNEL_KEEP_MS
   ? Promise.resolve(B.cache.channels.v)
   : B.cached("channel-list", CHANNEL_KEEP_MS, async () => {
-    const ch = await channelAsk();
+    const ch = await channelAsk(), typeOf = typesOf(ch.Items || []);
     return (ch.Items || []).map((c) => Object.assign({}, c, { _progs: [], _type: typeOf(c.ChannelNumber) }))
       .sort((a, b) => parseFloat(a.ChannelNumber || 99999) - parseFloat(b.ChannelNumber || 99999));
   }));
 B.channels = () => B.cached("channels", CHANNEL_KEEP_MS, async () => {
-  const ch = await channelAsk();
+  const ch = await channelAsk(), typeOf = typesOf(ch.Items || []);
   // The next 3 hours of the guide, asked for 100 channels at a time all at once (Jellyfin answers the pieces side by
   // side), instead of one ask for every programme on ~570 channels
   const ids = (ch.Items || []).map((c) => c.Id);
@@ -135,13 +144,13 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   // The types you haven't switched off are words along the top, each a page of its own
   const setWords = () => {
     if (narrow) return;
-    B.PAGE_TABS.live = [...LIVE_WORDS, ...types.filter((x) => !hidden.has(x)).map((x) => [x, typeLink(x)]), ["Edit guide", "#/live?v=edit"]];
+    B.PAGE_TABS.live = [...LIVE_WORDS, ...types.filter((x) => !hidden.has(x)).map((x) => [typeWords(x), typeLink(x)]), ["Edit guide", "#/live?v=edit"]];
     const line = $("#page > .ptabs"), words = B.pageTabs(location.hash);
     if (line) line.outerHTML = words; else $("#page > .top").insertAdjacentHTML("afterend", words);
     B.wireTop();
   };
   setWords();
-  const typeList = () => `<div class="lt-types">${types.map((x) => `<button class="opt ${hidden.has(x) ? "" : "on"}" data-t="${esc(x)}">${esc(x)}<small>${hidden.has(x) ? "Off" : "On"}</small></button>`).join("")}</div>`;
+  const typeList = () => `<div class="lt-types">${types.map((x) => `<button class="opt ${hidden.has(x) ? "" : "on"}" data-t="${esc(x)}">${esc(typeWords(x))}<small>${hidden.has(x) ? "Off" : "On"}</small></button>`).join("")}</div>`;
   const typeHelp = "Switch off the types you never watch. They leave the guide, and you skip them when you change channels.";
   const switchType = async (e) => {
     const b = e.target.closest(".lt-types [data-t]"); if (!b) return;
@@ -215,7 +224,7 @@ B.route(/^\/live(?:\?(.*))?$/, async (m, nav) => {
   $("#rows").innerHTML = narrow
     ? `<section class="rowx lt-guide">
       <div class="gridbar" style="--accent:${DOORS.live.color};top:var(--bar)">${find}
-      ${view === "guide" ? `${favs.length ? `<button class="chip" data-type="__fav">★ Favourites</button>` : ""}${types.map((x) => `<button class="chip" data-type="${esc(x)}">${esc(x)}</button>`).join("")}
+      ${view === "guide" ? `${favs.length ? `<button class="chip" data-type="__fav">★ Favourites</button>` : ""}${types.map((x) => `<button class="chip" data-type="${esc(x)}">${esc(typeWords(x))}</button>`).join("")}
       <button class="chip" id="editTypes">Edit types</button>` : ""}</div>${none}
       <div class="guide nn"${shown.length ? "" : " hidden"}><div class="ghead"><span>Channel</span><span>Now</span><span>Next</span></div><div id="gRows"></div><div id="gMore"></div></div></section>`
     : `<section class="rowx lg"><div class="guide"><div class="ghead">${find}<div class="times" id="gTimes"></div></div>${none}<div id="gRows"></div><div id="gMore"></div></div><div class="lg-strip" id="lgStrip" hidden></div></section>`;

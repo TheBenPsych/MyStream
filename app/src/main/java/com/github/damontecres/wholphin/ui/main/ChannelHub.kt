@@ -53,6 +53,7 @@ import coil3.toBitmap
 import com.github.damontecres.wholphin.services.ChannelPrefs
 import com.github.damontecres.wholphin.services.ChannelSchedule
 import com.github.damontecres.wholphin.services.FAVOURITES_GROUP
+import com.github.damontecres.wholphin.services.NO_TYPE
 import com.github.damontecres.wholphin.services.group
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -73,7 +74,17 @@ import org.jellyfin.sdk.model.api.ImageType
 internal fun groupLabel(group: String): String =
     when (group) {
         FAVOURITES_GROUP -> "★ Favourites"
-        else -> group
+        else -> typeWords(group)
+    }
+
+/** A type's name on the screen. (Its saved name never changes, so the types someone switched off stay off.) */
+internal fun typeWords(group: String): String =
+    when (group) {
+        NO_TYPE -> "More channels"
+        "Documentaries & Nature" -> "Nature and history"
+        "Sci-Fi & Anime" -> "Sci-fi and anime"
+        "Classic TV" -> group
+        else -> group.replace(" & ", " and ").lowercase().replaceFirstChar { it.uppercase() }
     }
 
 /** Channels matching what was typed: a channel number, or part of a channel's name */

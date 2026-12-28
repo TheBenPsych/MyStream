@@ -316,7 +316,7 @@ internal const val LIVE_EDIT = "edit"
 internal const val LIVE_TYPE = "type:"
 
 /** What a type is called along the top (channels with a number that fits no type have none) */
-internal fun liveTypeName(group: String): String = if (group == "Live TV") "More channels" else group
+internal fun liveTypeName(group: String): String = typeWords(group)
 
 private const val ROOMY_WIDTH = 600
 
@@ -1233,7 +1233,7 @@ private fun GroupHeading(name: String) {
                     withStyle(SpanStyle(color = StarGold)) { append("★  ") }
                     append("Favourites")
                 } else {
-                    append(name)
+                    append(typeWords(name))
                 }
             },
         fontSize = BenflixType.small,

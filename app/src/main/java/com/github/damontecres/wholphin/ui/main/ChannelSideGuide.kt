@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.ChannelPrefs
 import com.github.damontecres.wholphin.services.ChannelSession
-import com.github.damontecres.wholphin.services.ChannelTileOrder
 import com.github.damontecres.wholphin.services.FAVOURITES_GROUP
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.group
@@ -94,8 +93,7 @@ private fun SideGuideContent(
         remember(lineup, hidden, favourites) {
             val present = lineup.map { it.group() }.distinct()
             listOfNotNull(FAVOURITES_GROUP.takeIf { favourites.isNotEmpty() }) +
-                ChannelTileOrder.filter { it in present && it !in hidden } +
-                present.filter { it !in ChannelTileOrder && it !in hidden }
+                present.filter { it !in hidden }
         }
     var group by remember { mutableStateOf(playing?.group()?.takeIf { it in groups } ?: groups.firstOrNull()) }
     var query by remember { mutableStateOf("") }
