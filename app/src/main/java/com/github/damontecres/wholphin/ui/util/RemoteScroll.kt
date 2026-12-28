@@ -62,6 +62,8 @@ class RemoteScroll internal constructor(
     private val scope: CoroutineScope,
     /** Nothing above it to go to (a panel), so Up stops at the top */
     private val closedTop: Boolean,
+    /** Only words inside a bigger page: the arrows can go in from above and out again at the end */
+    internal val wordsOnly: Boolean,
 ) {
     internal val body = FocusRequester()
     internal val top = FocusRequester()
@@ -135,14 +137,14 @@ class RemoteScroll internal constructor(
         if (closedTop && !down && topOpen && now == 0) return true
         stayedInside = false
         byArrow = true
-        floorOpen = down
+        floorOpen = down && !wordsOnly
         val moved = focus.moveFocus(direction)
         floorOpen = false
         if (moved && !stayedInside) return true
         byArrow = false
         val scrolled = go(if (down) now + step() else now - step())
         // Down at the very end stays where it is
-        return scrolled || down
+        return scrolled || (down && !wordsOnly)
     }
 
     /** Down found nothing more to press */
@@ -155,7 +157,13 @@ class RemoteScroll internal constructor(
     private fun towards(
         rect: Rect,
         step: Int,
-    ) = scrollTowards(rect.top.roundToInt(), rect.bottom.roundToInt(), now, view, step)
+    ): Int {
+        // Room above and below it, so the name over a row of covers comes along
+        val room = (view * ROOM).roundToInt()
+        val top = (rect.top.roundToInt() - room).coerceAtLeast(0)
+        val bottom = (rect.bottom.roundToInt() + room / 2).coerceAtMost(end + view)
+        return scrollTowards(top, bottom, now, view, step)
+    }
 
     private fun go(to: Int): Boolean {
         val next = to.coerceIn(0, end)
@@ -175,6 +183,7 @@ class RemoteScroll internal constructor(
 
     private companion object {
         const val STEP = .75f
+        const val ROOM = .12f
     }
 }
 
@@ -209,10 +218,13 @@ internal fun scrollTowards(
     }
 
 @Composable
-fun rememberRemoteScroll(closedTop: Boolean = false): RemoteScroll {
+fun rememberRemoteScroll(
+    closedTop: Boolean = false,
+    wordsOnly: Boolean = false,
+): RemoteScroll {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    return remember(scroll, scope) { RemoteScroll(scroll, scope, closedTop) }
+    return remember(scroll, scope, wordsOnly) { RemoteScroll(scroll, scope, closedTop, wordsOnly) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -266,7 +278,7 @@ fun RemoteScrollColumn(
                     .height(1.dp)
                     .focusRequester(state.top)
                     .onFocusChanged { if (!it.isFocused) state.topOpen = false }
-                    .focusProperties { canFocus = state.topOpen }
+                    .focusProperties { canFocus = state.topOpen || state.wordsOnly }
                     .focusable(),
             )
             CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {

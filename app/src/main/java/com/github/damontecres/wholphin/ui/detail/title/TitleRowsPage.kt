@@ -49,6 +49,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -87,8 +92,10 @@ import com.github.damontecres.wholphin.ui.touch.isTvKnown
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.FirstRowPinBringIntoViewSpec
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -416,6 +423,8 @@ internal fun WideRowsTitlePage(
         }
         // The tabs, and the tab's content under them
         if (sections.isNotEmpty()) {
+            val words = androidx.compose.runtime.key(sections.getOrNull(tab)?.name) { rememberRemoteScroll() }
+            val wordsTab = isTv && sections.getOrNull(tab)?.let { it.info && it.scrolls } == true
             CalmTabLine(
                 tabs = sections,
                 tab = tab,
@@ -425,7 +434,10 @@ internal fun WideRowsTitlePage(
                 modifier =
                     Modifier
                         .padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP)
-                        .onFocusChanged { tabsHaveFocus = it.hasFocus },
+                        .onFocusChanged { tabsHaveFocus = it.hasFocus }
+                        .onPreviewKeyEvent {
+                            wordsTab && it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && words.enter()
+                        },
                 down = tabBody,
             )
             // E1: a tab that pins its first row may slide it up into the gap under the tab line
@@ -442,7 +454,13 @@ internal fun WideRowsTitlePage(
                     val section = sections.getOrNull(tab)
                     if (section != null) {
                         val scope = TitleTabScope(side = side, wide = true)
-                        if (section.scrolls) {
+                        if (wordsTab) {
+                            // About is mostly words (Ben 2026-12-27): Down and Up scroll through all of them
+                            LaunchedEffect(onTop) { if (onTop) words.toTop() }
+                            RemoteScrollColumn(state = words, modifier = Modifier.fillMaxSize()) {
+                                Column(Modifier.padding(top = lift, bottom = 24.dp)) { section.content(scope) }
+                            }
+                        } else if (section.scrolls) {
                             val scroll = rememberScrollState()
                             LaunchedEffect(onTop) { if (isTv && onTop) scroll.animateScrollTo(0) }
                             val usual = LocalBringIntoViewSpec.current

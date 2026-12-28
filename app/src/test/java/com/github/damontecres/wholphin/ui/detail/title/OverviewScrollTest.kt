@@ -96,6 +96,17 @@ class OverviewScrollTest {
         walk(links = listOf("link-1", "link-2"), lines = LINES + 12)
     }
 
+    /** The same words on a movie's or show's own page */
+    @Test
+    fun `About on a movie or show page scrolls to its end and back`() {
+        page(rows = true) {
+            Lines(0 until 16)
+            Link("link-1")
+            Lines(16 until LINES)
+        }
+        walk(links = listOf("link-1"), tab = "About")
+    }
+
     @Test
     fun `an overview that fits stays put`() {
         page {
@@ -124,7 +135,10 @@ class OverviewScrollTest {
         assertEquals(740, scrollTowards(top = 900, bottom = 940, now = 0, view = 200, step = Int.MAX_VALUE))
     }
 
-    private fun page(content: @Composable () -> Unit) {
+    private fun page(
+        rows: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
         rule.setContent {
             CompositionLocalProvider(LocalImageUrlService provides mockk(relaxed = true)) {
                 TitlePage(
@@ -133,7 +147,12 @@ class OverviewScrollTest {
                     picture = TitlePicture.Wide(null),
                     info = "2026",
                     buttons = listOf(TitleButton("Ask for it", BenflixIcon.REQUESTS, {})),
-                    tabs = listOf(TitleTab("Overview") { Column { content() } }, TitleTab("Cast") { Text("Cast") }),
+                    tabs =
+                        listOf(
+                            TitleTab(if (rows) "About" else "Overview", info = rows) { Column { content() } },
+                            TitleTab("Cast") { Text("Cast") },
+                        ),
+                    rows = rows,
                 )
             }
         }
@@ -146,9 +165,10 @@ class OverviewScrollTest {
     private fun walk(
         links: List<String>,
         lines: Int = LINES,
+        tab: String = "Overview",
     ) {
         press(Key.DirectionDown)
-        assertEquals("Overview", focused())
+        assertEquals(tab, focused())
         val seen = mutableSetOf<Int>()
         val lit = mutableListOf<String>()
 
@@ -167,11 +187,11 @@ class OverviewScrollTest {
         seen.clear()
         look()
         var back = 0
-        while (focused() != "Overview" && back++ < PRESSES) {
+        while (focused() != tab && back++ < PRESSES) {
             press(Key.DirectionUp)
             look()
         }
-        assertEquals("Up comes back to the tab", "Overview", focused())
+        assertEquals("Up comes back to the tab", tab, focused())
         assertEquals("lines never seen going up", emptyList<Int>(), (0 until lines).filter { it !in seen })
         assertTrue("the first line is back", shows(0))
     }

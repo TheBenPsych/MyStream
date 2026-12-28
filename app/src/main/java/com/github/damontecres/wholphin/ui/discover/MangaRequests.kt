@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,7 +54,9 @@ import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.items
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -492,12 +492,12 @@ fun MangaAboutPage(
         }
     }
     val coverWidth = if (wide) 230.dp else 160.dp
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 18.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
-        modifier = modifier.fillMaxSize(),
-    ) {
-        item(key = "top") {
+    // The story sits between the button and the row under it, so Down has to scroll through it too
+    RemoteScrollColumn(state = rememberRemoteScroll(), modifier = modifier.fillMaxSize()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 18.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 48.dp),
+        ) {
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = edge)) {
                     BookCoverImage(about.card.cover, about.card.name, Modifier.width(coverWidth).aspectRatio(BOOK_RATIO))
@@ -509,9 +509,9 @@ fun MangaAboutPage(
                     words(Modifier.fillMaxWidth())
                 }
             }
-        }
-        if (about.more.isNotEmpty()) {
-            item(key = "more") { CoverRow("More like this", about.more, wide, onOpen = viewModel::open, onAsk = null, edge = edge) }
+            if (about.more.isNotEmpty()) {
+                CoverRow("More like this", about.more, wide, onOpen = viewModel::open, onAsk = null, edge = edge)
+            }
         }
     }
 }

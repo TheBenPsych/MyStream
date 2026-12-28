@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -78,8 +76,10 @@ import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import com.github.damontecres.wholphin.util.launch
 import com.github.damontecres.wholphin.util.rememberCoroutineScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -1195,14 +1195,15 @@ private fun TidySection(
         }
         tidy.result?.let { Text(it, fontSize = BenflixType.body, color = BenflixColors.Text) }
         if (tidy.lines.isNotEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 260.dp)
-                    .clip(BenflixShapes.Card)
-                    .background(BenflixColors.Raised)
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
+            RemoteScrollColumn(
+                state = rememberRemoteScroll(wordsOnly = true),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .clip(BenflixShapes.Card)
+                        .background(BenflixColors.Raised)
+                        .padding(10.dp),
             ) {
                 tidy.lines.takeLast(120).forEach { Text(it, fontSize = BenflixType.tag, color = BenflixColors.Soft) }
             }

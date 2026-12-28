@@ -96,6 +96,7 @@ import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.RemoteScroll
 import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
@@ -1076,11 +1077,9 @@ internal fun TitleDetailsPanel(
 ) {
     BenflixPanelDialog(onDismissRequest = onDismiss) {
         val close = remember { FocusRequester() }
-        LaunchedEffect(Unit) { close.tryRequestFocus() }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        ) {
+        val words = rememberRemoteScroll(closedTop = true)
+        StartAtFirstLine(words, close)
+        RemoteScrollColumn(state = words, spacing = 14.dp, modifier = Modifier.fillMaxWidth()) {
             Text("Story and details", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             if (!story.isNullOrBlank()) {
@@ -1617,6 +1616,19 @@ fun TitleTextLink(
     }
 }
 
+/** Words longer than their panel start at the first line, and Down reads on to [close]. Short ones start on it. */
+@Composable
+private fun StartAtFirstLine(
+    words: RemoteScroll,
+    close: FocusRequester,
+) {
+    val isTv = rememberIsTv()
+    LaunchedEffect(Unit) {
+        snapshotFlow { words.scroll.viewportSize }.first { it > 0 }
+        if (!isTv || !words.enterTop()) close.tryRequestFocus()
+    }
+}
+
 /** The whole story, in the one Benflix panel (side panel on TV, sheet on phones). Long ones scroll. */
 @Composable
 fun TitleStoryPanel(
@@ -1625,14 +1637,9 @@ fun TitleStoryPanel(
     onDismiss: () -> Unit,
 ) {
     BenflixPanelDialog(onDismissRequest = onDismiss) {
-        val isTv = rememberIsTv()
         val close = remember { FocusRequester() }
         val words = rememberRemoteScroll(closedTop = true)
-        LaunchedEffect(Unit) {
-            // A story longer than the panel starts at its first line, and Down reads on to Close
-            snapshotFlow { words.scroll.viewportSize }.first { it > 0 }
-            if (!isTv || !words.enterTop()) close.tryRequestFocus()
-        }
+        StartAtFirstLine(words, close)
         RemoteScrollColumn(state = words, spacing = 14.dp, modifier = Modifier.fillMaxWidth()) {
             Text("The story", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)

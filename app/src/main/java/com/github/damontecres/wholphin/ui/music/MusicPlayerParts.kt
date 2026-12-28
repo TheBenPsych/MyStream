@@ -64,7 +64,9 @@ import com.github.damontecres.wholphin.ui.theme.lightAmount
 import com.github.damontecres.wholphin.ui.theme.mainAtRest
 import com.github.damontecres.wholphin.ui.theme.surfaceBorder
 import com.github.damontecres.wholphin.ui.theme.surfaceColors
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import org.jellyfin.sdk.model.api.LyricDto
 import org.jellyfin.sdk.model.extensions.ticks
 import kotlin.time.Duration.Companion.milliseconds
@@ -570,14 +572,15 @@ fun AboutTab(
     about: AboutSong?,
     onArtist: (java.util.UUID) -> Unit,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    if (about == null || about.loading) {
+        Text("Looking it up…", fontSize = BenflixType.body, color = BenflixColors.Soft)
+        return
+    }
+    RemoteScrollColumn(
+        state = rememberRemoteScroll(wordsOnly = about.artistId == null),
+        spacing = 12.dp,
+        modifier = Modifier.fillMaxSize(),
     ) {
-        if (about == null || about.loading) {
-            Text("Looking it up…", fontSize = BenflixType.body, color = BenflixColors.Soft)
-            return@Column
-        }
         MusicKicker("About the artist")
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(about.artistImage, Modifier.size(72.dp), shape = CircleShape)
@@ -594,7 +597,7 @@ fun AboutTab(
             about.artistId?.let { id -> MusicButton("Go to artist", BenflixIcon.PERSON, onClick = { onArtist(id) }) }
         }
         about.artistBio?.let {
-            Text(it, fontSize = BenflixType.small, color = BenflixColors.Soft, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Text(it, fontSize = BenflixType.small, color = BenflixColors.Soft)
         }
         if (about.credits.isNotEmpty()) {
             MusicKicker("Credits", Modifier.padding(top = 4.dp))
