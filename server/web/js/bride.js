@@ -3,7 +3,7 @@
 "use strict";
 (() => {
   // ======================================================= rules (the app's RideRules.kt: change both)
-  const TOP = 50, OUT = 0.5, DOOR = 1.74, SHUT = 0.45, STICKY = 0.95, BLINK = 0.32, PROP = 1.8, PROP_LANE = 0.76, CALM = 3, PEOPLE = 15, STOPS = 15;
+  const TOP = 50, OUT = 0.5, DOOR = 1.74, SHUT = 0.45, STICKY = 0.95, BLINK = 0.32, PROP = 1.8, PROP_LANE = 0.76, CALM = 3, HIGHEST = 999, BATCH = 5, PEOPLE = 15, STOPS = 15;
   const PACE = { super: 1, nurse: 0.85, hood: 0.7, old: 1.3, welder: 1.1, singer: 0.95, surgeon: 1, patient: 1.25, orderly: 0.9, bellhop: 0.85, widow: 1.2, pianist: 1, cook: 1.1, janitor: 1.15, coach: 0.7, diver: 1.3, captain: 1.05, stoker: 0.95 }, RESIDENTS = Object.keys(PACE).slice(0, 6); // how long the hallway takes them
   // What a floor looks like, what is broken there and on which side
   const HALLS = { amber: [], red: [], green: [], blue: [], flooded: [], burnt: [], ceiling_amber: ["ceiling", 0], ceiling_blue: ["ceiling", 0], door_red: ["door", -1], door_green: ["door", 1], floor_amber: ["floor", -1], floor_green: ["floor", 1],
@@ -21,6 +21,9 @@
   const HUMAN = [[0, "human"]], FULL = [[0, "full"]];
   /** What makes somebody human look like a monster for a moment. There is always a clue. */
   const DISGUISE = { hood: "mask", patient: "mask", pianist: "mask", coach: "mask", captain: "mask", welder: "helmet", nurse: "boxes", orderly: "boxes", bellhop: "boxes", janitor: "boxes", stoker: "boxes" };
+  /** What somebody does for the rest of the ride: the doors shut faster, more light where the power is out, runs back
+      for somebody who was left behind (once), or has a dog that barks when something is close that nobody sees yet */
+  const HELPS = { super: "doors", orderly: "doors", bellhop: "doors", janitor: "doors", stoker: "doors", hood: "light", surgeon: "light", diver: "light", nurse: "back", pianist: "back", coach: "back", captain: "back", old: "dog", patient: "dog", widow: "dog", cook: "dog" };
   /** The ways of a monster that isn't just walking up to the doors: along the ceiling; the same person twice; only
       while the lights blink off; out of something in the hallway; behind somebody's legs; back into the dark and changed */
   const TRICKS = ["ceiling", "twin", "dark", "inside", "low", "back"];
@@ -127,6 +130,26 @@
     else out.push(hallway(who, 0.1, Math.max(last + space, pace(who)), [[0, turned]]));
     return around(out, broken, bad);
   };
+  const stopOf = (floor, hall, list, trouble, calm, prop) => {
+    // Something big enough to hide in. Not every one has something in it.
+    const hides = list.find((w) => w.trick === "inside"), side = prop !== undefined ? prop : hides ? Math.sign(hides.path[0][2]) : !calm && dice(4) === 0 ? shuffled(free(list, HALLS[hall][1]))[0] || 0 : 0;
+    return { floor, hall, people: list.filter((w) => !w.monster).length, walkers: list, trouble: trouble || "", shut: trouble === "sticky" ? STICKY : SHUT, prop: side };
+  };
+  /** Nobody to save: the big one holds the doors */
+  const bigStop = (floor, hall) => Object.assign(stopOf(floor, hall, [], "", true, 0), { big: true });
+  /** The next few floors of a ride that doesn't end. done: how many there were already. */
+  const more = (building, from, done) => {
+    const halls = shuffled(building.halls), wrong = dice(BATCH), out = [];
+    let floor = from;
+    for (let i = 0; i < BATCH; i++) {
+      const number = done + i, people = number ? [0, 1, 1, 1, 1, 2, 2][dice(7)] : 1, trouble = i === wrong && number >= CALM ? Object.keys(TROUBLES)[dice(4)] : "";
+      if (number) floor -= 1 + dice(3);
+      // Faster and faster, up to where good eyes can still keep up
+      out.push(stopOf(floor, halls[i], walkers(people, Math.min(1.35, number / 26), !number, halls[i], building, trouble, number >= CALM - 1), trouble, number < CALM - 1));
+    }
+    if (Math.floor(done / BATCH) % 3 === 2) out.push(bigStop(floor - 1, halls[halls.length - 1]));
+    return out;
+  };
   const plan = (count, building) => {
     const busy = Math.min(13, count - 3), people = new Array(count).fill(0), order = shuffled([...Array(count - 1)].map((_, i) => i + 1)).slice(0, busy - 1);
     people[0] = 1; order.forEach((i) => { people[i] = 1; });
@@ -138,35 +161,103 @@
     // Each kind of trouble once, when everybody knows how it goes
     const trouble = {};
     shuffled([...Array(count - CALM)].map((_, i) => i + CALM)).slice(0, 4).forEach((i, n) => { trouble[i] = Object.keys(TROUBLES)[n]; });
-    return people.map((n, i) => {
-      const list = walkers(n, i / (count - 1), i === 0, halls[i], building, trouble[i], i >= CALM - 1), hides = list.find((w) => w.trick === "inside");
-      // Something big enough to hide in. Not every one has something in it.
-      const prop = hides ? Math.sign(hides.path[0][2]) : i >= CALM - 1 && dice(4) === 0 ? shuffled(free(list, HALLS[halls[i]][1]))[0] || 0 : 0;
-      return { floor: i ? floors[i - 1] : TOP, hall: halls[i], people: n, walkers: list, trouble: trouble[i] || "", shut: trouble[i] === "sticky" ? STICKY : SHUT, prop };
-    });
+    return people.map((n, i) => stopOf(i ? floors[i - 1] : TOP, halls[i], walkers(n, i / (count - 1), i === 0, halls[i], building, trouble[i], i >= CALM - 1), trouble[i], i < CALM - 1));
   };
 
-  /** One player rides from floor 50 to the lobby. One monster inside ends it. */
+  /** The dog hears it a moment before anybody can see it, and all the time where it is dark or full of smoke */
+  const barks = (stop, time) => stop.walkers.some((w) => w.monster && time > w.shows - 0.7 && time < (stop.trouble === "power" || stop.trouble === "smoke" ? w.arrives : w.shows + 0.3));
+
+  /** The big one at the bottom. It is too big to get in, so it holds the doors open. A press while its eyes are shut hits
+      its hands, and after three hits it lets go. Every wrong press lets it pull further, and so does a blink nobody used. */
+  class Big {
+    constructor() { this.time = 0; this.hits = 0; this.reach = 0; this.hitAt = this.pulledAt = -9; this.blinkAt = 2; }
+    get asleep() { return this.time >= this.blinkAt; }
+    get won() { return this.hits >= 3; }
+    get lost() { return this.reach >= 3; }
+    rest() { this.blinkAt = this.time + 1.2 + Math.random() * 1.6; }
+    press() {
+      // Nobody means to press twice within half a second
+      if (this.won || this.lost || this.time - Math.max(this.hitAt, this.pulledAt) < 0.5) return;
+      if (this.asleep) { this.hits++; this.hitAt = this.time; this.rest(); } else { this.reach++; this.pulledAt = this.time; }
+    }
+    tick(seconds) { if (this.won || this.lost) return; this.time += seconds; if (this.time >= this.blinkAt + 0.9 - 0.1 * this.hits) { this.reach += 0.5; this.pulledAt = this.time; this.rest(); } }
+    get doors() { return this.won ? 1 : Math.max(0, Math.min(1, 0.2 + 0.07 * this.hits - 0.05 * this.reach + 0.3 * Math.max(0, 1 - (this.time - this.hitAt) / 0.45))); }
+  }
+
+  /** One player rides down, floor by floor. One monster inside ends it. kind: "" (a whole building), "endless" or
+      "today" (given: its floors). */
   class Ride {
-    constructor(building) { this.building = building || "apartments"; this.stops = plan(STOPS, BUILDINGS[this.building]); this.number = 0; this.step = "riding"; this.time = 0; this.shutAt = null; this.saved = 0; this.aboard = 0; this.left = 0; this.monster = null; }
+    constructor(building, kind, given) {
+      this.kind = kind || ""; this.ahead = shuffled(Object.keys(BUILDINGS));
+      if (given) this.stops = given; else if (this.kind === "endless") this.stops = more(BUILDINGS[this.ahead.shift()], HIGHEST, 0);
+      else { this.stops = plan(STOPS, BUILDINGS[building || "apartments"]); this.stops.push(bigStop(1, this.stops[STOPS - 1].hall)); }
+      Object.assign(this, { number: 0, step: "riding", time: 0, shutAt: null, took: SHUT, saved: 0, aboard: 0, left: 0, monster: null, big: null, helpers: {}, ran: false, joined: null, fetched: null, wall: new Set() });
+    }
     get stop() { return this.stops[this.number]; }
-    get last() { return this.number === this.stops.length - 1; }
-    get doors() { return this.shutAt === null ? 0 : Math.min(1, Math.max(0, 1 - (this.shutAt - this.time) / this.stop.shut)); }
-    open() { if (this.step !== "riding") return; Object.assign(this, { time: 0, shutAt: null, aboard: 0, left: 0, step: "hall" }); }
-    press() { if (this.step === "hall" && this.shutAt === null) this.shutAt = this.time + this.stop.shut; }
+    get building() { return Object.keys(BUILDINGS).find((b) => BUILDINGS[b].halls.includes(this.stop.hall)); }
+    get last() { return this.kind !== "endless" && this.number === this.stops.length - 1; }
+    get caught() { return !!this.big && this.big.lost; }
+    get doors() { return this.big ? this.big.doors : this.shutAt === null ? 0 : Math.min(1, Math.max(0, 1 - (this.shutAt - this.time) / this.took)); }
+    open() { if (this.step !== "riding") return; Object.assign(this, { time: 0, shutAt: null, aboard: 0, left: 0, joined: null, fetched: null, big: this.stop.big ? new Big() : null, step: this.stop.big ? "big" : "hall" }); }
+    press() {
+      if (this.step === "big") this.big.press();
+      if (this.step === "hall" && this.shutAt === null) { this.took = this.stop.shut * (this.helpers.doors ? 0.7 : 1); this.shutAt = this.time + this.took; }
+    }
+    board(who) {
+      this.wall.add(who);
+      const help = HELPS[who];
+      if (!help || this.helpers[help] || (help === "back" && this.ran)) return;
+      this.helpers[help] = who; this.joined = who;
+    }
     tick(seconds) {
+      if (this.step === "big") {
+        const b = this.big, was = b.hits + b.reach * 10;
+        this.time += seconds; b.tick(seconds);
+        if (b.won) this.wall.add(`big_${this.building}`);
+        if (b.won || b.lost) this.step = "shut";
+        return b.won || b.lost || was !== b.hits + b.reach * 10;
+      }
       if (this.step !== "hall") return false;
       const before = this.time;
       this.time += seconds;
-      const open = this.shutAt === null ? this.time : Math.min(this.time, this.shutAt), inside = this.stop.walkers.filter((w) => w.arrives > before && w.arrives <= open), people = inside.filter((w) => !w.monster).length;
-      this.aboard += people; this.saved += people;
+      const open = this.shutAt === null ? this.time : Math.min(this.time, this.shutAt), inside = this.stop.walkers.filter((w) => w.arrives > before && w.arrives <= open), people = inside.filter((w) => !w.monster);
+      this.aboard += people.length; this.saved += people.length;
+      people.forEach((w) => this.board(w.who));
       this.monster = inside.find((w) => w.monster) || null;
       const done = !!this.monster || (this.shutAt !== null && this.time >= this.shutAt);
-      if (done) { this.left = this.stop.people - this.aboard; this.step = "shut"; }
-      return done || people > 0;
+      if (done) this.finish();
+      return done || people.length > 0;
     }
-    next() { if (this.step !== "shut") return; if (this.monster || this.last) this.step = "over"; else { this.number++; this.step = "riding"; } }
+    finish() {
+      this.left = this.stop.people - this.aboard; this.step = "shut";
+      if (this.monster) return;
+      this.stop.walkers.forEach((w) => { if (w.monster && w.shows <= this.time) this.wall.add(w.trick === "low" ? "crawler" : `${w.who}_face`); });
+      const runner = this.helpers.back;
+      if (this.left > 0 && runner) {
+        const lost = this.stop.walkers.filter((w) => !w.monster && w.arrives > this.shutAt).pop().who;
+        delete this.helpers.back; this.ran = true; this.left--; this.saved++; this.board(lost); this.fetched = [runner, lost];
+      }
+    }
+    next() {
+      if (this.step !== "shut") return;
+      if (this.monster || this.caught || this.last) { this.step = "over"; return; }
+      if (this.number === this.stops.length - 1) {
+        // Every building comes by before one comes back
+        const now = this.building;
+        if (!this.ahead.length) this.ahead = shuffled(Object.keys(BUILDINGS)).sort((a, b) => (a === now) - (b === now));
+        this.stops.push(...more(BUILDINGS[this.ahead.shift()], this.stop.floor - 1, this.stops.filter((s) => !s.big).length));
+      }
+      this.number++; this.big = null; this.step = "riding";
+    }
   }
+
+  /** Today's ride is the same for everybody in the house: web/ride-days.json has the floors, and the app has the same file */
+  const packed = (ride, building) => ({ b: building, s: ride.stops.map((s) => (s.big ? [s.floor, s.hall] : [s.floor, s.hall, s.trouble, s.prop, s.walkers.map((w) => [w.who, w.side, w.way, w.trick || "", w.disguised ? 1 : 0, w.path.flat().map((x) => Math.round(x * 1000) / 1000), w.looks.flat().map((x) => (typeof x === "number" ? Math.round(x * 1000) / 1000 : x))])])) });
+  const threes = (list, n) => list.reduce((out, x, i) => { if (i % n) out[out.length - 1].push(x); else out.push([x]); return out; }, []);
+  const unpacked = (day) => day.s.map(([floor, hall, trouble, prop, list]) => (list ? stopOf(floor, hall, list.map(([who, side, way, trick, disguised, path, looks]) => new Walker(who, threes(path, 3), threes(looks, 2), side, way).but({ trick, disguised: !!disguised })), trouble, false, prop) : bigStop(floor, hall)));
+  const dayNumber = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
+  let days = null;
+  const today = async () => { if (!days) days = await fetch("web/ride-days.json").then((x) => (x.ok ? x.json() : null)).then((x) => x && x.days); return days[dayNumber() % days.length]; };
 
   // ======================================================= pictures
 
@@ -175,7 +266,7 @@
   const ready = (names) => Promise.all(names.map((n) => { const i = picture(n); return i.decode ? i.decode().catch(() => {}) : null; }));
   /** Every picture is a strip of frames: standing, one foot up, the other foot up, and then the turning. Around the
       feet each frame goes from left, top, this wide and this high; then how many frames show the turning. */
-  const BOX = { human: [-110, -505, 220, 525, 0], face: [-110, -505, 220, 525, 2], part: [-185, -600, 340, 625, 2], full: [-230, -610, 460, 665, 4], odd: [-110, -505, 220, 525, 0], crawler: [-230, -300, 460, 390, 0], prop: [-150, -490, 300, 520, -1] };
+  const BOX = { human: [-110, -505, 220, 525, 0], face: [-110, -505, 220, 525, 2], part: [-185, -600, 340, 625, 2], full: [-230, -610, 460, 665, 4], odd: [-110, -505, 220, 525, 0], big: [214, 0, 532, 540, -1], hand: [-150, -130, 320, 560, -2], dog: [-150, -262, 300, 280, -1], crawler: [-230, -300, 460, 390, 0], prop: [-150, -490, 300, 520, -1] };
   const STEPS = [1, 0, 2, 0], TURN = 0.1; // the walk, and seconds for each frame of the turning
   /** The strip that shows somebody who looks like this: [its name, its box] */
   const stripOf = (w, look) => (w.trick === "low" ? ["crawler", "crawler"] : w.disguised ? [`${w.who}_odd`, "odd"] : [`${w.who}_${look}`, look]);
@@ -210,9 +301,9 @@
   const SMOKE = [[330, 330, 190, 0.8], [620, 300, 200, 0.8], [470, 230, 170, 0.75], [480, 440, 220, 0.7]], NEAR_SMOKE = [[340, 520, 170, 0.45], [640, 500, 160, 0.4]];
   const smoke = (c, list, time) => list.forEach(([x, y, r, a], i) => { const X = x + Math.sin(time * 0.5 + i * 2) * 40, g = c.createRadialGradient(X, y, 0, X, y, r); g.addColorStop(0, `rgba(125,128,120,${a})`); g.addColorStop(0.5, `rgba(125,128,120,${a * 0.7})`); g.addColorStop(1, "rgba(125,128,120,0)"); c.fillStyle = g; c.fillRect(X - r, y - r, r * 2, r * 2); });
   const rain = (c, time) => { c.strokeStyle = "rgba(207,230,234,.4)"; c.lineWidth = 1.8; c.beginPath(); for (let i = 0; i < 60; i++) { const x = 218 + (i * 97) % 524, y = (i * 61 + time * 900) % 560 - 20; c.moveTo(x, y); c.lineTo(x - 3, y + 22 + i % 4 * 8); } c.stroke(); };
-  const dark = (c, stop, time, blink) => {
+  const dark = (c, stop, time, blink, light) => {
     if (blink) c.fillStyle = "rgba(2,3,4,.93)";
-    else { const x = 480 + Math.sin(time * 1.5) * 150, g = c.createRadialGradient(x, 270, 90, x, 270, 270); g.addColorStop(0, "rgba(2,3,4,.1)"); g.addColorStop(1, "rgba(2,3,4,.95)"); c.fillStyle = g; }
+    else { const x = 480 + Math.sin(time * 1.5) * 150, far = light ? 420 : 270, g = c.createRadialGradient(x, 270, far / 3, x, 270, far); g.addColorStop(0, `rgba(2,3,4,${light ? 0 : 0.1})`); g.addColorStop(1, `rgba(2,3,4,${light ? 0.75 : 0.95})`); c.fillStyle = g; }
     c.fillRect(214, 0, 532, 540);
     // Their eyes always show
     stop.walkers.forEach((w) => {
@@ -232,6 +323,15 @@
     const storey = (stop, time, shutAt, hall) => {
       put(`hall_${stop.hall}`, 214, 0, 532, 540);
       if (!hall) return;
+      if (stop.big) {
+        const b = game.big;
+        c.fillStyle = "rgba(2,3,4,.55)"; c.fillRect(214, 0, 532, 540);
+        // It breathes, and comes closer when it pulls
+        const near = b ? 1 + 0.03 * b.reach + 0.12 * Math.max(0, 1 - (b.time - b.pulledAt) / 0.4) : 1;
+        c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip(); c.translate(480, 540 + Math.sin(time * 2) * 4); c.scale(near, near); c.translate(-480, -540);
+        strip(`big_${game.building}`, "big", b && b.asleep && !b.won && !b.lost ? 1 : 0); c.restore();
+        return;
+      }
       stop.walkers.forEach((w) => {
         if (!w.side || time < w.appears - 0.15) return;
         const X = (k) => (w.side < 0 ? 214 + 200 * k : 746 - 200 * k), Y = (k, f) => 540 - 240 * k + (412 * k - 540) * f;
@@ -279,7 +379,7 @@
       if (smoky) smoke(c, NEAR_SMOKE, time);
       if (stop.trouble === "sprinklers") rain(c, time);
       const blink = stop.walkers.some((w) => w.trick === "dark" && w.moves(time));
-      if (blink || stop.trouble === "power") dark(c, stop, time, blink);
+      if (blink || stop.trouble === "power") dark(c, stop, time, blink, game.helpers.light);
     };
     c.save();
     c.translate(0, show.shake || 0);
@@ -300,10 +400,25 @@
       put("door", 214 - 266 * (1 - D), 0, 266, 540);
       c.save(); c.translate(960, 0); c.scale(-1, 1); put("door", 214 - 266 * (1 - D), 0, 266, 540); c.restore();
     }
-    if (show.lunge) {
+    if (show.hall && game.big && !game.big.won) {
+      const x = 225 + 266 * D, shakes = game.big.time - game.big.hitAt < 0.3 ? Math.sin(game.big.time * 70) * 6 : 0;
+      c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip();
+      c.save(); c.translate(x + shakes, 236); c.scale(1.1, 1.1); strip(`hand_${game.building}`, "hand", 0); c.restore();
+      c.save(); c.translate(960 - x - shakes, 262); c.scale(-1.1, 1.1); strip(`hand_${game.building}`, "hand", 0); c.restore();
+      c.restore();
+    }
+    if (show.lunge && game.big) {
+      const z = 1 + 0.9 * show.lunge;
+      c.fillStyle = `rgba(70,4,4,${0.55 * show.lunge})`; c.fillRect(214, 0, 532, 540);
+      c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip(); c.translate(480 + Math.sin(show.age / 45) * 6, 420); c.scale(z, z); c.translate(-480, -420); strip(`big_${game.building}`, "big", 0); c.restore();
+    } else if (show.lunge) {
       const z = 0.9 + 0.75 * show.lunge, w = game.monster;
       c.fillStyle = `rgba(70,4,4,${0.55 * show.lunge})`; c.fillRect(214, 0, 532, 540);
       c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip(); c.translate(480, 540 + 190 * show.lunge); c.scale(z, z); c.translate(Math.sin(show.age / 45) * 4, 0); strip(...stripOf(w, "full"), STEPS[Math.floor(show.age / 130) % 4]); c.restore();
+    }
+    if (game.helpers.dog && !show.lunge) {
+      const loud = show.hall && game.step === "hall" && barks(game.stop, game.time) && Math.floor(game.time * 6) % 2 === 0;
+      c.save(); c.translate(278, 534); c.scale(0.62, 0.62); strip("dog", "dog", loud ? 1 : 0); c.restore();
     }
     put("side", 0, 0, 214, 540);
     c.save(); c.translate(960, 0); c.scale(-1, 1); put("side", 0, 0, 214, 540); c.restore();
@@ -334,23 +449,33 @@
   .rd-all button:focus,.rd-all button:hover{background:#fff;color:#000;outline:0}
   .rd-all i{display:block;aspect-ratio:.62;max-height:58vh;margin:0 auto 8px;border-radius:12px;overflow:hidden;position:relative;background-size:cover;background-position:center}
   .rd-all b{position:absolute;bottom:7%;left:50%;height:78%;aspect-ratio:220/525;transform:translateX(-50%);background-size:300% 100%}
-  @media (orientation:portrait){.rd-all{grid-template-columns:1fr 1fr}.rd-all i{aspect-ratio:.9}.rd{flex-direction:column;justify-content:center;gap:14px}.rd-box{width:100%;aspect-ratio:560/540;order:2;container-type:normal}
+  .rd-all i{max-height:42vh}
+  .rd-more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(100%,1000px)}
+  .rd-more button{background:rgba(255,255,255,.1);border:0;border-radius:14px;padding:12px 16px;color:inherit;font:inherit;font-size:clamp(16px,1.7vw,21px);font-weight:600;cursor:pointer}
+  .rd-more button small{display:block;font-weight:400;font-size:.76em;opacity:.8}.rd-more button:focus,.rd-more button:hover{background:#fff;color:#000;outline:0}
+  .rd-wall{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;width:min(100%,86vh)}
+  .rd-wall i{display:block;aspect-ratio:5/6;border-radius:8px;overflow:hidden;background:#403f36}.rd-wall b{display:block;width:100%;height:100%;background-size:900% 500%}
+  .rd-wall .no{background:#1a1a17}.rd-wall .no b{filter:brightness(0);opacity:.55}
+  @media (orientation:portrait){.rd-more{grid-template-columns:1fr}.rd-wall{width:100%;gap:4px}.rd-all{grid-template-columns:1fr 1fr}.rd-all i{aspect-ratio:.9}.rd{flex-direction:column;justify-content:center;gap:14px}.rd-box{width:100%;aspect-ratio:560/540;order:2;container-type:normal}
   .rd-who,.rd-score{position:static;width:auto;text-align:left}.rd-top{order:1;width:100%;box-sizing:border-box;padding:0 16px;display:flex;justify-content:space-between;align-items:center;font-size:18px}.rd-score{text-align:right;font-size:18px}.rd-who{font-size:18px}
   .rd-say{left:4%;right:4%}.rd-say p{font-size:20px}}
   `;
   let styled = false;
 
   /** talk: {ctx, stage, title, alive, busy, menu, theEnd} from js/bremote.js */
-  const play = (talk, building) => {
+  const play = async (talk, building) => {
     if (!styled) { styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
     if (!building) return pick(talk);
-    const { stage, alive } = talk, game = new Ride(building);
+    const { stage, alive } = talk, kind = /^(endless|today)$/.test(building) ? building : "";
+    let given = null, day = null;
+    if (kind === "today") { try { day = await today(); given = unpacked(day); } catch (e) { B.toast("Couldn't load today's ride from Tower"); return; } if (!alive()) return; }
+    const game = new Ride(building, kind, given), title = () => (kind === "endless" ? "Never-ending" : kind === "today" ? "Today's ride" : BUILDINGS[building].title);
     stage.innerHTML = `<div class="rd" role="button" tabindex="0" aria-label="Shut the doors"><div class="rd-top"><div class="rd-who"></div><div class="rd-score"></div></div><div class="rd-box"><canvas></canvas><div class="rd-say"></div></div></div>`;
     const again = () => play(talk, building);
     talk.setOwn([["New game", again], another(talk)]);
     talk.ctx.setMenu(talk.menu);
     const $ = (q) => stage.querySelector(q), root = $(".rd"), canvas = $("canvas"), c = canvas.getContext("2d");
-    let phase = "ride", since = 0, above = { stop: { floor: TOP + 3, hall: game.stop.hall, walkers: [] }, time: 0, shutAt: null }, loaded = false, shownFloor = "", tall = null;
+    let phase = "ride", since = 0, above = { stop: { floor: game.stop.floor + 3, hall: game.stop.hall, walkers: [] }, time: 0, shutAt: null }, loaded = false, shownFloor = "", tall = null;
     const size = () => {
       const p = matchMedia("(orientation:portrait)").matches, q = Math.min(2, window.devicePixelRatio || 1), w = $(".rd-box").clientWidth || 960, high = Math.max(240, innerHeight - root.getBoundingClientRect().top);
       root.style.setProperty("--rdh", `${high}px`);
@@ -360,24 +485,25 @@
     };
     const words = () => {
       const top = best(building);
-      $(".rd-who").innerHTML = `${esc(BUILDINGS[building].title)}${top ? `<small>Your best: ${top}</small>` : ""}`;
-      $(".rd-score").innerHTML = `${game.saved} of ${PEOPLE} saved<small>Floor ${game.stop.floor}</small>`;
+      $(".rd-who").innerHTML = `${esc(title())}${top ? `<small>Your best: ${top}</small>` : ""}${Object.keys(game.helpers).length ? `<small>With you: ${esc(Object.entries(game.helpers).map(([h, w]) => (h === "dog" ? "the dog" : CALLED[w])).join(", "))}</small>` : ""}`;
+      $(".rd-score").innerHTML = `${kind === "endless" ? `${game.saved} saved` : `${game.saved} of ${PEOPLE} saved`}<small>Floor ${game.stop.floor}</small>`;
       const say = $(".rd-say");
       if (phase === "shut") {
         const [big, small] = verdict(game);
-        say.innerHTML = `<p>${esc(big)}<small>${esc(small)}</small></p><button class="btn white">${game.monster || game.last ? "See how it ended" : "Keep going down"}</button>`;
+        say.innerHTML = `<p>${esc(big)}<small>${esc(small)}</small></p><button class="btn white">${game.monster || game.caught || game.last ? "See how it ended" : "Keep going down"}</button>`;
         say.querySelector("button").onclick = (e) => { e.stopPropagation(); act(); };
         if (!talk.busy()) say.querySelector("button").focus();
-      } else if (phase === "hall" && game.number === 0) say.innerHTML = `<p><small style="margin:0">${B.touchScreen() ? "Tap" : "Press OK, Space or click"} to shut the doors, but let people in first</small></p>`;
-      else say.innerHTML = phase === "ride" && game.stop.trouble ? `<p><small style="margin:0">${esc(TROUBLES[game.stop.trouble])}</small></p>` : "";
+      } else if (phase === "hall" && game.big) say.innerHTML = `<p><small style="margin:0">${B.touchScreen() ? "Tap" : "Press OK"} when it shuts its eyes. ${game.big.hits ? `${game.big.hits} of 3 hits` : "Three hits and it lets go"}</small></p>`;
+      else if (phase === "hall" && game.number === 0) say.innerHTML = `<p><small style="margin:0">${B.touchScreen() ? "Tap" : "Press OK, Space or click"} to shut the doors, but let people in first</small></p>`;
+      else { const w = phase === "ride" && (game.stop.big ? "Something big is waiting down there" : TROUBLES[game.stop.trouble]); say.innerHTML = w ? `<p><small style="margin:0">${esc(w)}</small></p>` : ""; }
     };
-    const go = (next) => { phase = next; since = performance.now(); words(); if (next === "ride") { root.focus({ preventScroll: true }); loaded = false; ready([`hall_${game.stop.hall}`, "slab", "door", "side", "panel", ...(game.stop.prop ? [propOf(game.stop)] : []), ...game.stop.walkers.flatMap((w) => [...w.looks.map((l) => stripOf(w, l[1])[0]), ...(w.monster ? [stripOf(w, "full")[0]] : [])])]).then(() => { loaded = true; }); } };
+    const go = (next) => { phase = next; since = performance.now(); words(); if (next === "ride") { root.focus({ preventScroll: true }); loaded = false; ready([`hall_${game.stop.hall}`, "slab", "door", "side", "panel", "dog", ...(game.stop.big ? [`big_${game.building}`, `hand_${game.building}`] : []), ...(game.stop.prop ? [propOf(game.stop)] : []), ...game.stop.walkers.flatMap((w) => [...w.looks.map((l) => stripOf(w, l[1])[0]), ...(w.monster ? [stripOf(w, "full")[0]] : [])])]).then(() => { loaded = true; }); } };
     const act = () => {
       if (talk.busy()) return;
       if (phase === "hall") game.press();
       else if (phase === "shut" && performance.now() - since > 900) {
         above = { stop: game.stop, time: game.time + (performance.now() - since) / 1000, shutAt: game.shutAt }; game.next();
-        if (game.step === "over") { phase = "over"; talk.theEnd(...ending(game), [["Ride again", again], another(talk)]); } else go("ride");
+        if (game.step === "over") { phase = "over"; talk.theEnd(...ending(game, building), [["Ride again", again], another(talk)]); } else go("ride");
       }
     };
     root.addEventListener("pointerdown", (e) => { if (e.button || e.target.closest("button")) return; act(); });
@@ -394,18 +520,18 @@
       if (!alive() || !stage.contains(root)) return;
       // A tab that was away, or the menu, doesn't move anybody
       const passed = Math.min(50, now - was); was = now;
-      if (talk.busy()) since += passed; else if (phase === "hall" && game.tick(passed / 1000)) { if (game.step === "shut") go("shut"); else words(); }
+      if (talk.busy()) since += passed; else if (phase === "hall" && game.tick(passed / 1000)) { if (game.step === "shut") { onWall(game.wall); go("shut"); } else words(); }
       let show = { doors: 1, floor: game.stop.floor };
       const age = now - since;
       if (phase === "ride") {
         const floors = above.stop.floor - game.stop.floor, RIDE = rideTime(floors);
         if (age > RIDE && !loaded) since = now - RIDE;
         const part = Math.min(1, age / RIDE), gone = floors * eased(part);
-        show = { doors: age < RIDE ? 1 : 1 - (age - RIDE) / OPEN, floor: Math.round(above.stop.floor - gone), shake: part < 1 ? Math.sin(now / 38) * 1.4 : 0, ride: { from: above.stop, time: above.time + age / 1000, shutAt: above.shutAt, floors, gone }, warn: game.stop.trouble && Math.floor(now / 350) % 2 };
+        show = { doors: age < RIDE ? 1 : 1 - (age - RIDE) / OPEN * (game.stop.big ? 0.8 : 1), floor: Math.round(above.stop.floor - gone), shake: part < 1 ? Math.sin(now / 38) * 1.4 : 0, ride: { from: above.stop, time: above.time + age / 1000, shutAt: above.shutAt, floors, gone }, warn: (game.stop.trouble || game.stop.big) && Math.floor(now / 350) % 2 };
         if (age > RIDE + OPEN) { game.open(); go("hall"); }
       }
       if (phase === "hall") show = { doors: game.doors, floor: game.stop.floor, hall: true };
-      if (phase === "shut" || phase === "over") show = { doors: game.monster ? 0.18 : 1, floor: game.stop.floor, hall: true, after: game.monster ? 0 : age / 1000, lunge: game.monster ? Math.min(1, age / 260) : 0, age, shake: age < 260 ? Math.sin(age / 14) * 5 * (1 - age / 260) : 0 };
+      if (phase === "shut" || phase === "over") show = { doors: game.monster ? 0.18 : game.caught ? 0 : 1, floor: game.stop.floor, hall: true, after: game.monster ? 0 : age / 1000, lunge: game.monster || game.caught ? Math.min(1, age / 260) : 0, age, shake: age < 260 ? Math.sin(age / 14) * 5 * (1 - age / 260) : 0 };
       size();
       const k = canvas.width / (tall ? 560 : 960);
       c.setTransform(k, 0, 0, k, tall ? -200 * k : 0, 0);
@@ -421,13 +547,23 @@
     const { stage } = talk;
     let last = "apartments";
     try { last = localStorage.getItem(LAST) || last; } catch (e) { /* a browser that keeps nothing */ }
-    stage.innerHTML = `<div class="rd-pick"><h2><small>${esc(talk.title)}</small>Which building?</h2><div class="rd-all">${Object.entries(BUILDINGS).map(([n, b]) => { const top = best(n); return `<button data-b="${n}"><i style="background-image:url(${src(`hall_${b.halls[0]}`)})"><b style="background-image:url(${src(`${b.staff[0] || "super"}_human`)})"></b></i>${esc(b.title)}<small>${top ? `Your best: ${top}` : "Not ridden yet"}</small></button>`; }).join("")}</div></div>`;
+    stage.innerHTML = `<div class="rd-pick"><h2><small>${esc(talk.title)}</small>Which building?</h2><div class="rd-all">${Object.entries(BUILDINGS).map(([n, b]) => { const top = best(n); return `<button data-b="${n}"><i style="background-image:url(${src(`hall_${b.halls[0]}`)})"><b style="background-image:url(${src(`${b.staff[0] || "super"}_human`)})"></b></i>${esc(b.title)}<small>${top ? `Your best: ${top}` : "Not ridden yet"}</small></button>`; }).join("")}</div><div class="rd-more">${[["endless", "Never-ending", best("endless") ? `Your best: ${best("endless")}` : "Every building, faster and faster"], ["today", "Today's ride", best("today") ? `Your best today: ${best("today")}` : "The same floors for everybody"], ["wall", "The wall in the lobby", `${wall().length} of ${CELLS.length} found`]].map(([n, l, s]) => `<button data-b="${n}">${esc(l)}<small>${esc(s)}</small></button>`).join("")}</div></div>`;
     talk.setOwn([]);
     talk.ctx.setMenu(talk.menu);
-    stage.querySelectorAll("[data-b]").forEach((b) => { b.onclick = () => { try { localStorage.setItem(LAST, b.dataset.b); } catch (e) { /* a browser that keeps nothing */ } play(talk, b.dataset.b); }; });
+    stage.querySelectorAll("[data-b]").forEach((b) => { b.onclick = () => { if (b.dataset.b === "wall") { showWall(talk); return; } try { localStorage.setItem(LAST, b.dataset.b); } catch (e) { /* a browser that keeps nothing */ } play(talk, b.dataset.b); }; });
     (stage.querySelector(`[data-b="${last}"]`) || stage.querySelector("[data-b]")).focus();
   };
-  const another = (talk) => ["Another building", () => pick(talk)];
+  /** The wall in the lobby: everybody ever saved, and every monster ever shut out. What isn't there yet is a shadow. */
+  const PEOPLE_ALL = Object.keys(PACE), CELLS = [...PEOPLE_ALL, ...PEOPLE_ALL.map((w) => `${w}_face`), "crawler", ...Object.keys(BUILDINGS).map((b) => `big_${b}`)], WALL = "glowfin.goingdown.wall";
+  const wall = () => { try { return JSON.parse(localStorage.getItem(WALL) || "[]").filter((n) => CELLS.includes(n)); } catch (e) { return []; } };
+  const onWall = (names) => { try { localStorage.setItem(WALL, JSON.stringify([...new Set([...wall(), ...names])])); } catch (e) { /* a browser that keeps nothing */ } };
+  const showWall = (talk) => {
+    const { stage } = talk, have = wall();
+    stage.innerHTML = `<div class="rd-pick"><h2><small>${have.length} of ${CELLS.length} found</small>The wall in the lobby</h2><div class="rd-wall">${CELLS.map((n, i) => `<i class="${have.includes(n) ? "" : "no"}"><b style="background-image:url(${src("wall")});background-position:${i % 9 / 8 * 100}% ${Math.floor(i / 9) / 4 * 100}%"></b></i>`).join("")}</div><button class="btn white">Back</button></div>`;
+    stage.querySelector(".btn").onclick = () => pick(talk);
+    stage.querySelector(".btn").focus();
+  };
+  const another = (talk) => ["Another ride", () => pick(talk)];
 
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
   const HIDING = { prop_apartments: "in the trash bin", prop_hospital: "under the sheet", prop_hotel: "in the trunk", prop_school: "in the locker", prop_ship: "in the barrel" };
@@ -441,8 +577,16 @@
     back: [`${cap(name)} came back changed.`, `${cap(name)} came back changed.`],
   }[m.trick]; };
   const DRESSED = { mask: "It was only a paper mask.", helmet: "It was only a welding mask.", boxes: "Somebody human was behind those boxes." };
+  /** What somebody new does for the rest of the ride */
+  const joins = (who) => who && ({ doors: `${cap(CALLED[who])} oils the doors. They shut faster now.`, light: `${cap(CALLED[who])} has a light for the dark floors.`, back: `${cap(CALLED[who])} will run back for somebody, once.`, dog: `${cap(CALLED[who])} has a dog. It barks when something is close.` })[HELPS[who]];
   /** What just happened, in two short lines */
   const verdict = (game) => {
+    const [big, small] = happened(game), more = !game.monster && joins(game.joined);
+    return [big, more ? (small === "Nobody else was there." ? more : `${small} ${more}`) : small];
+  };
+  const happened = (game) => {
+    if (game.big) return game.caught ? ["It pulled the doors off!", "Wait until it shuts its eyes."] : ["It let go!", "Three hits were enough."];
+    if (game.fetched) return ["Saved!", `${cap(CALLED[game.fetched[0]])} ran back for ${CALLED[game.fetched[1]]}.`];
     const m = game.stop.walkers.find((w) => w.monster), lost = game.stop.walkers.filter((w) => !w.monster).slice(-Math.max(1, game.left)).map((w) => CALLED[w.who]);
     if (game.monster && m.trick) return ["It got in!", tricky(game.stop, m)[0]];
     if (game.monster) return ["It got in!", `That wasn't ${CALLED[game.monster.who]} anymore.`];
@@ -457,15 +601,16 @@
     return ["Good call!", `${cap(CALLED[m.who])} is not ${m.who === "old" ? "herself" : "a person"} anymore.`];
   };
   const LAST = "glowfin.goingdown.building", BEST = (building) => `glowfin.goingdown.best${building === "apartments" ? "" : `.${building}`}`; // the apartments were there first
-  const best = (building) => { try { return Number(localStorage.getItem(BEST(building))) || 0; } catch (e) { return 0; } };
-  const ending = (game) => {
-    const before = best(game.building), left = PEOPLE - game.saved;
-    if (game.saved > before) try { localStorage.setItem(BEST(game.building), game.saved); } catch (e) { /* a browser that keeps nothing */ }
+  /** Today's best is only for today */
+  const best = (building) => { try { const v = localStorage.getItem(BEST(building)); if (building !== "today") return Number(v) || 0; const [day, n] = (v || "").split(" "); return Number(day) === dayNumber() ? Number(n) || 0 : 0; } catch (e) { return 0; } };
+  const ending = (game, building) => {
+    const before = best(building), left = PEOPLE - game.saved, endless = game.kind === "endless", lost = game.monster || game.caught;
+    if (game.saved > before) try { localStorage.setItem(BEST(building), building === "today" ? `${dayNumber()} ${game.saved}` : game.saved); } catch (e) { /* a browser that keeps nothing */ }
     return [
-      game.monster ? "You let it in" : left ? "You made it down!" : "Everybody got out!",
-      [`${game.saved} of ${PEOPLE} people saved`, ...(game.monster ? [`The ride ended on floor ${game.stop.floor}.`] : left ? [`${left === 1 ? "One person is" : `${left} people are`} still up there.`] : []), ...(game.saved > before ? ["That's your best ride!"] : [`Your best is ${before}.`])],
+      game.caught ? "The big one got in" : game.monster ? "You let it in" : left ? "You made it down!" : "Everybody got out!",
+      [endless ? `${game.saved} people saved, ${game.stops[0].floor - game.stop.floor} floors down` : `${game.saved} of ${PEOPLE} people saved`, ...(endless ? [] : lost ? [`The ride ended on floor ${game.stop.floor}.`] : left ? [`${left === 1 ? "One person is" : `${left} people are`} still up there.`] : []), ...(game.saved > before ? ["That's your best ride!"] : [`Your best is ${before}.`])],
     ];
   };
 
-  B.ride = { play, paint, ready, Ride, SHUT, PEOPLE, BUILDINGS, TROUBLES, TRICKS };
+  B.ride = { play, paint, ready, Ride, SHUT, PEOPLE, BUILDINGS, TROUBLES, TRICKS, Big, packed, unpacked };
 })();

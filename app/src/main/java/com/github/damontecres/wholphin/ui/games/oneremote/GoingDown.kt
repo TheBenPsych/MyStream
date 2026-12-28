@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.games.oneremote
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.edit
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.games.table.TableGame
 import com.github.damontecres.wholphin.ui.games.table.TableMenu
@@ -156,6 +155,13 @@ internal enum class Strip(
     FULL(-230f, -610f, 460f, 665f, 4, 120f),
     CRAWLER(-230f, -300f, 460f, 390f, 0, 170f),
     PROP(-150f, -490f, 300f, 520f, 0, 120f, still = 2),
+
+    /** The big one with its eyes open and shut, on the whole hallway */
+    BIG(HALL_LEFT, 0f, HALL_WIDTH, HIGH, 0, 0f, still = 2),
+    HAND(-150f, -130f, 320f, 560f, 0, 0f, still = 1),
+
+    /** Sitting, and barking */
+    DOG(-150f, -262f, 300f, 280f, 0, 0f, still = 2),
     ;
 
     val frames: Int get() = still + turning
@@ -214,9 +220,12 @@ private val Hall.building: Building get() = Building.entries.first { this in it.
 /** What stands in a hallway of this building, big enough to hide in */
 private val Building.prop: String get() = "prop_$name".lowercase()
 
+private val Building.big: String get() = "big_$name".lowercase()
+private val Building.hand: String get() = "hand_$name".lowercase()
+
 internal val Hall.picture: String get() = "hall_$name".lowercase()
 
-private val Elevator = listOf("door", "slab", "side", "panel")
+private val Elevator = listOf("door", "slab", "side", "panel", "dog")
 
 /** What one stop needs, and nothing else, so an old TV never holds the whole building in memory */
 private fun picturesFor(stop: Stop): Set<String> =
@@ -224,6 +233,10 @@ private fun picturesFor(stop: Stop): Set<String> =
         addAll(Elevator)
         add(stop.hall.picture)
         if (stop.prop != 0) add(stop.hall.building.prop)
+        if (stop.big) {
+            add(stop.hall.building.big)
+            add(stop.hall.building.hand)
+        }
         stop.walkers.forEach { walker ->
             walker.looks.forEach { add(walker.picture(it.second)) }
             // It shows in full when it gets in
@@ -288,42 +301,71 @@ private class Scene {
 
 private enum class Phase { RIDING, HALL, SHUT, OVER }
 
-/** Which building first, and then one ride after another until somebody picks another building or leaves */
+/** Which ride: down one of the buildings, or one of the two that go through more of them */
+private data class RidePick(
+    val kind: RideKind,
+    val building: Building = Building.APARTMENTS,
+    /** The floors of today's ride */
+    val given: List<Stop>? = null,
+) {
+    val title: String
+        get() =
+            when (kind) {
+                RideKind.WHOLE -> building.title
+                RideKind.ENDLESS -> ENDLESS
+                RideKind.TODAY -> TODAY
+            }
+}
+
+/** Which ride first, and then one after another until somebody picks another one or leaves */
 @Composable
 internal fun GoingDownGame(leave: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE) }
-    var building by remember { mutableStateOf<Building?>(null) }
+    val scores = remember { RideScores(context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE)) }
+    var pick by remember { mutableStateOf<RidePick?>(null) }
+    var wall by remember { mutableStateOf(false) }
     var ride by remember { mutableIntStateOf(0) }
-    val now = building
-    if (now == null) {
-        PickBuilding(
-            last = Building.entries.firstOrNull { it.name == prefs.getString(LAST, null) } ?: Building.APARTMENTS,
-            best = { prefs.getInt(it.best, 0) },
-            onPick = {
-                prefs.edit { putString(LAST, it.name) }
-                building = it
-            },
-            onLeave = leave,
-        )
-    } else {
-        key(ride) { Ride(now, prefs, again = { ride += 1 }, change = { building = null }, leave = leave) }
+    val today by produceState<List<Stop>?>(null) { value = RideDays.today(context) }
+    val now = pick
+    when {
+        wall -> {
+            LobbyWall(scores.wall, onLeave = { wall = false })
+        }
+
+        now == null -> {
+            PickRide(
+                scores = scores,
+                today = today != null,
+                onPick = {
+                    scores.last = it
+                    pick = RidePick(RideKind.WHOLE, it)
+                },
+                onEndless = { pick = RidePick(RideKind.ENDLESS) },
+                onToday = { pick = RidePick(RideKind.TODAY, given = today) },
+                onWall = { wall = true },
+                onLeave = leave,
+            )
+        }
+
+        else -> {
+            key(ride) { Ride(now, scores, again = { ride += 1 }, change = { pick = null }, leave = leave) }
+        }
     }
 }
 
 @Composable
 private fun Ride(
-    building: Building,
-    prefs: SharedPreferences,
+    pick: RidePick,
+    scores: RideScores,
     again: () -> Unit,
     change: () -> Unit,
     leave: () -> Unit,
 ) {
     val context = LocalContext.current
     val isTv = rememberIsTv()
-    val game = remember { RideGame(building = building) }
+    val game = remember { RideGame(building = pick.building, kind = pick.kind, given = pick.given) }
     val scene = remember { Scene() }
-    val before = remember { prefs.getInt(building.best, 0) }
+    val before = remember { scores.best(pick.kind, pick.building) }
     var phase by remember { mutableStateOf(Phase.RIDING) }
     var pictures by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
     // The stop whose pictures are here, or could not be loaded at all
@@ -332,11 +374,11 @@ private fun Ride(
     var version by remember { mutableIntStateOf(0) }
     // Read only while drawing, so a new frame draws the picture again and nothing else
     var frame by remember { mutableIntStateOf(0) }
-    var floor by remember { mutableIntStateOf(RidePlan.TOP + 3) }
+    var floor by remember { mutableIntStateOf(game.stop.floor + 3) }
     val focus = remember { FocusRequester() }
 
     // The floor they ride away from
-    var behind by remember { mutableStateOf(Behind(Stop(RidePlan.TOP + 3, game.stop.hall, emptyList()), 0f, null)) }
+    var behind by remember { mutableStateOf(Behind(Stop(game.stop.floor + 3, game.stop.hall, emptyList()), 0f, null)) }
 
     // The floor above lets go of its pictures as soon as the doors are open
     LaunchedEffect(game.stop, phase == Phase.RIDING) {
@@ -370,7 +412,9 @@ private fun Ride(
                                 scene.gone = floors * eased(part)
                                 floor = (behind.stop.floor - scene.gone).roundToInt()
                                 scene.shake = if (part < 1f) sin(scene.age / 38f) * 1.4f else 0f
-                                scene.doors = if (part < 1f) 1f else 1f - min(1f, (scene.age - ride) / OPEN_MS)
+                                // The big one holds them before they are all the way open
+                                val wide = if (game.stop.big) .8f else 1f
+                                scene.doors = if (part < 1f) 1f else 1f - wide * min(1f, (scene.age - ride) / OPEN_MS)
                                 scene.lunge = 0f
                                 if (scene.age > ride + OPEN_MS) {
                                     game.open()
@@ -385,6 +429,7 @@ private fun Ride(
                                 scene.doors = game.doors
                                 if (happened) version++
                                 if (game.step == RideGame.Step.SHUT) {
+                                    scores.hang(game.wall)
                                     scene.age = 0f
                                     phase = Phase.SHUT
                                 }
@@ -392,8 +437,15 @@ private fun Ride(
 
                             Phase.SHUT -> {
                                 val hit = min(1f, scene.age / LUNGE_MS)
-                                val inside = game.monster != null
-                                scene.doors = if (inside) .18f else 1f
+                                val inside = game.monster != null || game.caught
+                                scene.doors =
+                                    if (game.caught) {
+                                        0f
+                                    } else if (inside) {
+                                        .18f
+                                    } else {
+                                        1f
+                                    }
                                 scene.lunge = if (inside) hit else 0f
                                 scene.shake = sin(scene.age / 14f) * 5f * (1f - hit)
                             }
@@ -417,7 +469,7 @@ private fun Ride(
                         game.next()
                         scene.age = 0f
                         if (game.step == RideGame.Step.OVER) {
-                            if (game.saved > before) prefs.edit { putInt(building.best, game.saved) }
+                            scores.keep(pick.kind, pick.building, game.saved)
                             phase = Phase.OVER
                         } else {
                             behind = left
@@ -432,17 +484,33 @@ private fun Ride(
         }
         val latest by rememberUpdatedState(act)
         val saved = remember(version) { game.saved }
+        val with =
+            remember(version) {
+                game.helpers.entries.joinToString { (help, who) -> if (help == Helper.DOG) "the dog" else who.called }
+            }
         val unit = if (wide) min(maxWidth.value / WIDE, maxHeight.value / HIGH) else maxWidth.value / TALL_WIDTH
         val score = @Composable { modifier: Modifier ->
             Column(modifier, horizontalAlignment = Alignment.End) {
-                Text("$saved of ${RideGame.PEOPLE} saved", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
+                Text(
+                    if (pick.kind ==
+                        RideKind.ENDLESS
+                    ) {
+                        "$saved saved"
+                    } else {
+                        "$saved of ${RideGame.PEOPLE} saved"
+                    },
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BenflixColors.Text,
+                )
                 Text("Floor $floor", fontSize = BenflixType.small, color = BenflixColors.Text)
             }
         }
         val title = @Composable { modifier: Modifier ->
             Column(modifier) {
-                Text(building.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
+                Text(pick.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
                 if (before > 0) Text("Your best: $before", fontSize = BenflixType.small, color = BenflixColors.Text)
+                if (with.isNotEmpty()) Text("With you: $with", fontSize = BenflixType.small, color = BenflixColors.Text)
             }
         }
         val hint = if (isTv) "Press OK to shut the doors, but let people in first" else "Tap to shut the doors, but let people in first"
@@ -518,7 +586,7 @@ private fun Ride(
                                 Said(big, small)
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    if (game.monster != null || game.last) "See how it ended" else "Keep going down",
+                                    if (game.monster != null || game.caught || game.last) "See how it ended" else "Keep going down",
                                     fontSize = BenflixType.rowName,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.Black,
@@ -532,11 +600,19 @@ private fun Ride(
                             }
 
                             Phase.HALL -> {
-                                if (game.number == 0) Said(null, hint)
+                                val hits = remember(version) { game.big?.hits }
+                                if (hits != null) {
+                                    val press = if (isTv) "Press OK" else "Tap"
+                                    val so = if (hits > 0) "$hits of 3 hits" else "Three hits and it lets go"
+                                    Said(null, "$press when it shuts its eyes. $so")
+                                } else if (game.number == 0) {
+                                    Said(null, hint)
+                                }
                             }
 
                             Phase.RIDING -> {
-                                game.stop.trouble?.let { Said(null, it.warning) }
+                                val warning = if (game.stop.big) "Something big is waiting down there" else game.stop.trouble?.warning
+                                if (warning != null) Said(null, warning)
                             }
 
                             else -> {}
@@ -627,8 +703,39 @@ private fun Walker.told(
     }
 }
 
-/** What just happened, in two short lines */
+/** What somebody new does for the rest of the ride */
+private fun joins(who: Tenant): String? {
+    val name = who.called.replaceFirstChar { it.uppercase() }
+    return when (who.helps) {
+        Helper.DOORS -> "$name oils the doors. They shut faster now."
+        Helper.LIGHT -> "$name has a light for the dark floors."
+        Helper.BACK -> "$name will run back for somebody, once."
+        Helper.DOG -> "$name has a dog. It barks when something is close."
+        null -> null
+    }
+}
+
+private const val ALONE = "Nobody else was there."
+
+/** What just happened, and who is good for something from now on */
 private fun verdict(game: RideGame): Pair<String, String> {
+    val (big, small) = happened(game)
+    val more = if (game.monster == null) game.joined?.let { joins(it) } else null
+    return big to
+        when {
+            more == null -> small
+            small == ALONE -> more
+            else -> "$small $more"
+        }
+}
+
+/** In two short lines */
+private fun happened(game: RideGame): Pair<String, String> {
+    if (game.caught) return "It pulled the doors off!" to "Wait until it shuts its eyes."
+    if (game.big != null) return "It let go!" to "Three hits were enough."
+    game.fetched?.let { (who, lost) ->
+        return "Saved!" to "${who.called.replaceFirstChar { it.uppercase() }} ran back for ${lost.called}."
+    }
     val monster = game.stop.walkers.firstOrNull { it.monster }
     val name = monster?.who?.called.orEmpty()
     val late =
@@ -657,7 +764,7 @@ private fun verdict(game: RideGame): Pair<String, String> {
         game.left > 0 -> "Too soon!" to "You left $late behind."
         tricky != null -> (if (game.aboard > 0) "Just in time!" else "Good call!") to tricky
         game.aboard > 0 && monster != null -> "Just in time!" to (through ?: "${name.replaceFirstChar { it.uppercase() }} didn't get in.")
-        game.aboard > 0 -> (if (game.aboard > 1) "Both are safe" else "Safe!") to "Nobody else was there."
+        game.aboard > 0 -> (if (game.aboard > 1) "Both are safe" else "Safe!") to ALONE
         through != null -> "Good call!" to through
         monster?.who == Tenant.OLD -> "Good call!" to "Mrs. Petrak is not herself anymore."
         else -> "Good call!" to "${name.replaceFirstChar { it.uppercase() }} is not a person anymore."
@@ -669,17 +776,24 @@ private fun ending(
     before: Int,
 ): Pair<String, List<String>> {
     val left = RideGame.PEOPLE - game.saved
+    val endless = game.kind == RideKind.ENDLESS
     val title =
         when {
+            game.caught -> "The big one got in"
             game.monster != null -> "You let it in"
             left == 0 -> "Everybody got out!"
             else -> "You made it down!"
         }
     return title to
         listOfNotNull(
-            "${game.saved} of ${RideGame.PEOPLE} people saved",
+            if (endless) {
+                "${game.saved} people saved, ${game.stops.first().floor - game.stop.floor} floors down"
+            } else {
+                "${game.saved} of ${RideGame.PEOPLE} people saved"
+            },
             when {
-                game.monster != null -> "The ride ended on floor ${game.stop.floor}."
+                endless -> null
+                game.caught || game.monster != null -> "The ride ended on floor ${game.stop.floor}."
                 left == 0 -> null
                 left == 1 -> "One person is still up there."
                 else -> "$left people are still up there."
@@ -688,12 +802,7 @@ private fun ending(
         )
 }
 
-private const val LAST = "going_down_building"
-private const val ANOTHER = "Another building"
-
-/** Where the best ride in this building is kept. The apartments were there first, so theirs has the old name. */
-private val Building.best: String
-    get() = if (this == Building.APARTMENTS) "going_down_best" else "going_down_best_" + name.lowercase()
+private const val ANOTHER = "Another ride"
 
 internal fun DrawScope.put(
     image: ImageBitmap?,
@@ -760,7 +869,7 @@ private fun DrawScope.elevator(
         }
     } else {
         val after = if (game.step != RideGame.Step.HALL && game.monster == null) scene.age / 1_000f else 0f
-        storey(game.stop, game.time + after, game.shutAt, pictures)
+        storey(game.stop, game.time + after, game.shutAt, pictures, game.big, Helper.LIGHT in game.helpers)
     }
     if (doors > 0f) {
         val x = HALL_LEFT - HALL_WIDTH / 2 * (1f - doors)
@@ -768,7 +877,20 @@ private fun DrawScope.elevator(
         put(door, x, 0f, HALL_WIDTH / 2, HIGH)
         mirrored { put(door, x, 0f, HALL_WIDTH / 2, HIGH) }
     }
+    val big = game.big
+    if (big != null && !big.won) hands(game.building, big, doors, pictures)
     val monster = game.monster
+    if (game.caught && scene.lunge > 0f) {
+        drawRect(Color(0xFF460404), Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .55f * scene.lunge)
+        clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
+            val z = 1f + .9f * scene.lunge
+            withTransform({
+                translate(WIDE / 2 + sin(scene.age / 45f) * 6f, 420f)
+                scale(z, z, Offset.Zero)
+                translate(-WIDE / 2, -420f)
+            }) { body(pictures[game.building.big], Strip.BIG, 0) }
+        }
+    }
     if (monster != null && scene.lunge > 0f) {
         drawRect(Color(0xFF460404), Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .55f * scene.lunge)
         clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
@@ -782,12 +904,19 @@ private fun DrawScope.elevator(
             }
         }
     }
+    if (Helper.DOG in game.helpers && scene.lunge == 0f) {
+        val loud = game.step == RideGame.Step.HALL && game.stop.barks(game.time) && (game.time * 6).toInt() % 2 == 0
+        withTransform({
+            translate(278f, 534f)
+            scale(.62f, .62f, Offset.Zero)
+        }) { body(pictures["dog"], Strip.DOG, if (loud) 1 else 0) }
+    }
     val side = pictures["side"]
     put(side, 0f, 0f, HALL_LEFT, HIGH)
     mirrored { put(side, 0f, 0f, HALL_LEFT, HIGH) }
     put(pictures["panel"], 798f, 142f, 112f, 248f)
     // Something is wrong on the next floor
-    if (behind != null && game.stop.trouble != null && (scene.age / 350f).toInt() % 2 == 1) {
+    if (behind != null && (game.stop.trouble != null || game.stop.big) && (scene.age / 350f).toInt() % 2 == 1) {
         drawCircle(Alarm, 24f, Offset(871f, 272f), alpha = .3f)
         drawCircle(Alarm, 12f, Offset(871f, 272f))
     }
@@ -804,8 +933,15 @@ private fun DrawScope.storey(
     time: Float,
     shutAt: Float?,
     pictures: Map<String, ImageBitmap>,
+    big: BigOne? = null,
+    /** Somebody in the elevator has a good light */
+    light: Boolean = false,
 ) {
     hall(stop, pictures)
+    if (stop.big) {
+        waiting(stop.hall.building, big, time, pictures)
+        return
+    }
     stop.walkers.forEach { if (it.side != 0 && time > it.appears - .15f) sideDoor(it.side) }
     val late = stop.walkers.filter { shutAt != null && it.arrives > shutAt }
     // In front of a window, each at their own
@@ -860,7 +996,44 @@ private fun DrawScope.storey(
     if (smoky) smoke(NearSmoke, time)
     if (stop.trouble == Trouble.SPRINKLERS) rain(time)
     val blink = stop.dark(time)
-    if (blink || stop.trouble == Trouble.POWER) dark(stop, time, blink)
+    if (blink || stop.trouble == Trouble.POWER) dark(stop, time, blink, light)
+}
+
+/** It fills the hallway, breathes, and comes closer when it pulls */
+private fun DrawScope.waiting(
+    building: Building,
+    big: BigOne?,
+    time: Float,
+    pictures: Map<String, ImageBitmap>,
+) {
+    drawRect(Night, Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .55f)
+    val near = if (big == null) 1f else 1f + .03f * big.reach + .12f * max(0f, 1f - (big.time - big.pulledAt) / .4f)
+    clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
+        withTransform({
+            translate(WIDE / 2, HIGH + sin(time * 2f) * 4f)
+            scale(near, near, Offset.Zero)
+            translate(-WIDE / 2, -HIGH)
+        }) { body(pictures[building.big], Strip.BIG, if (big != null && big.asleep && !big.won && !big.lost) 1 else 0) }
+    }
+}
+
+/** They hold on to the edges of the doors */
+private fun DrawScope.hands(
+    building: Building,
+    big: BigOne,
+    doors: Float,
+    pictures: Map<String, ImageBitmap>,
+) {
+    val hand = pictures[building.hand]
+    val x = HALL_LEFT + 11f + HALL_WIDTH / 2 * doors + if (big.time - big.hitAt < .3f) sin(big.time * 70f) * 6f else 0f
+    clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
+        listOf(false, true).forEach { right ->
+            withTransform({
+                translate(if (right) WIDE - x else x, if (right) 262f else 236f)
+                scale(if (right) -1.1f else 1.1f, 1.1f, Offset.Zero)
+            }) { body(hand, Strip.HAND, 0) }
+        }
+    }
 }
 
 /** Something big enough to hide in. It shakes just before something comes out. */
@@ -924,17 +1097,19 @@ private fun DrawScope.dark(
     stop: Stop,
     time: Float,
     blink: Boolean,
+    light: Boolean,
 ) {
+    val far = if (light) 420f else HIGH / 2
     val all = Offset(HALL_LEFT, 0f)
     if (blink) {
         drawRect(Night, all, Size(HALL_WIDTH, HIGH), alpha = .93f)
     } else {
         drawRect(
             Brush.radialGradient(
-                .33f to Night.copy(alpha = .1f),
-                1f to Night.copy(alpha = .95f),
+                .33f to Night.copy(alpha = if (light) 0f else .1f),
+                1f to Night.copy(alpha = if (light) .75f else .95f),
                 center = Offset(WIDE / 2 + sin(time * 1.5f) * 150f, HIGH / 2),
-                radius = HIGH / 2,
+                radius = far,
             ),
             all,
             Size(HALL_WIDTH, HIGH),

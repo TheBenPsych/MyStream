@@ -233,6 +233,11 @@ img/ride/bellhop_full.webp
 img/ride/bellhop_human.webp
 img/ride/bellhop_odd.webp
 img/ride/bellhop_part.webp
+img/ride/big_apartments.webp
+img/ride/big_hospital.webp
+img/ride/big_hotel.webp
+img/ride/big_school.webp
+img/ride/big_ship.webp
 img/ride/captain_face.webp
 img/ride/captain_full.webp
 img/ride/captain_human.webp
@@ -252,6 +257,7 @@ img/ride/diver_face.webp
 img/ride/diver_full.webp
 img/ride/diver_human.webp
 img/ride/diver_part.webp
+img/ride/dog.webp
 img/ride/door.webp
 img/ride/hall_amber.webp
 img/ride/hall_blue.webp
@@ -297,6 +303,11 @@ img/ride/hall_ship_engine.webp
 img/ride/hall_ship_floor.webp
 img/ride/hall_ship_night.webp
 img/ride/hall_ship_sinking.webp
+img/ride/hand_apartments.webp
+img/ride/hand_hospital.webp
+img/ride/hand_hotel.webp
+img/ride/hand_school.webp
+img/ride/hand_ship.webp
 img/ride/hood_face.webp
 img/ride/hood_full.webp
 img/ride/hood_human.webp
@@ -356,6 +367,7 @@ img/ride/surgeon_face.webp
 img/ride/surgeon_full.webp
 img/ride/surgeon_human.webp
 img/ride/surgeon_part.webp
+img/ride/wall.webp
 img/ride/welder_face.webp
 img/ride/welder_full.webp
 img/ride/welder_human.webp
@@ -372,3 +384,4 @@ fonts/literata_bolditalic.woff2
 fonts/literata.LICENSE.txt
 playlist-covers.json
 one-remote.json
+ride-days.json

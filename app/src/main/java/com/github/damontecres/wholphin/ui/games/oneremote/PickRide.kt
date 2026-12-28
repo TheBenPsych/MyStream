@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,16 +28,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.games.table.TableButton
 import com.github.damontecres.wholphin.ui.games.table.TableGame
 import com.github.damontecres.wholphin.ui.games.table.TableTitle
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -58,16 +67,25 @@ internal val Building.title: String
 /** Who stands in the hallway on the picture */
 private val Building.face: Tenant get() = staff.firstOrNull() ?: Tenant.SUPER
 
-/** Going down, before the ride: five buildings next to each other, or two by two on a phone held upright */
+internal const val ENDLESS = "Never-ending"
+internal const val TODAY = "Today's ride"
+private const val LOBBY = "The wall in the lobby"
+
+/** Going down, before the ride: five buildings next to each other, or two by two on a phone held upright, and the rest */
 @Composable
-internal fun PickBuilding(
-    /** Where the last ride was, and where the remote starts */
-    last: Building,
-    best: (Building) -> Int,
+internal fun PickRide(
+    scores: RideScores,
+    /** False when today's floors couldn't be read */
+    today: Boolean,
     onPick: (Building) -> Unit,
+    onEndless: () -> Unit,
+    onToday: () -> Unit,
+    onWall: () -> Unit,
     onLeave: () -> Unit,
 ) {
     BackHandler { onLeave() }
+    // Where the last ride was is where the remote starts
+    val last = remember { scores.last }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -94,13 +112,26 @@ internal fun PickBuilding(
                     row.forEach { building ->
                         BuildingTile(
                             building,
-                            best(building),
+                            remember { scores.best(RideKind.WHOLE, building) },
                             wide,
                             { onPick(building) },
                             Modifier.weight(1f).then(if (building == last) Modifier.focusRequester(first) else Modifier),
                         )
                     }
                     if (!wide && row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            val endless = remember { scores.best(RideKind.ENDLESS) }
+            val best = remember { scores.best(RideKind.TODAY) }
+            val more =
+                listOfNotNull(
+                    Triple(ENDLESS, if (endless > 0) "Your best: $endless" else "Every building, faster and faster", onEndless),
+                    Triple(TODAY, if (best > 0) "Your best today: $best" else "The same floors for everybody", onToday).takeIf { today },
+                    Triple(LOBBY, "${remember { scores.wall.count { it in WallCells } }} of ${WallCells.size} found", onWall),
+                )
+            more.chunked(if (wide) more.size else 1).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { (label, sub, go) -> TableButton(label, go, Modifier.weight(1f), sub = sub, wide = true) }
                 }
             }
         }
@@ -132,7 +163,7 @@ private fun BuildingTile(
         modifier = modifier.onFocusChanged { focused = it.isFocused },
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(6.dp)) {
-            Canvas(Modifier.fillMaxWidth().aspectRatio(if (wide) .62f else .9f).clip(BenflixShapes.Card)) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(if (wide) .74f else .9f).clip(BenflixShapes.Card)) {
                 val s = size.height / HIGH
                 withTransform({
                     scale(s, s, Offset.Zero)
@@ -160,6 +191,76 @@ private fun BuildingTile(
                 color = if (focused) BenflixColors.OnFocusFill else BenflixColors.Soft,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/** Everybody there is, in the order of the picture: people, the same people changed, what crawls, and the big ones */
+internal val WallCells: List<String> =
+    Tenant.entries.map { it.name.lowercase() } +
+        Tenant.entries.map { "${it.name}_face".lowercase() } +
+        "crawler" +
+        Building.entries.map { "big_${it.name}".lowercase() }
+
+private const val WALL_ACROSS = 9
+private const val WALL_DOWN = 5
+
+/** The wall in the lobby: everybody ever saved, and every monster ever shut out. What isn't there yet is a shadow. */
+@Composable
+internal fun LobbyWall(
+    have: Set<String>,
+    onLeave: () -> Unit,
+) {
+    BackHandler { onLeave() }
+    val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.tryRequestFocus() }
+    val faces by produceState<ImageBitmap?>(null) { value = loadRidePicture(context, "wall") }
+    val found = "${have.count { it in WallCells }} of ${WallCells.size} found"
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(pagePadding(maxWidth > maxHeight)),
+        ) {
+            Text(found, fontSize = BenflixType.lead, fontWeight = FontWeight.SemiBold, color = BenflixColors.Games)
+            TableTitle(LOBBY)
+            // As big as fits next to the title and the button
+            Canvas(
+                Modifier
+                    .widthIn(max = maxHeight * .86f)
+                    .fillMaxWidth()
+                    .aspectRatio(WALL_ACROSS * 5f / (WALL_DOWN * 6f))
+                    .semantics { contentDescription = found },
+            ) {
+                val wide = size.width / WALL_ACROSS
+                val high = size.height / WALL_DOWN
+                val gap = wide * .05f
+                WallCells.forEachIndexed { i, name ->
+                    val here = name in have
+                    val at = Offset(i % WALL_ACROSS * wide + gap, i / WALL_ACROSS * high + gap)
+                    val cell = Size(wide - gap * 2, high - gap * 2)
+                    drawRoundRect(if (here) Color(0xFF403F36) else Color(0xFF1A1A17), at, cell, CornerRadius(wide * .12f))
+                    faces?.let { image ->
+                        val one = IntSize(image.width / WALL_ACROSS, image.height / WALL_DOWN)
+                        drawImage(
+                            image,
+                            srcOffset = IntOffset(i % WALL_ACROSS * one.width, i / WALL_ACROSS * one.height),
+                            srcSize = one,
+                            dstOffset = IntOffset(at.x.toInt(), at.y.toInt()),
+                            dstSize = IntSize(cell.width.toInt(), cell.height.toInt()),
+                            alpha = if (here) 1f else .55f,
+                            colorFilter = if (here) null else ColorFilter.tint(Color.Black),
+                        )
+                    }
+                }
+            }
+            TableButton("Back", onLeave, Modifier.focusRequester(first), primary = true)
         }
     }
 }
