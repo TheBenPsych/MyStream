@@ -1613,13 +1613,16 @@ B.cardMenu = (it, href, card) => {
     held = null;
   }, true);
 })();
+// How far through a title you are, 0 when it isn't started. Something already watched counts again once you're part
+// way through it once more (the app's BaseItem.progress).
+B.partSeen = (ud) => (ud && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99 && (!ud.Played || ud.PlaybackPositionTicks > 0) ? ud.PlayedPercentage : 0);
 B.posterCard = (it, opts) => {
   opts = opts || {};
   B.items[it.Id] = it;
   const ud = it.UserData || {};
   const src = B.poster(it, B.posterH());
   const blur = src ? B.blurOf(it) : "";
-  const pct = opts.progress && ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0;
+  const pct = opts.progress ? B.partSeen(ud) : 0;
   const year = it.ProductionYear ? String(it.ProductionYear) : "";
   return `<a class="poster" href="${opts.href || B.hrefOf(it)}" data-id="${esc(it.Id)}" title="${esc(it.Name)}">
     <div class="im"${blur ? ` style="background:url('${blur}') center/cover"` : ""}>${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(it.SeriesName || it.Name)}</span></div>`}
@@ -1648,7 +1651,7 @@ B.keepCard = (it, opts) => {
   const cover = src ? "" : B.poster(it, B.posterH());
   // no wallpaper: the cover's own colours fill the rest of the card (a 16 dot copy of the cover, stretched; no blur)
   const tiny = cover ? B.poster(it, 24) : "";
-  const pct = ud.PlayedPercentage && !ud.Played && !opts.note ? Math.min(100, ud.PlayedPercentage) : 0;
+  const pct = opts.note ? 0 : B.partSeen(ud);
   const name = (ep && ep.SeriesName) || it.SeriesName || it.Name || "";
   const where = ep && ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber} · E${ep.IndexNumber}` : "";
   const run = (ep || it).RunTimeTicks;
@@ -1837,11 +1840,11 @@ B.wideCard = (it, opts) => {
   B.items[it.Id] = it;
   const ud = it.UserData || {};
   const src = B.thumb(it, 560);
-  const pct = ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0;
+  const pct = B.partSeen(ud);
   const soon = opts.soon;
   return `<${soon ? "div" : "a"} class="wide ${soon ? "soon" : ""}" ${soon ? "" : `href="${opts.href || B.hrefOf(it)}"`} data-id="${esc(it.Id)}" ${opts.play ? `data-play="${esc(it.Id)}"` : ""}>
     <div class="im">${src ? `<img class="art" src="${src}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:${B.doorOf(it)}"><span class="nt">${esc(opts.title || it.Name)}</span></div>`}
-      ${pct && !ud.Played ? `<div class="prog" style="position:absolute;left:10px;right:10px;bottom:9px;height:4px;border-radius:2px;background:rgba(0,0,0,.55);overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:#fff"></i></div>` : ""}
+      ${pct ? `<div class="prog" style="position:absolute;left:10px;right:10px;bottom:9px;height:4px;border-radius:2px;background:rgba(0,0,0,.55);overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:var(--aqua)"></i></div>` : ""}
       ${ud.Played ? `<span class="tick" style="position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center">${I("check")}</span>` : ""}
       ${opts.tag ? `<span class="tag">${esc(opts.tag)}</span>` : ""}
     </div>

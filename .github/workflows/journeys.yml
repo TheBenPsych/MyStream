@@ -11,7 +11,7 @@ on:
         description: "Look at a change that isn't out yet: the number of its PR run (empty = the newest published build)"
         default: ""
       trips:
-        description: "all, home (only the start up, the menu and Home), titles (Movies, Shows, Anime and the title pages) covers (Music, Books and Games) around (the jump list, Next, Genre and Watched) signin (Who's watching and signing in) or search"
+        description: "all, home (only the start up, the menu and Home), titles (Movies, Shows, Anime and the title pages) covers (Music, Books and Games) around (the jump list, Next, Genre and Watched) signin (Who's watching and signing in) search, or web (only the browser, at computer size, to put beside the TV)"
         default: "all"
   push:
     branches:
@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   android:
+    if: inputs.trips != 'web'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -177,6 +178,8 @@ jobs:
           JELLYFIN_URL=https://demo.jellyfin.org/stable PORT=8097 nohup python3 benflix-games-helper.py > /tmp/helper.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8097/ >/dev/null && break; sleep 1; done
       - name: Walk the web version
+        env:
+          TRIPS: ${{ inputs.trips }}
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE"
