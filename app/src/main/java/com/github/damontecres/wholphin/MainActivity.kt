@@ -207,6 +207,8 @@ class MainActivity : AppCompatActivity() {
             .mark(com.github.damontecres.wholphin.util.StartupTimer.SCREEN)
         com.github.damontecres.wholphin.util.SilentClose
             .checkLastTime(this)
+        com.github.damontecres.wholphin.util.ClosedRecord
+            .look(this)
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
         if (savedInstanceState == null) {
