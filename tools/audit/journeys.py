@@ -19,6 +19,7 @@ Usage: journeys.py <tv|phone> <package> <results dir>
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -179,7 +180,7 @@ def movie_trip(door):
         problem("title page didn't open (or has no Play/Overview)", f"{door}: {picked}")
     if MODE == "tv":
         # where does the focus land, and what does pressing down walk through?
-        for i in range(1, 5):
+        for i in range(1, shots + 1):
             d.key("DPAD_DOWN", wait=0.8)
             step(f"{door}-title-down-{i}")
         d.key("DPAD_UP", 6, wait=0.4)
@@ -208,7 +209,12 @@ def movie_trip(door):
             d.key("DPAD_DOWN", wait=1)
             step(f"{door}-player-down")
             time.sleep(3)  # the controls put themselves away, then Up must land on the seek bar
-            d.key("DPAD_UP", wait=0.4)
+            # the controls only stay a second, so take a few pictures in a row (reading the screen takes too long)
+            for press, shots in (("DPAD_UP", 2), ("DPAD_RIGHT", 3)):
+                d.key(press, wait=0.1)
+                for i in range(1, shots + 1):
+                    with open(f"{d.OUT}/{d.shot_no[0]:03d}-j-{door.lower()}-player-{press[5:].lower()}-on-bar-{i}.png", "wb") as f:
+                        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
             step(f"{door}-player-up")
         d.key("BACK", wait=2)
         _, s1 = step(f"{door}-player-back-1")
@@ -706,7 +712,7 @@ def home_walk():
             time.sleep(1)
             step("menu-requests")
     else:
-        for i in range(1, 5):
+        for i in range(1, shots + 1):
             d.sh("input swipe 500 1700 500 700 400")
             time.sleep(1.2)
             step(f"home-scroll-{i}")
