@@ -35,6 +35,40 @@ B.deviceProfile = (maxBitrate) => {
     SubtitleProfiles: ["vtt", "srt", "subrip", "ass", "ssa"].map((f) => ({ Format: f, Method: "External" })),
   };
 };
+// Ben 2026-12-27 (Hope sat on 0:00): some files have no sound for their first seconds (Hope's starts at 0:15). Firefox
+// doesn't play a stretch where the sound is missing, so it waited there for ever with the pieces already downloaded.
+// When the piece at this spot is in and the browser still counts the spot as empty, go on to where it can play.
+// hopTo: null = nothing to skip (still downloading, or it can play here).
+B.hopTo = (at, ranges, pieces, now) => {
+  if (ranges.some(([s, e]) => s <= at + 0.2 && e > at + 0.5)) return null; // it can play here: only slow
+  const piece = pieces.find((p) => p.start <= at + 0.1 && p.end > at + 0.5);
+  if (!piece || now - piece.landed < 1500) return null; // the piece for this spot isn't here yet
+  const next = ranges.map(([s]) => s).filter((s) => s > at).sort((x, y) => x - y)[0];
+  return next != null && next - at < 90 ? next + 0.05 : piece.end + 0.05;
+};
+B.skipSilentStart = (v, hls, onHop) => {
+  const pieces = new Map();
+  let at = -1, since = 0, hopped = 0;
+  hls.on(Hls.Events.FRAG_BUFFERED, (e, d) => {
+    const f = d.frag;
+    if (f && f.type === "main" && typeof f.sn === "number" && !pieces.has(f.sn)) pieces.set(f.sn, { start: f.start, end: f.start + f.duration, landed: Date.now() });
+  });
+  const timer = setInterval(() => {
+    const now = Date.now();
+    if (v.paused || v.readyState >= 3 || Math.abs(v.currentTime - at) > 0.05) {
+      if (v.readyState >= 3) hopped = 0;
+      at = v.currentTime; since = now;
+      return;
+    }
+    if (now - since < 1500 || hopped > 90) return; // a minute and a half at most, never through the whole video
+    const to = B.hopTo(at, Array.from({ length: v.buffered.length }, (_, i) => [v.buffered.start(i), v.buffered.end(i)]), [...pieces.values()], now);
+    if (to == null) return;
+    hopped += to - at;
+    onHop(at, to);
+    v.currentTime = to;
+  }, 500);
+  hls.on(Hls.Events.DESTROYING, () => clearInterval(timer));
+};
 const QUALITY = { auto: 120000000, "1080": 20000000, "720": 8000000, "480": 3000000 };
 // "Skip came at the wrong time?" choices in the player panel (Tower's benflix_skips.py FIX_KINDS)
 const FIXES = [
@@ -210,6 +244,7 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
   // phones use their own volume buttons)
   B.wireVolume($("#pVol").parentNode, v, "volume");
   let hls = null, info = null, source = null, playSession = null, method = "DirectPlay", stopped = false;
+  let silentSaid = false;
   let lastTick = 0, uiTimer, pausedTimer, nextShown = false, upNextBack = null, skipped = new Set();
 
   const msg = (t) => { if (!$("#msg")) return; $("#msg").innerHTML = t ? `<div><div class="spin"></div><div>${esc(t)}</div></div>` : ""; };
@@ -368,6 +403,11 @@ B.route(/^\/play\/([\w-]+)/, async (m, nav) => {
         hls.subtitleDisplay = false; // our own subtitle tracks only (see showSubs)
         hls.loadSource(url);
         hls.attachMedia(v);
+        B.skipSilentStart(v, hls, (from, to) => {
+          if (!silentSaid) B.problem("fallback", `No sound from ${from.toFixed(1)} s, went on to ${to.toFixed(1)} s (${method})`, it.Name);
+          if (!silentSaid && from < 5) B.toast("The start of this one has no sound, so it's skipping ahead");
+          silentSaid = true;
+        });
         hls.on(Hls.Events.ERROR, (e, d) => {
           if (!d.fatal) return;
           B.problem("fail", `${d.type} ${d.details || ""} (${method})`, it.Name);
