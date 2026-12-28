@@ -46,7 +46,17 @@ class HiddenRequestsTest {
             coEvery { getJson(any()) } answers {
                 if (towerIsOff) throw GameLibraryException("off")
                 val mine = kept.filter { it.first == null || it.first == here }
-                JSONObject().put("items", JSONArray(mine.map { JSONObject().put("key", it.second).put("title", "T").put("all", it.first == null) }))
+                JSONObject().put(
+                    "items",
+                    JSONArray(
+                        mine.map {
+                            JSONObject().put("key", it.second).put("title", "T").put(
+                                "all",
+                                it.first == null,
+                            )
+                        },
+                    ),
+                )
             }
             coEvery { postJson(any(), any()) } answers {
                 if (towerIsOff) throw GameLibraryException("off")
