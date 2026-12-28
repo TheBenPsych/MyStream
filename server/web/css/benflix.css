@@ -4698,8 +4698,10 @@ html .letters button.on { color: var(--aqua) !important; }
 .lvc.cov .say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .lvc.cov b { -webkit-line-clamp: 2; }
 .lvc.cov .lv-pic { width: 72px; height: 100%; border-radius: var(--r-s); }
-.lv-pic { flex: none; display: grid; place-items: center; overflow: hidden; background: var(--pg4); }
+.lv-pic { flex: none; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; background: var(--pg4); }
 .lv-pic img { width: 100%; height: 100%; object-fit: cover; }
+.lv-pic img.whole { object-fit: contain; }
+.lvc.cov .lv-pic.wide { width: 116px; height: auto; aspect-ratio: 16 / 9; }
 .lv-pic img.logo { width: 60%; height: auto; max-height: 56%; object-fit: contain; padding: 4px; border-radius: var(--r-s); background: #fff; }
 .lv-pic img.logo.lightlogo { background: #3A4064; }
 .lv-bar { display: block; flex: none; height: 4px; margin-top: 7px; border-radius: var(--r-pill); background: rgba(128, 132, 142, .45); overflow: hidden; }
@@ -4732,7 +4734,7 @@ html .lvhome .lvc:not(:hover):not(:focus-visible) { background: color-mix(in srg
 .lv-row svg.i { width: 12px; height: 12px; margin: 0 5px 0 0; vertical-align: -1px; }
 .lv-ch svg.i, .lv-name svg.i { margin: 0 0 0 6px; fill: currentColor; }
 .lv-on { display: flex; overflow: hidden; border-radius: var(--r-p); background: var(--pg2); }
-.lv-on .lv-pic { width: 41%; }
+.lv-on .lv-pic { height: 100%; aspect-ratio: 16 / 9; }
 .lv-on .say { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 16px; }
 .lv-on .say b { -webkit-line-clamp: 2; }
 .lv-name, .lv-then { display: none; }
@@ -4758,7 +4760,8 @@ html :is(.lvhome, .lv-guide, .lv-types):has(:is(.lvc, .lv-ch, .lv-on, button.lv-
   .lv-heads b, .lv-move, .lv-ch, .lv-row > .lv-next { display: none; }
   .lv-heads .search-in { width: 100%; }
   .lv-row { grid-template-columns: 1fr; }
-  .lv-on .lv-pic { width: 34%; }
+  .lv-on { align-items: center; }
+  .lv-on .lv-pic { width: 128px; height: auto; margin-left: 12px; border-radius: var(--r-s); }
   .lv-on .say { gap: 1px; padding: 0 13px; }
   .lv-on .say b { -webkit-line-clamp: 1; }
   .lv-name, .lv-then { display: block; }

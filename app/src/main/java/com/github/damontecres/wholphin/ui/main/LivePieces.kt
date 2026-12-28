@@ -121,8 +121,13 @@ internal fun LivePicture(
     program: ChannelProgram,
     logo: Dp,
     modifier: Modifier = Modifier,
+    /** Its width for each 1 of height, once it's here */
+    onShape: (Float) -> Unit = {},
 ) {
     val images = LocalImageUrlService.current
+    // Always the whole picture (Ben 2026-12-28: heads and logos were cut off): one that has another shape than its place
+    // stands in the middle of it
+    var whole by remember(program.item.id) { mutableStateOf(false) }
     var plain by remember(program.item.id) { mutableStateOf(!program.hasPicture()) }
     Box(modifier.background(BenflixColors.Raised), contentAlignment = Alignment.Center) {
         if (plain) {
@@ -139,7 +144,16 @@ internal fun LivePicture(
                         )
                     },
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (whole) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = {
+                    val shape =
+                        it.result.image.width
+                            .toFloat() /
+                            it.result.image.height
+                                .coerceAtLeast(1)
+                    whole = shape !in NEARLY_WIDE
+                    onShape(shape)
+                },
                 onError = {
                     noPicture += program.item.id
                     plain = true
@@ -238,5 +252,8 @@ internal fun liveReason(
 }
 
 private const val HARDLY_MISSED = 7
+
+/** Shapes close enough to 16:9 to fill its place */
+private val NEARLY_WIDE = 1.6f..2f
 private const val PICTURE_PIXELS_WIDE = 320
 private const val PICTURE_PIXELS_TALL = 216

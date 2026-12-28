@@ -117,6 +117,15 @@ document.addEventListener("load", (e) => {
   if (!lightLogos.has(img.src)) lightLogos.set(img.src, isLightLogo(img));
   img.classList.toggle("lightlogo", lightLogos.get(img.src));
 }, true);
+// A show's picture always shows whole (Ben 2026-12-28: heads and logos were cut off). The place for it is as wide as most
+// of them; a squarer or an upright one stands whole in the middle, and a wide one on a movie's card gets a wide place.
+document.addEventListener("load", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.matches(".lv-pic img:not(.logo)")) return;
+  const shape = img.naturalWidth / (img.naturalHeight || 1);
+  if (img.closest(".cov")) img.parentElement.classList.toggle("wide", shape > 1.1);
+  else img.classList.toggle("whole", shape < 1.6 || shape > 2);
+}, true);
 const chCard = (c) => {
   const p = nowOn(c);
   B.items[c.Id] = c;

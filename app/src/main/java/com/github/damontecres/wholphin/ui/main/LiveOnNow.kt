@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -405,7 +406,15 @@ private fun CoverCard(
                 modifier = place,
             )
         } else {
-            LivePicture(card.schedule, program, logo = 32.dp, modifier = place)
+            // Most movies here come with a cover; one with a wide picture gets a wide place
+            var wide by remember(program.item.id) { mutableStateOf(false) }
+            LivePicture(
+                card.schedule,
+                program,
+                logo = 32.dp,
+                modifier = if (wide) Modifier.width(116.dp).aspectRatio(16f / 9f).clip(BenflixShapes.Small) else place,
+                onShape = { wide = it > 1.1f },
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
             NameLine(program.showName(), lines = 2)
