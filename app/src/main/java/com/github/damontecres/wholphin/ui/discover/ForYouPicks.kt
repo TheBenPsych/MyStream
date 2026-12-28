@@ -6,6 +6,7 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.services.GameLibraryClient
+import com.github.damontecres.wholphin.services.HiddenRequests
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.toLocalDate
@@ -67,15 +68,15 @@ class ForYouViewModel
     constructor(
         private val helper: GameLibraryClient,
         private val seerrService: SeerrService,
+        private val hides: HiddenRequests,
     ) : ViewModel() {
         internal val page = MutableStateFlow<ForYou?>(null)
 
         /** Neither Tower's picks nor the popular ones came, and there is nothing from last time */
         val failed = MutableStateFlow(false)
 
-        /** Titles and sets with a "Not for me", gone at once while Tower is told */
-        private val _gone = MutableStateFlow<Set<String>>(emptySet())
-        val gone: StateFlow<Set<String>> = _gone
+        /** Titles and sets that were hidden, gone at once while Tower is told */
+        val gone: StateFlow<Set<String>> = hides.keys
 
         /** Sets everything was just asked for from */
         private val _asked = MutableStateFlow<Set<String>>(emptySet())
@@ -158,48 +159,16 @@ class ForYouViewModel
                 null
             }
 
-        /** "Not for me" on a title or a set */
+        /** "Not for me" on a set */
         fun no(
             key: String,
             title: String,
-        ) {
-            _gone.update { it + key }
-            tell(JSONObject().put("key", key).put("title", title))
-        }
+        ) = hides.hide(key, title)
 
         /** Everything missing from this set was asked for */
         internal fun askedFor(set: SetToFinish) {
             _asked.update { it + set.key }
             tell(JSONObject().put("key", set.key).put("asked", true))
-        }
-
-        /** Everything with a "Not for me", newest first; null while Tower is asked */
-        internal val hiddenTitles = MutableStateFlow<List<HiddenTitle>?>(null)
-
-        internal fun loadHidden() {
-            hiddenTitles.value = null
-            viewModelScope.launchIO {
-                hiddenTitles.value =
-                    try {
-                        val items = helper.getJson("$PATH/no").optJSONArray("items") ?: JSONArray()
-                        (0 until items.length()).mapNotNull { i ->
-                            val o = items.optJSONObject(i) ?: return@mapNotNull null
-                            HiddenTitle(o.optString("key"), o.optString("title").ifBlank { "Name not found" })
-                        }
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        // (an older Tower without the list: what this device hid still shows)
-                        Timber.w(ex, "Hidden titles")
-                        emptyList()
-                    }
-            }
-        }
-
-        /** Undo a "Not for me" */
-        internal fun bringBack(hidden: HiddenTitle) {
-            _gone.update { it - hidden.key }
-            tell(JSONObject().put("key", hidden.key).put("undo", true))
         }
 
         private fun tell(what: JSONObject) {

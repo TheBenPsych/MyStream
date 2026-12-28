@@ -263,7 +263,7 @@ def route(method, path, token, user_id, is_kids):
     if not pool:
         return 200, {"at": 0, "building": True, "home": [], "homeAll": [], "theaters": [], "theatersAll": []}
     have = (foryou._have(token, user_id) or {}).get("tmdb") or {}
-    return 200, dict(_rows(user_id, pool, have, foryou._nos.get(user_id) or {}), at=pool["at"], building=False)
+    return 200, dict(_rows(user_id, pool, have, foryou.nos_for(user_id)), at=pool["at"], building=False)
 
 
 def _loop():

@@ -2044,7 +2044,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/requests/foryou"):
                 if foryou is None:
                     return self.send(404, {"error": "Tower's helper isn't up to date yet."})
-                status, answer = foryou.route(method, path, token, user_id, is_kids, self.read_json)
+                status, answer = foryou.route(method, path, token, user_id, is_kids, self.read_json, is_admin)
                 return self.send(status, answer)
             if path == "/api/requests/coming":
                 if coming is None:

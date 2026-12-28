@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +48,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -90,11 +96,13 @@ import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.RemoteScroll
+import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
-import com.github.damontecres.wholphin.util.launch
-import com.github.damontecres.wholphin.util.rememberCoroutineScope
+import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.model.api.ImageType
 
 /*
@@ -519,6 +527,8 @@ private fun WideTitlePage(
         // Tabs: 50% down
         if (tabs.isNotEmpty()) {
             val tabBody = remember { FocusRequester() }
+            val words = androidx.compose.runtime.key(tab) { rememberRemoteScroll() }
+            val wordsScroll = isTv && tabs.getOrNull(tab)?.scrolls == true
             TabLine(
                 tabs = tabs,
                 tab = tab,
@@ -526,7 +536,12 @@ private fun WideTitlePage(
                 wide = true,
                 firstTab = firstTab,
                 selected = tabFocus,
-                modifier = Modifier.padding(start = side, end = side, top = h * .5f),
+                modifier =
+                    Modifier
+                        .padding(start = side, end = side, top = h * .5f)
+                        .onPreviewKeyEvent {
+                            wordsScroll && it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && words.enter()
+                        },
                 down = tabBody,
             )
             // The tab's content: from 60% down to the bottom
@@ -541,20 +556,18 @@ private fun WideTitlePage(
                     val section = tabs.getOrNull(tab)
                     if (section != null && !section.scrolls) {
                         Box(Modifier.fillMaxSize()) { section.content(TitleTabScope(side = side, wide = true)) }
-                    } else {
-                        // Ben 2026-12-09 ("I couldn't scroll back up to see the details description"): going down a
-                        // tab scrolled its words away, and Up only went back as far as the first thing you can press,
-                        // so the story above it stayed hidden. Leaving the tab's content (Up to the tab line) now
-                        // puts it back at its top.
-                        val bodyScroll = rememberScrollState()
-                        val bodyScope = rememberCoroutineScope()
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .onFocusChanged {
-                                    if (!it.hasFocus && bodyScroll.value > 0) bodyScope.launch { bodyScroll.animateScrollTo(0) }
-                                }.verticalScroll(bodyScroll),
+                    } else if (isTv) {
+                        // Ben 2026-12-27 (Overview in Requests): Down and Up scroll through all of it, the words too.
+                        // Ben 2026-12-09: leaving the tab's content puts it back at its top.
+                        RemoteScrollColumn(
+                            state = words,
+                            modifier = Modifier.fillMaxSize().onFocusChanged { if (!it.hasFocus) words.toTop() },
+                            up = tabFocus,
                         ) {
+                            section?.content?.invoke(TitleTabScope(side = side, wide = true))
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             section?.content?.invoke(TitleTabScope(side = side, wide = true))
                         }
                     }
@@ -1065,11 +1078,9 @@ internal fun TitleDetailsPanel(
 ) {
     BenflixPanelDialog(onDismissRequest = onDismiss) {
         val close = remember { FocusRequester() }
-        LaunchedEffect(Unit) { close.tryRequestFocus() }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        ) {
+        val words = rememberRemoteScroll(closedTop = true)
+        StartAtFirstLine(words, close)
+        RemoteScrollColumn(state = words, spacing = 14.dp, modifier = Modifier.fillMaxWidth()) {
             Text("Story and details", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             if (!story.isNullOrBlank()) {
@@ -1606,6 +1617,19 @@ fun TitleTextLink(
     }
 }
 
+/** Words longer than their panel start at the first line, and Down reads on to [close]. Short ones start on it. */
+@Composable
+private fun StartAtFirstLine(
+    words: RemoteScroll,
+    close: FocusRequester,
+) {
+    val isTv = rememberIsTv()
+    LaunchedEffect(Unit) {
+        snapshotFlow { words.scroll.viewportSize }.first { it > 0 }
+        if (!isTv || !words.enterTop()) close.tryRequestFocus()
+    }
+}
+
 /** The whole story, in the one Benflix panel (side panel on TV, sheet on phones). Long ones scroll. */
 @Composable
 fun TitleStoryPanel(
@@ -1615,11 +1639,9 @@ fun TitleStoryPanel(
 ) {
     BenflixPanelDialog(onDismissRequest = onDismiss) {
         val close = remember { FocusRequester() }
-        LaunchedEffect(Unit) { close.tryRequestFocus() }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        ) {
+        val words = rememberRemoteScroll(closedTop = true)
+        StartAtFirstLine(words, close)
+        RemoteScrollColumn(state = words, spacing = 14.dp, modifier = Modifier.fillMaxWidth()) {
             Text("The story", color = BenflixColors.Text, fontSize = BenflixType.rowName, fontWeight = FontWeight.SemiBold)
             Text(title, color = BenflixColors.Muted, fontSize = BenflixType.small, fontWeight = FontWeight.Medium)
             Text(story, color = BenflixColors.Soft, fontSize = BenflixType.body, lineHeight = BenflixType.body * 1.5f)
