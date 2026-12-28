@@ -437,6 +437,8 @@ fun TitleGrid(
                                                 onClick(entry.item)
                                             },
                                             stripes = isTv,
+                                            // (a TV says "Watched" on the line over the grid)
+                                            tick = !isTv,
                                             onFocus =
                                                 if (boxSetLine || isTv) {
                                                     {

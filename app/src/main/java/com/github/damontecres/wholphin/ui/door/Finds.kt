@@ -15,7 +15,7 @@ internal class Find(
     val kind: String = "",
     /** The whole count, for words that don't stand before "movies": "12 movies for the family" */
     val counted: String? = null,
-    /** [known] = the titles Jellyfin tagged as a true story */
+    /** [known] = what Jellyfin was asked for this word: the true stories, or the shows with short episodes */
     val keeps: (item: BaseItem, known: Set<UUID>) -> Boolean,
 ) {
     /** "funny movie" and "funny movies", "short episodes" ... for so many of [one] or [many] */
@@ -39,9 +39,10 @@ internal object Finds {
     /** The section keys of these words start with this */
     const val KEY = "find-"
     const val TRUE = "true"
+    const val SHORT = "short"
     val TRUE_TAGS = listOf("based on true story", "based on a true story")
 
-    /** A movie this long, or a show with episodes this long, is short */
+    /** A show with episodes of so many minutes is short */
     private const val SHORT_EPISODE = 30L
 
     private fun genre(vararg names: String): (BaseItem, Set<UUID>) -> Boolean =
@@ -51,16 +52,32 @@ internal object Finds {
                 .any { has -> names.any { it.equals(has, ignoreCase = true) } }
         }
 
-    private fun minutes(item: BaseItem): Long =
+    fun minutes(item: BaseItem): Long =
         item.data.runTimeTicks
             ?.ticks
             ?.inWholeMinutes ?: 0L
 
     private val funny = Find("funny", "Funny", kind = "funny", keeps = genre("Comedy"))
     private val family = Find("family", "Family", counted = "for the family", keeps = genre("Family", "Kids"))
-    private val shortMovie = Find("short", "Short", kind = "short", keeps = { it, _ -> minutes(it) in 1..TopLine.SHORT_MINUTES })
+
+    /** The words the list itself doesn't answer, so Jellyfin is asked */
+    fun asks(
+        door: BenflixDoor,
+        find: Find?,
+    ): Boolean = find?.key == TRUE || (find?.key == SHORT && door == BenflixDoor.SHOWS)
+
+    /** The shows (their ids) whose [episodes] are short. Many shows have no length of their own on Jellyfin. */
+    fun shortShows(episodes: List<BaseItem>): Set<UUID> =
+        episodes.filter { minutes(it) in 1..SHORT_EPISODE }.mapNotNullTo(HashSet()) { it.data.seriesId }
+
+    private val shortMovie = Find(SHORT, "Short", kind = "short", keeps = { it, _ -> minutes(it) in 1..TopLine.SHORT_MINUTES })
     private val shortShow =
-        Find("short", "Short episodes", counted = "with short episodes", keeps = { it, _ -> minutes(it) in 1..SHORT_EPISODE })
+        Find(
+            SHORT,
+            "Short episodes",
+            counted = "with short episodes",
+            keeps = { it, known -> it.id in known || minutes(it) in 1..SHORT_EPISODE },
+        )
     private val trueStory =
         Find(
             TRUE,

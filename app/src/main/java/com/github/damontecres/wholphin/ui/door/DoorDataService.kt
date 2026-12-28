@@ -1130,6 +1130,26 @@ class DoorDataService
             }.distinctBy { it.id }
                 .sortedBy { it.sortName.ifBlank { it.name.orEmpty() }.lowercase() }
 
+        /** One episode of every show, for how long its episodes are: the second, since a first one is often double */
+        suspend fun secondEpisodes(
+            userId: UUID,
+            parentIds: List<UUID>,
+        ): List<BaseItem> =
+            fromLibraries(parentIds) { parentId ->
+                GetItemsRequest(
+                    userId = userId,
+                    parentId = parentId,
+                    includeItemTypes = listOf(BaseItemKind.EPISODE),
+                    recursive = true,
+                    parentIndexNumber = 1,
+                    indexNumber = 2,
+                    enableImages = false,
+                    enableUserData = false,
+                    enableTotalRecordCount = false,
+                    limit = EVERYTHING_LIMIT,
+                )
+            }
+
         /** Easier to use 24 (Ben 2026-12-26): every movie or show with this genre, or from this studio or network */
         suspend fun allLike(
             userId: UUID,

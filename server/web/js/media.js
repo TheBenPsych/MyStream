@@ -785,7 +785,7 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // Find an anime looks through both as well; Everything there too
   const animeAll = B.q("anime") === "only" && B.q("both") === "1";
   const find = Object.prototype.hasOwnProperty.call(FINDS, B.q("find") || "") ? FINDS[B.q("find")] : null, films = doorKey === "movies";
-  const finds = !find ? null : find.keeps ? find : films ? { kind: "short", keeps: shortAs(B.topLine.SHORT) } : { after: "with short episodes", keeps: shortAs(30) };
+  const finds = !find ? null : find.keeps ? find : films ? { kind: "short", keeps: shortAs(B.topLine.SHORT) } : { after: "with short episodes", keeps: (it, known) => known.has(it.Id) || shortAs(30)(it) };
   const type = B.q("type") || (animeList || animeAll ? "Series,Movie" : doorKey === "movies" ? "Movie" : "Series");
   const title = B.q("title") || "Everything";
   const saved = B.webSettings()["grid-" + doorKey] || {};
@@ -871,6 +871,9 @@ B.route(/^\/grid\/(movies|shows)/, async (m, nav) => {
   // True stories: the ones Jellyfin has the words "based on a true story" for (Dubbed: Tower's sub and dub list)
   const known = B.q("find") !== "true" ? new Set() : new Set((await B.cached(`truestories-${doorKey}`, 1800000, () =>
     B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=${type}&Recursive=true&Tags=${enc(TRUE_TAGS)}&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`)).catch(() => ({})) || {}).Items?.map((x) => x.Id));
+  // Short episodes: many shows have no length of their own, so their second episode says it (a first one is often double)
+  if (B.q("find") === "short" && !films) ((await B.cached("shortshows", 1800000, () =>
+    B.get(`/Items?userId=${B.uid()}&IncludeItemTypes=Episode&Recursive=true&ParentIndexNumber=1&IndexNumber=2&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false`)).catch(() => ({})) || {}).Items || []).filter(shortAs(30)).forEach((e) => known.add(e.SeriesId));
   if (B.q("find") === "dubbed") await B.subDubSoon(4000).catch(() => {});
   if (!B.alive(nav)) return;
   const genres = [...new Set(all.flatMap((it) => it.Genres || []))].sort();

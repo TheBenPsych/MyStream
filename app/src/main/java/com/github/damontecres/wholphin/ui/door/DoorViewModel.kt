@@ -1458,11 +1458,15 @@ class DoorViewModel
             return data.boxSets(userId).also { data.keepList(listKey("boxsets"), it) }
         }
 
-        /** Find a movie, a show or an anime: the movies and shows with "based on a true story" on them */
-        suspend fun trueStories(door: BenflixDoor): Set<UUID> {
+        /** The words Jellyfin is asked about: what is tagged "based on a true story", and the shows with short episodes */
+        suspend fun knownFor(
+            door: BenflixDoor,
+            find: String?,
+        ): Set<UUID> {
             val userId = serverRepository.currentUser?.id ?: return emptySet()
             val libs = libraries()
             val parents = if (door == BenflixDoor.MOVIES) libs.ofKind(LibraryKind.MOVIES) else libs.showLibraries()
+            if (find == Finds.SHORT) return Finds.shortShows(data.secondEpisodes(userId, parents))
             return Finds.TRUE_TAGS.flatMapTo(HashSet()) { tag -> data.withTag(userId, parents, tag).map { it.id } }
         }
 

@@ -87,6 +87,19 @@ class TestFinds {
     }
 
     @Test
+    fun `a show without a length is as short as its episodes`() {
+        val short = find(BenflixDoor.SHOWS, Finds.SHORT)
+        val show = item(type = BaseItemKind.SERIES, minutes = null)
+
+        fun episode(minutes: Long) =
+            item(type = BaseItemKind.EPISODE, minutes = minutes).let { it.copy(data = it.data.copy(seriesId = show.id)) }
+        assertTrue(short.keeps(show, Finds.shortShows(listOf(episode(24)))))
+        assertFalse(short.keeps(show, Finds.shortShows(listOf(episode(52)))))
+        assertTrue(Finds.asks(BenflixDoor.SHOWS, short))
+        assertFalse(Finds.asks(BenflixDoor.MOVIES, find(BenflixDoor.MOVIES, Finds.SHORT)))
+    }
+
+    @Test
     fun `the count is said in plain words`() {
         assertEquals("funny movie" to "funny movies", find(BenflixDoor.MOVIES, "funny").noun("movie", "movies"))
         assertEquals("show with short episodes" to "shows with short episodes", find(BenflixDoor.SHOWS, "short").noun("show", "shows"))

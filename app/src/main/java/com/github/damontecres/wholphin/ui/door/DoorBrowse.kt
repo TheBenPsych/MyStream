@@ -126,13 +126,13 @@ internal fun FindPage(
             if (fresh.isNotEmpty() || loaded == null) loaded = fresh
         }
     }
-    val askTrue = find?.key == Finds.TRUE
-    var known by remember(door) { mutableStateOf<Set<UUID>?>(null) }
-    LaunchedEffect(door, askTrue) { if (askTrue && known == null) known = viewModel.trueStories(door) }
+    val asks = Finds.asks(door, find)
+    var known by remember(door, find?.key) { mutableStateOf<Set<UUID>?>(null) }
+    LaunchedEffect(door, find?.key) { if (asks && known == null) known = viewModel.knownFor(door, find?.key) }
     // Sub and dub: Dubbed and the Voices pick read Tower's list
     if (anime) LaunchedEffect(Unit) { viewModel.ensureSubDub() }
     val all = loaded
-    if (all == null || (askTrue && known == null)) {
+    if (all == null || (asks && known == null)) {
         LoadingPage(modifier.fillMaxSize(), shape = LoadingShape.WALL)
         return
     }
