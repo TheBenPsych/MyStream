@@ -6,13 +6,14 @@ import org.junit.Test
 import kotlin.random.Random
 
 class RideRulesTest {
-    private val rides = List(2000) { RideGame(Random(it)) }
+    private val rides = List(2500) { RideGame(Random(it), Building.entries[it % Building.entries.size]) }
 
     @Test
     fun `every ride has 15 people and every floor comes once`() {
         rides.forEach { ride ->
             assertEquals(RideGame.PEOPLE, ride.stops.sumOf { it.people })
-            assertEquals(RideGame.STOPS, ride.stops.size)
+            assertEquals(RideGame.STOPS + 1, ride.stops.size)
+            assertEquals("the big one is at the bottom", listOf(1), ride.stops.filter { it.big }.map { it.floor })
             assertEquals(
                 ride.stops
                     .map { it.floor }
@@ -29,11 +30,12 @@ class RideRulesTest {
             )
             assertTrue(
                 ride.stops.all { stop ->
-                    stop.walkers.isNotEmpty() &&
+                    (stop.big || stop.walkers.isNotEmpty()) &&
                         stop.walkers
+                            .filter { it.trick != Trick.TWIN }
                             .map { it.who }
                             .distinct()
-                            .size == stop.walkers.size
+                            .size == stop.walkers.count { it.trick != Trick.TWIN }
                 },
             )
         }
@@ -42,8 +44,8 @@ class RideRulesTest {
     @Test
     fun `everybody human can always be saved`() {
         // Half a second to see it, and then the doors still have to shut
-        val need = RidePlan.SHUT + .7f
         rides.flatMap { it.stops }.forEach { stop ->
+            val need = stop.shut + .7f
             val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
             stop.walkers.filter { it.monster }.forEach {
                 assertTrue("only ${it.arrives - people} after the last person", it.arrives - people >= need)
@@ -55,7 +57,13 @@ class RideRulesTest {
     @Test
     fun `paths run forward and end at the doors`() {
         rides.flatMap { it.stops }.flatMap { it.walkers }.forEach { walker ->
-            assertTrue(walker.path.toString(), walker.path.zipWithNext().all { (a, b) -> b.time > a.time && b.depth <= a.depth })
+            assertTrue(
+                walker.path.toString(),
+                walker.path.zipWithNext().all { (a, b) ->
+                    b.time > a.time &&
+                        (b.depth <= a.depth || walker.trick == Trick.BACK)
+                },
+            )
             assertEquals(1f, walker.path.last().depth, 0f)
             assertTrue(walker.path.toString(), walker.path.all { it.lane in -1f..1f })
             assertEquals(walker.monster, walker.looks.any { it.second != Look.HUMAN })
@@ -65,7 +73,14 @@ class RideRulesTest {
     @Test
     fun `broken floors let monsters through and nobody walks into a hole`() {
         val stops = rides.flatMap { it.stops }
-        rides.forEach { ride -> assertTrue(ride.stops.zipWithNext().none { (a, b) -> a.hall == b.hall }) }
+        rides.forEach { ride ->
+            assertTrue(
+                ride.stops
+                    .filter { !it.big }
+                    .zipWithNext()
+                    .none { (a, b) -> a.hall == b.hall },
+            )
+        }
         listOf(Way.CEILING, Way.DOOR, Way.FLOOR).forEach { way ->
             val broken = stops.filter { it.hall.broken == way }
             val through = broken.count { stop -> stop.walkers.any { it.way == way } }
@@ -78,6 +93,40 @@ class RideRulesTest {
                     assertTrue(walker.path.filter { it.depth > 1f }.all { it.lane * stop.hall.side < 0f })
                 }
             }
+        }
+    }
+
+    @Test
+    fun `every building has hallways and people of its own`() {
+        assertEquals(Hall.entries, Building.entries.flatMap { it.halls })
+        assertEquals(Tenant.entries.filter { it > Tenant.SINGER }, Building.entries.flatMap { it.staff })
+        rides.groupBy { it.building }.forEach { (building, there) ->
+            val stops = there.flatMap { it.stops }
+            assertEquals(building.halls.toSet(), stops.map { it.hall }.toSet())
+            val people = stops.flatMap { it.walkers }.map { it.who }
+            assertEquals(Tenant.entries.filter { it <= Tenant.SINGER || it in building.staff }.toSet(), people.toSet())
+            if (building.staff.isNotEmpty()) assertTrue(people.count { it in building.staff } > people.size / 2)
+        }
+    }
+
+    @Test
+    fun `every trick and every trouble comes by`() {
+        rides.forEach { ride -> assertEquals(Trouble.entries.toSet(), ride.stops.mapNotNull { it.trouble }.toSet()) }
+        val stops = rides.flatMap { it.stops }
+        val tricks =
+            stops
+                .flatMap { it.walkers }
+                .mapNotNull { it.trick }
+                .groupingBy { it }
+                .eachCount()
+        Trick.entries.forEach { assertTrue("$it $tricks", (tricks[it] ?: 0) > rides.size / 5) }
+        assertTrue("some hiding places are empty", stops.count { it.prop != 0 } > tricks.getValue(Trick.INSIDE) * 2)
+        stops.flatMap { it.walkers }.filter { it.disguised }.forEach { assertTrue(!it.monster && it.who.disguise != null) }
+        stops.forEach { stop ->
+            stop.walkers.filter { it.trick == Trick.DARK }.forEach { walker ->
+                assertTrue("in the light it stands still", !stop.dark(walker.path[1].time - .05f) && stop.dark(walker.path[1].time + .05f))
+            }
+            assertTrue(stop.prop == 0 || (stop.prop != stop.hall.side && stop.walkers.none { it.side == stop.prop }))
         }
     }
 
@@ -96,10 +145,15 @@ class RideRulesTest {
     /** Plays a whole ride. [press] says from when somebody with good eyes and slow hands presses OK. */
     private fun ride(
         ride: RideGame,
+        stops: Int = 99,
         press: (Stop) -> Float,
     ): RideGame {
-        while (ride.step != RideGame.Step.OVER) {
+        while (ride.step != RideGame.Step.OVER && ride.number < stops) {
             ride.open()
+            while (ride.step == RideGame.Step.BIG) {
+                if (ride.big?.asleep == true) ride.press()
+                ride.tick(1 / 60f)
+            }
             while (ride.step == RideGame.Step.HALL) {
                 if (ride.time >= press(ride.stop)) ride.press()
                 ride.tick(1 / 60f)
@@ -109,17 +163,64 @@ class RideRulesTest {
         return ride
     }
 
+    private fun carefully(stop: Stop): Float {
+        val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
+        val monsters = stop.walkers.filter { it.monster }.maxOfOrNull { it.shows } ?: 0f
+        return maxOf(people, monsters) + .5f
+    }
+
+    @Test
+    fun `a ride that doesn't end can always go on`() {
+        repeat(60) {
+            val done = ride(RideGame(Random(it), kind = RideKind.ENDLESS), stops = 90, press = ::carefully)
+            assertEquals(null, done.monster)
+            val passed = done.stops.take(done.number)
+            assertEquals(passed.sumOf { stop -> stop.people }, done.saved)
+            assertTrue(passed.zipWithNext().all { (a, b) -> b.floor < a.floor && (a.hall != b.hall || b.big) })
+            assertEquals(Building.entries.toSet(), passed.map { stop -> Building.entries.first { b -> stop.hall in b.halls } }.toSet())
+            assertTrue(passed.count { stop -> stop.big } in 4..7)
+        }
+    }
+
+    @Test
+    fun `the big one takes three hits and three mistakes are too many`() {
+        repeat(200) {
+            val big = BigOne(Random(it))
+            // Pressing all the time never works
+            while (!big.won && !big.lost) {
+                big.press()
+                big.tick(1 / 60f)
+            }
+            assertTrue(big.lost)
+            val slow = BigOne(Random(it))
+            var seen = 0f
+            while (!slow.won && !slow.lost) {
+                seen = if (slow.asleep) seen + 1 / 60f else 0f
+                if (seen > .6f) slow.press()
+                slow.tick(1 / 60f)
+            }
+            assertTrue("0.6 seconds is quick enough", slow.won)
+        }
+    }
+
+    @Test
+    fun `helpers come along and one runs back once`() {
+        assertEquals(Helper.entries.toSet(), Tenant.entries.mapNotNull { it.helps }.toSet())
+        val careful = rides.take(300).map { ride(it, press = ::carefully) }
+        assertTrue(careful.count { it.helpers.isNotEmpty() } > 290)
+        // Always too soon, from the moment somebody can run back
+        val hasty = List(300) { RideGame(Random(it)) }.map { game -> ride(game) { if (Helper.BACK in game.helpers) 0f else carefully(it) } }
+        hasty.forEach { assertEquals(null, it.monster) }
+        assertTrue("somebody ran back", hasty.count { Helper.BACK !in it.helpers } > 200)
+    }
+
     @Test
     fun `somebody who waits for people and shuts out monsters saves all 15`() {
         rides.forEach { game ->
-            val done =
-                ride(game) { stop ->
-                    val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
-                    val monsters = stop.walkers.filter { it.monster }.maxOfOrNull { it.shows } ?: 0f
-                    maxOf(people, monsters) + .5f
-                }
+            val done = ride(game, press = ::carefully)
             assertEquals(RideGame.PEOPLE, done.saved)
             assertEquals(null, done.monster)
+            assertTrue("the big one let go", done.big?.won == true)
         }
     }
 

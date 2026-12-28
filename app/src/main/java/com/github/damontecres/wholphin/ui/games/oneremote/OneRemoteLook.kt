@@ -88,6 +88,8 @@ internal fun OneRemotePage(
     over: Boolean,
     again: () -> Unit,
     leave: () -> Unit,
+    /** What this game has in its menu besides the usual */
+    more: List<Pair<String, () -> Unit>> = emptyList(),
     content: @Composable BoxWithConstraintsScope.(menu: Boolean, wide: Boolean) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -99,7 +101,7 @@ internal fun OneRemotePage(
             TableMenu(
                 title,
                 emptyList(),
-                listOf("Keep playing" to { menu = false }, "New game" to again, "Leave" to leave),
+                listOf("Keep playing" to { menu = false }, "New game" to again) + more + ("Leave" to leave),
             )
         }
     }
