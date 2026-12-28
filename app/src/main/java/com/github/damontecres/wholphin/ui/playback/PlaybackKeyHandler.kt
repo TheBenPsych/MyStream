@@ -9,7 +9,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import com.github.damontecres.wholphin.preferences.DpadSeekMode
 import com.github.damontecres.wholphin.ui.seekBack
-import com.github.damontecres.wholphin.ui.seekForward
 import kotlin.time.Duration
 
 /**
@@ -54,6 +53,9 @@ class PlaybackKeyHandler(
 
     private var leftHandledByRepeat = false
     private var rightHandledByRepeat = false
+
+    /** A held skip got to the start or the end of the video: nothing more to skip until the button is let go */
+    private var holdReachedEdge = false
 
     fun onKeyEvent(it: KeyEvent): Boolean {
         if (it.type == KeyEventType.KeyUp) onInteraction.invoke()
@@ -100,13 +102,11 @@ class PlaybackKeyHandler(
                 }
 
                 Key.MediaFastForward, Key.MediaSkipForward -> {
-                    player.seekForward(seekForward)
-                    updateSkipIndicator(seekForward.inWholeMilliseconds)
+                    skipInPlayer(seekForward.inWholeMilliseconds)
                 }
 
                 Key.MediaRewind, Key.MediaSkipBackward -> {
-                    player.seekBack(seekBack)
-                    updateSkipIndicator(-seekBack.inWholeMilliseconds)
+                    skipInPlayer(-seekBack.inWholeMilliseconds)
                     noteSkipBack()
                 }
 
@@ -170,8 +170,11 @@ class PlaybackKeyHandler(
                             durationMs = normalizedDurationMs(),
                         )
                     setHandledByRepeat(isBack = isBack, handled = true)
-                    seekWithMultiplier(isBack = isBack, multiplier = multiplier)
+                    if (!holdReachedEdge) {
+                        seekWithMultiplier(isBack = isBack, multiplier = multiplier)
+                    }
                 } else {
+                    holdReachedEdge = false
                     setHandledByRepeat(isBack = isBack, handled = false)
                 }
                 true
@@ -183,6 +186,7 @@ class PlaybackKeyHandler(
                     if (isBack) noteSkipBack()
                 }
                 setHandledByRepeat(isBack = isBack, handled = false)
+                holdReachedEdge = false
                 true
             }
 
@@ -210,12 +214,20 @@ class PlaybackKeyHandler(
         if (dpadSeekMode == DpadSeekMode.SEEKBAR_TRICKPLAY) {
             onDpadSeek.invoke(durationMs)
         } else {
-            if (duration < Duration.ZERO) {
-                player.seekBack(-duration)
-            } else {
-                player.seekForward(duration)
-            }
-            updateSkipIndicator(durationMs)
+            skipInPlayer(durationMs)
+        }
+    }
+
+    /** Skips, but never past the start or the end, and only counts what was really skipped */
+    private fun skipInPlayer(deltaMs: Long) {
+        val position = player.currentPosition
+        val length = normalizedDurationMs()
+        val fits = skipThatFits(positionMs = position, deltaMs = deltaMs, durationMs = length)
+        val target = position + fits
+        holdReachedEdge = if (deltaMs < 0) target <= 0L else length > 0L && target >= length
+        if (fits != 0L) {
+            player.seekTo(target)
+            updateSkipIndicator(fits)
         }
     }
 
