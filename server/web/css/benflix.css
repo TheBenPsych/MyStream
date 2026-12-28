@@ -2421,6 +2421,7 @@ html.pad-on .brail:not(:focus-within):not(.always) { pointer-events: none; }
 .sk-h { width: 180px; height: 20px; margin: 0 0 12px; border-radius: var(--r-c) !important; }
 .sk-line { display: flex; gap: 14px; overflow: hidden; }
 .sk-p { flex: 0 0 150px; aspect-ratio: 2/3; }
+.mlisten .sk-p { aspect-ratio: 1; }
 .rows > .sk, .page > .sk { padding-left: var(--gutter); }
 .sk-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .sk-wall .sk-p { flex: none; }

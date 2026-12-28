@@ -1447,8 +1447,6 @@
       facts: [album && it.AlbumArtist, album && it.ProductionYear, count(it.ChildCount), mins ? B.len(mins) : ""].filter(Boolean).join(" · "), story: "", art: album && cover(it, 600) ? [cover(it, 600)] : [] };
   };
   const stage = async (nav, keep, load) => {
-    await B.plCoversReady();
-    if (!B.alive(nav)) return;
     B.lightDoor("Music", MUSIC);
     B.wireTop();
     const home = $("#page .home"), top = $("#doorTop"), rows = $("#rows");
@@ -1502,6 +1500,9 @@
     const keepKey = `glowfin.${keep}.${B.me.id}`;
     const save = (page) => { try { localStorage.setItem(keepKey, page ? JSON.stringify(Object.assign({ at: Date.now() }, page)) : "null"); } catch (e) { /* full or private window: asked again next time */ } };
     try { const was = JSON.parse(localStorage.getItem(keepKey) || "null"); if (was && was.html && was.tops && Date.now() - was.at < 14 * DAY) draw(was); } catch (e) { /* private window */ }
+    // (after the page is there: its shapes or last time's covers show while Tower's drawings are on their way)
+    await B.plCoversReady();
+    if (!B.alive(nav)) return;
     await load({ rows, draw, save, first: () => !drawn, empty: (html) => { top.hidden = true; $(".hlines", home)?.remove(); rows.innerHTML = html; } });
   };
 
