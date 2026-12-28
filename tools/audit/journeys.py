@@ -209,12 +209,13 @@ def movie_trip(door):
             d.key("DPAD_DOWN", wait=1)
             step(f"{door}-player-down")
             time.sleep(3)  # the controls put themselves away, then Up must land on the seek bar
-            # the controls only stay a second, so take a few pictures in a row (reading the screen takes too long)
-            for press, shots in (("DPAD_UP", 2), ("DPAD_RIGHT", 3)):
-                d.key(press, wait=0.1)
-                for i in range(1, shots + 1):
-                    with open(f"{d.OUT}/{d.shot_no[0]:03d}-j-{door.lower()}-player-{press[5:].lower()}-on-bar-{i}.png", "wb") as f:
-                        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+            # The controls only stay a second and a picture over adb takes two, so the TV takes it itself, right after
+            # the press: once with the remote on the bar, once more after Right moved it along.
+            for name, more in (("up", ""), ("right", "input keyevent DPAD_RIGHT; sleep 0.3; ")):
+                d.sh(f"input keyevent DPAD_UP; sleep 0.4; {more}screencap -p /sdcard/bar.png")
+                with open(f"{d.OUT}/{d.shot_no[0]:03d}-j-{door.lower()}-player-{name}-on-bar.png", "wb") as f:
+                    f.write(subprocess.run(["adb", "exec-out", "cat", "/sdcard/bar.png"], capture_output=True).stdout)
+                time.sleep(3)
             step(f"{door}-player-up")
         d.key("BACK", wait=2)
         _, s1 = step(f"{door}-player-back-1")
