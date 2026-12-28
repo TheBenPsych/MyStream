@@ -2,8 +2,6 @@ package com.github.damontecres.wholphin.util
 
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
-import com.github.damontecres.wholphin.WholphinApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import timber.log.Timber
@@ -37,7 +35,8 @@ class ExceptionHandler(
             // Plain words on screen (Ben 2026-11-21); the details are in the log above, which crash reports carry
             val text = "That didn't work. Try again in a minute."
             Handler(Looper.getMainLooper()).post {
-                Toast.makeText(WholphinApplication.instance, text, Toast.LENGTH_LONG).show()
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .pill(text)
             }
         }
     }

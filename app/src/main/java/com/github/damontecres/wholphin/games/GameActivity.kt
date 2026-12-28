@@ -1531,8 +1531,10 @@ class GameActivity : ComponentActivity() {
             toast?.let { text ->
                 Box(
                     Modifier
-                        .align(Alignment.TopEnd)
+                        // On a phone the R buttons are in that corner and the menu is in the middle, so it sits under them
+                        .align(if (isTv) Alignment.TopEnd else Alignment.TopCenter)
                         .padding(16.dp)
+                        .padding(top = if (isTv) 0.dp else 76.dp)
                         .background(Color(0xE6202020), RoundedCornerShape(20.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 8.dp),

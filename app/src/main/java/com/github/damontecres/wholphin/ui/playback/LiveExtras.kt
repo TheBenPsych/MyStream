@@ -235,6 +235,7 @@ private fun SleepWatch(
                 line = "Press OK to keep it on",
                 whilePlaying = true,
                 onOpen = { ChannelSession.stopSleep() },
+                alwaysOk = true,
             ),
         )
         delay((sleep.at - System.currentTimeMillis()).coerceAtLeast(0L))

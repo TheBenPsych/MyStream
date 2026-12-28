@@ -637,6 +637,7 @@ fun ChannelBanner(
     playing: Boolean,
     playingItemId: java.util.UUID?,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
 ) {
     val rawBanner by ChannelSession.banner.collectAsState()
     // Only while the player is showing the channel that was tuned in. A banner left over from
@@ -654,7 +655,7 @@ fun ChannelBanner(
     val favourites by ChannelPrefs.favourites.collectAsState()
     val imageUrlService = LocalImageUrlService.current
     AnimatedVisibility(
-        visible = banner != null,
+        visible = banner != null && !hidden,
         enter = fadeIn(BenflixMotion.enter()),
         exit = fadeOut(BenflixMotion.exit()),
         modifier = modifier,

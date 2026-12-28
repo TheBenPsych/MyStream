@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -290,7 +289,9 @@ private fun TowerCardRows(
                                             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                                         } catch (ex: Exception) {
                                             Timber.w(ex, "Could not open %s", url)
-                                            Toast.makeText(context, "Couldn't open a browser on this device.", Toast.LENGTH_LONG).show()
+                                            com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                                                "Couldn't open a browser on this device.",
+                                            )
                                         }
                                     }
                                 },
@@ -298,7 +299,8 @@ private fun TowerCardRows(
                                     (card.copyLabel ?: "Copy for Claude") to {
                                         val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                                         clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin report", text))
-                                        Toast.makeText(context, "Copied. Paste it to Claude.", Toast.LENGTH_SHORT).show()
+                                        com.github.damontecres.wholphin.ui.components.BenflixNotices
+                                            .pill("Copied. Paste it to Claude.")
                                     }
                                 },
                             ),
@@ -318,7 +320,8 @@ private fun TowerCardRows(
                                         (r.copyLabel ?: "Copy for Claude") to {
                                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                                             clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin report", text))
-                                            Toast.makeText(context, "Copied. Paste it to Claude.", Toast.LENGTH_SHORT).show()
+                                            com.github.damontecres.wholphin.ui.components.BenflixNotices
+                                                .pill("Copied. Paste it to Claude.")
                                         }
                                     },
                                     r.link?.takeIf { !isTv }?.let(viewModel::jellyfinPage)?.let { url ->
@@ -327,7 +330,9 @@ private fun TowerCardRows(
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                                             } catch (ex: Exception) {
                                                 Timber.w(ex, "Could not open %s", url)
-                                                Toast.makeText(context, "Couldn't open a browser on this device.", Toast.LENGTH_LONG).show()
+                                                com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                                                    "Couldn't open a browser on this device.",
+                                                )
                                             }
                                         }
                                     },

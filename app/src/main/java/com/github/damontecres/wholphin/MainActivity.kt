@@ -512,6 +512,10 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
             }
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in ARROW_KEYS) {
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .remoteMoved()
+            }
             // A held arrow moves about 10 times a second on the browsing pages (players and games keep every press)
             if (navigationManager.backStack.lastOrNull()?.fullScreen != true &&
                 com.github.damontecres.wholphin.ui.util.FastScroll
@@ -954,6 +958,10 @@ private const val UPDATE_CHECK_DELAY_MS = 8_000L
 
 /** The remote buttons that mean "OK" */
 private val OK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+
+/** The remote's arrows */
+private val ARROW_KEYS =
+    setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
 
 /** Speed batch 3 (C7): the notices and pop-up layers, reading the open page once, in their own redraw scope */
 @Composable
