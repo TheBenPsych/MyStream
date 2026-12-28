@@ -223,6 +223,8 @@ configure<ApplicationExtension> {
             assets.directories += "$buildDir/generated/reader_assets"
             // Playlist covers (2026-12-14): the drawings file is the browser's own (copied from server/web)
             assets.directories += "$buildDir/generated/cover_assets"
+            // Going down (2026-12-28): the elevator game's pictures are the browser's own (copied from server/web)
+            assets.directories += "$buildDir/generated/ride_assets"
         }
     }
 
@@ -329,10 +331,18 @@ val copyCoverAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/cover_assets/covers"))
 }
 
+// The people, monsters, hallways and today's rides of the elevator game: one set of pictures for the browser and the app
+val copyRideAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("server/web/img/ride"))
+    from(rootProject.file("server/web/ride-days.json"))
+    into(layout.buildDirectory.dir("generated/ride_assets/ride"))
+}
+
 tasks.named("preBuild") {
     dependsOn.add(tasks.named("openApiGenerate"))
     dependsOn.add(copyReaderAssets)
     dependsOn.add(copyCoverAssets)
+    dependsOn.add(copyRideAssets)
 }
 
 dependencies {

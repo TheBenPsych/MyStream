@@ -149,8 +149,10 @@
       box.querySelectorAll("button").forEach((b) => { b.onclick = () => { close(); buttons[+b.dataset.i][1](); }; });
       setTimeout(() => { const b = box.querySelector("button"); if (b) b.focus(); }, 50);
     };
-    const menu = () => { if (!open) overlay(g.title, [], [["Keep playing", () => {}], ["New game", ctx.again], ["Leave", ctx.quit]]); };
-    const theEnd = (title, lines) => overlay(title, lines, [["Play again", ctx.again], ["Leave", ctx.quit]], true);
+    // What a game wants in its menu instead of "New game". An empty list: nothing has begun, so Back leaves.
+    let own = null;
+    const menu = () => { if (open) return; if (own && !own.length) { ctx.quit(); return; } overlay(g.title, [], [["Keep playing", () => {}], ...(own || [["New game", ctx.again]]), ["Leave", ctx.quit]]); };
+    const theEnd = (title, lines, ways) => overlay(title, lines, [...(ways || [["Play again", ctx.again]]), ["Leave", ctx.quit]], true);
     const onKey = (e) => {
       if (!alive()) { document.removeEventListener("keydown", onKey, true); return; }
       let used = true;
@@ -264,7 +266,7 @@
     };
 
     // The elevator has a file of its own
-    const ride = () => B.ride.play({ ctx, stage, title: g.title, alive, busy: () => !!open, menu, theEnd });
+    const ride = () => B.ride.play({ ctx, stage, title: g.title, alive, busy: () => !!open, menu, setOwn: (list) => { own = list; }, theEnd });
 
     if (g.game === "GOING_DOWN") { started = true; ride(); return; }
     await load();

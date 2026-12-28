@@ -261,12 +261,14 @@ enum class TableGame(
         "Going down",
         "Party game",
         "1 player",
-        "About 3 min",
+        "About 4 min",
         "Ride the elevator to the lobby with 15 people. Shut the doors before something else gets in.",
         listOf(
             "Let people walk into the elevator.",
             "Shut the doors before a monster gets there. Some look like people at first.",
             "One monster inside ends the ride.",
+            "Ride down five buildings, or take the ride that never ends.",
+            "Some people help you once they're inside, and something big waits at the bottom.",
         ),
         false,
         listOf(Color(0xFF8A3B12), Color(0xFF0E0F0D)),
@@ -508,7 +510,7 @@ fun TablePlayPage(
                     TableGame.BEAR -> DontWakeTheBearGame(s, again, leave)
                     TableGame.BACK_TO_TV -> shelf?.let { BackToTheTvGame(s, it.deck, again, leave) }
                     TableGame.ISLAND -> shelf?.let { TenDaysOnTheIslandGame(s, it.story, it.storiesSeen, again, leave) }
-                    TableGame.GOING_DOWN -> GoingDownGame(again, leave)
+                    TableGame.GOING_DOWN -> GoingDownGame(leave)
                     else -> CardTablePage(game, leave)
                 }
             }
