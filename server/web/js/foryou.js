@@ -99,7 +99,6 @@ B.bigCover = (url) => (url || "").replace(/\/(56x56|120x120|250x250)-/, "/500x50
 B.forYouTab = async (nav) => {
   const touch = B.touchScreen(), rows = $("#rows");
   const st = { d: null, arrived: [], asks: [], songs: [], books: [], failed: false };
-  const gone = new Set();
   let described = false;
   const tell = (body) => B.call("POST", "api/requests/foryou/no", body).catch(() => {});
   const describe = (x) => {
@@ -140,9 +139,9 @@ B.forYouTab = async (nav) => {
 
   const picks = () => {
     const seen = new Set();
-    return st.arrived.concat((st.d && st.d.picks) || []).filter((p) => { const k = p.mediaType + ":" + p.id; return !gone.has(k) && !B.isExplicit(p) && !seen.has(k) && seen.add(k); });
+    return st.arrived.concat((st.d && st.d.picks) || []).filter((p) => { const k = p.mediaType + ":" + p.id; return !B.hidden.has(k) && !B.isExplicit(p) && !seen.has(k) && seen.add(k); });
   };
-  const sets = () => ((st.d && st.d.sets) || []).filter((s) => !gone.has(s.key) && missingOf(s).length);
+  const sets = () => ((st.d && st.d.sets) || []).filter((s) => !B.hidden.has(s.key) && missingOf(s).length);
   const firstCard = (p) => {
     const s = B.rqStatus(p), here = s.k === "here";
     return `<section class="youfirst"><button data-ask="${esc(p.mediaType)}:${esc(p.id)}" data-pickid="${esc(p.mediaType)}:${esc(p.id)}"><span class="im" style="background-image:url('${B.tmdbImg(p.backdropPath, "w780") || B.tmdbImg(p.posterPath, "w500")}')"></span><span class="why">${esc(p.reason)}</span><b>${esc(p.title || p.name || "")}</b><span class="btn white">${here ? "Open" : s.k === "nyet" || s.k === "out" ? "Ask for it" : esc(s.w)}</span></button></section>`;
@@ -235,7 +234,7 @@ B.forYouTab = async (nav) => {
     const p = B.side(`<h3>${esc(s.title)}</h3><p class="dim">You have ${s.have} of ${s.total}. ${esc(s.reason)}</p>
       <div class="acts" style="justify-content:flex-start;margin:14px 0 18px">${all ? `<button class="btn white" data-setall>${miss.length === 1 ? "Ask for the missing one" : miss.length === 2 ? "Ask for both" : `Ask for all ${miss.length}`}</button>` : ""}<button class="btn ghost" data-setno>Not for me</button></div>
       <div class="setparts">${s.parts.map(cover).join("")}</div>`);
-    $("[data-setno]", p).onclick = () => { B.closeAll(); no(s.key, s.title); };
+    $("[data-setno]", p).onclick = () => { B.closeAll(); B.hide(s.key, s.title, false, draw); };
     const go = $("[data-setall]", p);
     if (go) go.onclick = () => B.busy(go, async () => {
       let asked = 0, last = null;
@@ -252,15 +251,9 @@ B.forYouTab = async (nav) => {
       return last ? `Asked for ${asked} of ${miss.length}. The rest didn't go through, so try those again.` : `Asked for ${miss.length === 1 ? miss[0].title : `all ${miss.length}`}. You can follow it in ${B.me.admin ? "Manage" : "Your asks"}.`;
     });
   };
-  // "Not for me" on a title or a set: gone at once, with a way back
-  const no = (key, title) => {
-    gone.add(key);
-    tell({ key, title });
-    draw();
-    B.toast(`${title || "That one"} won't come back.`);
-  };
-  B.forYouNo = (key) => { const x = B.items["s" + key.replace(":", "")] || {}; no(key, x.title || x.name || ""); };
-  B.onLeave(() => { B.forYouNo = null; });
+  B.hideRedraw = draw;
+  B.onLeave(() => { if (B.hideRedraw === draw) B.hideRedraw = null; });
+  B.loadHidden().then(draw);
 
   const click = (e) => {
     const s = e.target.closest("[data-set]"), song = e.target.closest("[data-msong]");

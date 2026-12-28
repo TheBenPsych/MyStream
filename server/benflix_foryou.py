@@ -11,8 +11,10 @@ How it works, in plain words:
 - Worked out once a day for each person and kept on disk, so the page opens at once. Not on Kids.
 
 GET  /api/requests/foryou     {"at", "new", "building", "picks": [...], "sets": [...]}
-GET  /api/requests/foryou/no  {"items": [{"key", "title", "at"}]}: everything this person hid, newest first
+GET  /api/requests/foryou/no  {"items": [{"key", "title", "at", "all"}]}: everything this person hid, and what an admin hid
+                              for everyone ("all": true), newest first
 POST /api/requests/foryou/no  {"key": "movie:603" or a set's key, "title": "..."}  ("undo": true brings it back;
+                              "all": true hides it for every profile or brings it back for them, admins only;
                               "asked": true instead says everything missing from that set was just asked for)
 GET  /api/requests/foryou/start  {"titles": [Jellyfin ids]}: well-known titles that are here, for "Pick a few you love"
                                  in the welcome a new person gets (Ben 2026-12-27)
@@ -45,6 +47,7 @@ LOVED = 6  # this many of the titles they love count
 START = 18  # covers on the welcome's "Pick a few you love"
 START_PAGES = 12  # of Seerr's list, best known first
 FAMOUS_SHARE = 0.35  # a Famous list shows once this much of it is here
+EVERYONE = "everyone"  # what an admin hid for every profile (Ben 2026-12-27), kept beside each person's own
 ASKED = (2, 3, 4, 5)  # Seerr: waiting, coming, partly here, here
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
@@ -58,7 +61,7 @@ _people = None  # (token) -> [{"id", "name"}], grown-up profiles
 _dir = None
 _lock = threading.RLock()
 _pages = {}  # user id -> {"at", "new", "picks", "sets"}
-_nos = {}  # user id -> {key: {"title", "at"}}
+_nos = {}  # user id (or EVERYONE) -> {key: {"title", "at"}}
 _details = {}  # "movie:603" / "tv:1396" / "collection:87359" / "person:525" -> {"at", "v"}
 _busy = set()  # user ids being worked out now
 _rest = {}  # user id -> no new try before this time (the last one went wrong)
@@ -567,7 +570,7 @@ def build(user):
             log("no admin sign-in or no Seerr yet, trying again later")
             return False
         have = (_have(token, user) or {}).get("tmdb") or {}
-        nos = _nos.get(user) or {}
+        nos = nos_for(user)
         # One part that goes wrong never takes the others with it: the picks fall back to popular titles
         trouble = []
         films, shows = _part_of("what they watched", lambda: _taste(token, user), ([], []), trouble)
@@ -648,7 +651,17 @@ def _asked_for(user, key):
         _write(f"page-{user}.json", page)
 
 
-def route(method, path, token, user_id, is_kids, read_json):
+def nos_for(user):
+    """Everything hidden on this person's pages: what they hid themselves and what an admin hid for everyone"""
+    with _lock:
+        return {**(_nos.get(EVERYONE) or {}), **(_nos.get(user) or {})}
+
+
+def _listed(whose):
+    return [{"key": k, "title": v.get("title") or "", "at": v.get("at") or 0, "all": whose == EVERYONE} for k, v in (_nos.get(whose) or {}).items()]
+
+
+def route(method, path, token, user_id, is_kids, read_json, is_admin=False):
     if is_kids:
         return 403, {"error": "Requests aren't on Kids."}
     if path == "/api/requests/foryou" and method == "GET":
@@ -657,7 +670,7 @@ def route(method, path, token, user_id, is_kids, read_json):
             threading.Thread(target=build, args=(user_id,), daemon=True, name="foryou").start()
         if not page:
             return 200, {"at": 0, "new": False, "building": True, "picks": [], "sets": []}
-        return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, _nos.get(user_id) or {}), building=False)
+        return 200, dict(_answer(page, (_have(token, user_id) or {}).get("tmdb") or {}, nos_for(user_id)), building=False)
     if path == "/api/requests/foryou/start" and method == "GET":
         try:
             return 200, {"titles": _start(user_id)}
@@ -669,8 +682,8 @@ def route(method, path, token, user_id, is_kids, read_json):
         return 200, {"ok": True}
     if path == "/api/requests/foryou/no" and method == "GET":
         with _lock:
-            mine = [{"key": k, "title": v.get("title") or "", "at": v.get("at") or 0} for k, v in (_nos.get(user_id) or {}).items()]
-        return 200, {"items": sorted(mine, key=lambda x: -x["at"])}
+            hidden = _listed(user_id) + _listed(EVERYONE)
+        return 200, {"items": sorted(hidden, key=lambda x: -x["at"])}
     if path == "/api/requests/foryou/no" and method == "POST":
         body = read_json() or {}
         key = str(body.get("key") or "")
@@ -679,14 +692,17 @@ def route(method, path, token, user_id, is_kids, read_json):
         if body.get("asked"):
             _asked_for(user_id, key)
             return 200, {"ok": True}
+        everyone = bool(body.get("all"))
+        if everyone and not is_admin:
+            return 403, {"error": "Only an admin can hide something for everyone."}
         with _lock:
-            mine = _nos.setdefault(user_id, {})
+            whose = _nos.setdefault(EVERYONE if everyone else user_id, {})
             if body.get("undo"):
-                mine.pop(key, None)
+                whose.pop(key, None)
             else:
-                mine[key] = {"title": str(body.get("title") or "")[:200], "at": int(time.time())}
+                whose[key] = {"title": str(body.get("title") or "")[:200], "at": int(time.time())}
             _write("nos.json", _nos)
-        return 200, {"ok": True}
+        return 200, {"ok": True, "all": everyone}
     return 404, {"error": "No such page."}
 
 

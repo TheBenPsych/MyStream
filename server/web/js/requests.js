@@ -295,6 +295,33 @@ B.askRetry = async (type, id) => {
   return (a && a.message) || "Looking again.";
 };
 
+// What this profile hid from Requests, and what an admin hid for everyone (Ben 2026-12-27: "Hide this should be per
+// profile not all of glowfin unless an admin marks hide for all users"). Tower keeps both; keys like "movie:603".
+B.hidden = new Set();
+let hiddenOf = null;
+B.loadHidden = async () => {
+  const me = B.me && B.me.id;
+  if (hiddenOf !== me) { hiddenOf = me; B.hidden = new Set(); }
+  const d = await B.call("GET", "api/requests/foryou/no").catch(() => null);
+  if (d && Array.isArray(d.items) && me === (B.me && B.me.id)) B.hidden = new Set(d.items.map((x) => x.key));
+};
+// Hides a title or a set: gone at once, and back when Tower didn't take it. redraw() draws the page without (or with) it
+B.hide = async (key, title, all, redraw) => {
+  const was = B.hidden.has(key);
+  B.hidden.add(key);
+  redraw();
+  try {
+    const r = await B.call("POST", "api/requests/foryou/no", all ? { key, title, all: true } : { key, title });
+    // (a Tower without "for everyone" yet doesn't say it back)
+    if (all && !(r && r.all)) throw new Error("Tower gets Hide for everyone with its next update. It's hidden for you.");
+    B.toast(all ? `${title || "That one"} is hidden for everyone.` : `${title || "That one"} won't come back.`);
+  } catch (e) {
+    if (!was && !/hidden for you/.test(e.message)) B.hidden.delete(key);
+    redraw();
+    B.toast(B.say(e));
+  }
+};
+
 // The "Ask for it" side panel (shows always let you pick seasons)
 // Find it or ask for it (Ben 2026-12-12): a cover that isn't on Glowfin opens this panel in place (opts.info adds
 // More info, which opens its full page), so asking never takes you away from the row you were on
@@ -354,9 +381,11 @@ B.askPanel = async (type, id, opts) => {
         : `<h4 style="margin:16px 0 8px">Ask for ${esc(t)}</h4>${seasons.length > 1 ? `<div class="acts" style="justify-content:flex-start;margin-bottom:8px"><button class="chip on" data-sall>All seasons</button><button class="chip" data-severy title="All of them now, and each new season when it comes out">Every new season from now on</button><button class="chip" data-slast>${esc((seasons.filter((s) => !have.has(s.seasonNumber)).slice(-1)[0] || {}).name || "Newest season")} only</button></div>` : ""}${seasons.length ? `<h4 class="dim" style="margin:8px 0 8px">Or pick seasons</h4>${seasons.map((s) => `<button class="opt ${have.has(s.seasonNumber) ? "" : "on"}" data-season="${s.seasonNumber}" ${have.has(s.seasonNumber) ? "disabled" : ""}>${esc(s.name || "Season " + s.seasonNumber)}<small>${have.has(s.seasonNumber) ? "Asked or on Glowfin" : (s.episodeCount || "") + " episodes"}</small></button>`).join("")}${spHtml}` : ""}
         ${status === 2 || status === 3 ? `<p>${B.rqPillHtml(status === 3 ? { k: "looking", w: "Still looking" } : { k: "asked", w: "Asked · waiting for Ben" })}</p>` : ""}
         <div class="acts" style="margin-top:16px"><button class="btn white" id="askGo">${I("plus")} Ask for it</button>${B.reqForHtml()}</div>`}
-      ${opts.info ? `<div class="acts" style="margin-top:12px;justify-content:flex-start"><a class="btn" data-moreinfo href="#/ask/${esc(type)}/${esc(id)}">More info</a>${opts.no ? '<button class="btn ghost" data-notme>Not for me</button>' : ""}</div>` : ""}`;
+      ${opts.info ? `<div class="acts" style="margin-top:12px;justify-content:flex-start"><a class="btn" data-moreinfo href="#/ask/${esc(type)}/${esc(id)}">More info</a>${opts.no ? `<button class="btn ghost" data-notme>${B.me.admin ? "Hide for me" : "Hide this"}</button>${B.me.admin ? '<button class="btn ghost" data-notall>Hide for everyone</button>' : ""}` : ""}</div>` : ""}`;
     const notMe = $("[data-notme]", p);
-    if (notMe) notMe.onclick = () => { B.closeAll(); opts.no(); };
+    if (notMe) notMe.onclick = () => { B.closeAll(); opts.no(false); };
+    const notAll = $("[data-notall]", p);
+    if (notAll) notAll.onclick = () => { B.closeAll(); opts.no(true); };
     B.reqForFill(p);
     // Tower's labels when the show is already on Tower: "7 part of the story · 21 more"
     if (spOpen) B.call("GET", `api/extras/show?tmdb=${+id}`).then((x) => { const el = $("[data-spinfo]", p); if (x && x.known && el) el.textContent = `${x.story} part of the story · ${x.nice + x.skip} more`; }).catch(() => {});
@@ -424,8 +453,10 @@ document.addEventListener("click", (e) => {
   const known = B.items["s" + type + id];
   const here = known && known.mediaType ? B.rqStatus(known).k === "here" : !c.classList.contains("poster");
   if (here && /^\d+$/.test(id || "")) return B.go(`#/ask/${type}/${id}`);
-  // (on For you, a cover you don't want can go for good)
-  B.askPanel(type, id, { info: true, no: c.dataset.pickid && B.forYouNo ? () => B.forYouNo(c.dataset.pickid) : null });
+  // (in Requests' rows, a cover you don't want can go for good)
+  const row = B.hideRedraw && c.closest("#rows") && (c.classList.contains("poster") || c.dataset.pickid);
+  const name = known ? known.title || known.name || "" : "";
+  B.askPanel(type, id, { info: true, no: row ? (all) => B.hide(type + ":" + id, name, all, B.hideRedraw) : null });
 });
 
 // ---------- Redesign 2 (Ben 2026-11-10): one status helper, five pills, on every tab ----------
@@ -678,12 +709,13 @@ B.route(/^\/requests/, async (m, nav) => {
     // Anime has its own chips and walls (B.animeRequests, below)
     if (tab === "anime") { if (animeUi) animeUi.drawSide(); return; }
     const box = $("#rqrows");
-    if (!box) return;
+    if (!box || !B.alive(nav)) return;
+    const wanted = (x) => !B.hidden.has(x.mediaType + ":" + x.id);
     // Glowfin R1 (Ben 2026-11-18): rows like the TV, Top 10 to ask for (numbers fully beside the posters),
     // Coming soon, Trending, then Genres. Titles already on Glowfin stay hidden; "N more" at a row's end opens them.
     const rowsHtml = walls.map((w) => {
       const open = ownedOpen === w.id || !filt.owned;
-      const shown = (open ? w.items.concat(w.owned) : w.items).filter((x) => !filt.asked || !asked(x));
+      const shown = (open ? w.items.concat(w.owned) : w.items).filter((x) => wanted(x) && (!filt.asked || !asked(x)));
       const cards = w.ranked
         ? shown.slice(0, 10).map((r, i) => `<div class="top10">${B.t10num(i + 1)}${B.askCard(r)}</div>`)
         : shown.map(B.askCard);
@@ -749,11 +781,11 @@ B.route(/^\/requests/, async (m, nav) => {
       : genre
         ? [pg(`/discover/${kindPath}/genre/${genre[1]}`, [1, 2, 3, 4]), pg(`/discover/${kindPath}/upcoming`, [1, 2, 3])]
         : [pg(`/discover/${kindPath}`, [1, 2, 3, 4, 5, 6]), pg(`/discover/${kindPath}/upcoming`, [1, 2, 3])];
-    const got = await Promise.all(groups.map((g) => Promise.all(g)).concat([B.libTmdb()]));
+    const got = await Promise.all(groups.map((g) => Promise.all(g)).concat([B.libTmdb(), hiddenIn]));
     if (!B.alive(nav)) return;
     if (groups.every((g, i) => got[i].every((x) => !x))) throw new Error("Requests didn't answer.");
     const mt = tab === "movies" ? "movie" : "tv";
-    const kindOk = (x) => !B.isExplicit(x) && (tab === "anime" ? x.originalLanguage === "ja" : !isAnime(x));
+    const kindOk = (x) => !B.isExplicit(x) && !B.hidden.has((x.mediaType || mt) + ":" + x.id) && (tab === "anime" ? x.originalLanguage === "ja" : !isAnime(x));
     const seen = new Set();
     const uniq = (l) => l.filter((x) => !seen.has(x.mediaType + x.id) && seen.add(x.mediaType + x.id));
     const all = (i, m) => uniq((got[i] || []).flatMap((l) => ((l && l.results) || []).map((x) => Object.assign(x, { mediaType: x.mediaType || m || mt }))).filter(kindOk));
@@ -835,6 +867,9 @@ B.route(/^\/requests/, async (m, nav) => {
     await Promise.all([next(), next(), next(), next()]);
   };
   const asksIn = loadLists().catch(() => {});
+  const hiddenIn = B.loadHidden();
+  B.hideRedraw = drawWall;
+  B.onLeave(() => { if (B.hideRedraw === drawWall) B.hideRedraw = null; });
   drawRows().catch(tabFail);
   asksIn.then(() => { if (B.alive(nav) && tab === "anime" && animeUi) animeUi.drawSide(); });
 });
@@ -1522,6 +1557,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
   // Waits a few seconds at most for the id list, so a row draws once, without what's here
   const mapSoon = (cards) => Promise.race([mapIds(cards).catch(() => null), new Promise((r) => setTimeout(r, 6000))]);
   const onGlowfin = (o, c) => !!(o.lib && [c.id > 0 && "al:" + c.id, malOf(c) && "mal:" + malOf(c)].some((k) => k && idMap.has(k) && o.lib.has(idMap.get(k))));
+  const hiddenHere = (c) => [c.id > 0 && "al:" + c.id, malOf(c) && "mal:" + malOf(c)].some((k) => k && B.hidden.has(idMap.get(k)));
   const has = (o, c) => {
     if (!o) return false;
     if (o.ids.has(c.id) || (c.idMal && o.mal.has(c.idMal))) return true;
@@ -1640,7 +1676,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     if (opts.keep) items = items.filter(opts.keep);
     await mapSoon(items);
     if (!B.alive(nav) || !box.isConnected) return;
-    items = items.filter((c) => !B.isExplicit(c));
+    items = items.filter((c) => !B.isExplicit(c) && !hiddenHere(c));
     const shown = items.filter((c) => !has(own, c)), here = items.length - shown.length;
     const list = opts.ranked ? shown.slice(0, 10) : shown;
     if (opts.onShown) opts.onShown(list);
@@ -1674,7 +1710,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     if (!B.alive(nav) || !box.isConnected) return;
     const now = Date.now() / 1000, today = new Date(); today.setHours(0, 0, 0, 0);
     const seen = new Set();
-    const list = all.filter((a) => !has(own, a.card) && !B.isExplicit(a.card) && a.at >= now - 6 * 3600).sort((x, y) => x.at - y.at).filter((a) => !seen.has(a.card.id) && seen.add(a.card.id));
+    const list = all.filter((a) => !has(own, a.card) && !hiddenHere(a.card) && !B.isExplicit(a.card) && a.at >= now - 6 * 3600).sort((x, y) => x.at - y.at).filter((a) => !seen.has(a.card.id) && seen.add(a.card.id));
     const when = (a) => {
       const d = new Date(a.at * 1000), dd = new Date(d); dd.setHours(0, 0, 0, 0);
       const n = Math.round((dd - today) / 86400000);
@@ -1814,7 +1850,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     }
   };
   // Dubs, tags and what's on Glowfin first (so owned shows stay out of every row), then the rows
-  Promise.all([owned().catch(() => null), dubs().catch(() => null), tagList().catch(() => null)]).then(([o, d, t]) => {
+  Promise.all([owned().catch(() => null), dubs().catch(() => null), tagList().catch(() => null), B.loadHidden()]).then(([o, d, t]) => {
     own = o; dub = d; tags = t;
     if (B.alive(nav)) { drawWords(); if (feel) drawMood(); else draw(); }
   });

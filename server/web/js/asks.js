@@ -157,11 +157,11 @@ const MG_FIRST = 5;
 const mgWord = (n) => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] || String(n);
 B.hiddenTitles = async () => {
   const d = await B.call("GET", "api/requests/foryou/no").catch((e) => ({ err: B.say(e) }));
-  const p = B.side(`<h3>Hidden titles</h3><p class="dim">${d.err ? esc(d.err) : (d.items || []).length ? "What you said Not for me to. Bring one back and it can be picked for you again." : "Nothing is hidden. What you say Not for me to shows up here."}</p>
-    <div class="list">${(d.items || []).map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.title || "Name not found")}</div></div><div class="acts"><button class="btn small" data-back="${esc(x.key)}">Bring it back</button></div></div>`).join("")}</div>`);
+  const p = B.side(`<h3>Hidden titles</h3><p class="dim">${d.err ? esc(d.err) : (d.items || []).length ? "What you hid, for you or for everyone. Bring one back and it shows in Requests again." : "Nothing is hidden. What you hide in Requests shows up here."}</p>
+    <div class="list">${(d.items || []).map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.title || "Name not found")}</div><div class="s">${x.all ? "Hidden for everyone" : "Hidden for you"}</div></div><div class="acts"><button class="btn small" data-back="${esc(x.key)}" ${x.all ? "data-all" : ""}>Bring it back</button></div></div>`).join("")}</div>`);
   p.addEventListener("click", (e) => {
     const b = e.target.closest("[data-back]");
-    if (b) B.busy(b, async () => { await B.call("POST", "api/requests/foryou/no", { key: b.dataset.back, undo: true }); b.closest(".item").remove(); return "It's back."; });
+    if (b) B.busy(b, async () => { await B.call("POST", "api/requests/foryou/no", Object.assign({ key: b.dataset.back, undo: true }, b.dataset.all != null ? { all: true } : {})); b.closest(".item").remove(); return "It's back."; });
   });
 };
 B.manageTab = async (nav) => {

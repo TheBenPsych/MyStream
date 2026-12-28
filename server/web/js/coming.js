@@ -19,7 +19,6 @@
 
   B.comingTab = async (nav) => {
     const touch = B.touchScreen(), rows = $("#rows"), all = B.q("all");
-    const gone = new Set();
     let d = null, failed = false, described = false;
     const describe = (x) => (x && x._cm
       ? `<div class="dt-name"><div class="t why">${esc(bigWords(x))}</div></div><div class="youname">${esc(x.title || x.name || "")}</div>
@@ -32,7 +31,7 @@
       const words = t.season ? `Season ${+t.season}` : home ? "" : homeWords(t);
       return B.askCard(t).replace(/<\/div>\s*<div class="cap">/, `${words ? `<span class="cmword">${esc(words)}</span>` : ""}</div><div class="cap">`);
     };
-    const shown = (list) => (list || []).filter((t) => !gone.has(t.mediaType + ":" + t.id) && !B.isExplicit(t));
+    const shown = (list) => (list || []).filter((t) => !B.hidden.has(t.mediaType + ":" + t.id) && !B.isExplicit(t));
     const draw = () => {
       if (!B.alive(nav)) return;
       const top = $("#doorTop"), home = shown(d && d.home), theaters = shown(d && d.theaters);
@@ -58,15 +57,9 @@
       const first = rows.querySelector("[data-id]");
       if (!described && first && !touch) { described = true; B.wireDescribe(B.items[first.dataset.id], { describe, art }); }
     };
-    // "Not for me": gone at once, and it stays away from For you too
-    B.forYouNo = (key) => {
-      const x = B.items["s" + key.replace(":", "")] || {}, title = x.title || x.name || "";
-      gone.add(key);
-      B.call("POST", "api/requests/foryou/no", { key, title }).catch(() => {});
-      draw();
-      B.toast(`${title || "That one"} won't come back.`);
-    };
-    B.onLeave(() => { B.forYouNo = null; });
+    B.hideRedraw = draw;
+    B.onLeave(() => { if (B.hideRedraw === draw) B.hideRedraw = null; });
+    B.loadHidden().then(draw);
     draw();
     // Keeps asking until Tower has looked everything up
     while (B.alive(nav) && !d) {

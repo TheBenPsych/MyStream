@@ -235,7 +235,6 @@ internal fun RequestsForYou(
         item = menuItem,
         song = askSong,
         isTv = isTv,
-        onNo = { forYou.no(it.towerKey(), it.title.orEmpty()) },
         onClose = {
             menuItem = null
             askSong = null
@@ -523,7 +522,6 @@ internal fun ForYouPanels(
     item: DiscoverItem?,
     song: MusicSong?,
     isTv: Boolean,
-    onNo: (DiscoverItem) -> Unit,
     onClose: () -> Unit,
 ) {
     val seasonPick by viewModel.seasonPick.collectAsState()
@@ -554,8 +552,16 @@ internal fun ForYouPanels(
             onHide = {
                 onClose()
                 viewModel.hide(it)
-                onNo(it)
             },
+            onHideForAll =
+                if (viewModel.isAdmin) {
+                    {
+                        onClose()
+                        viewModel.hide(it, forEveryone = true)
+                    }
+                } else {
+                    null
+                },
         )
     }
     song?.let {

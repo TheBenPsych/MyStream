@@ -69,6 +69,8 @@ import com.github.damontecres.wholphin.services.BenflixCantFind
 import com.github.damontecres.wholphin.services.BenflixSeerrLink
 import com.github.damontecres.wholphin.services.CantFindBlocked
 import com.github.damontecres.wholphin.services.CantFindEntry
+import com.github.damontecres.wholphin.services.HiddenRequests
+import com.github.damontecres.wholphin.services.HiddenTitle
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SearchClock
 import com.github.damontecres.wholphin.services.SeerrServerRepository
@@ -224,6 +226,7 @@ class BenflixRequestsViewModel
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
         private val diskCache: com.github.damontecres.wholphin.services.DiskCache,
+        private val hides: HiddenRequests,
     ) : ViewModel() {
         val active = seerrService.active
 
@@ -266,6 +269,7 @@ class BenflixRequestsViewModel
         val connecting = MutableStateFlow<Boolean?>(null)
 
         init {
+            hides.load()
             viewModelScope.launch(WholphinDispatchers.IO) {
                 // Not connected yet: Jellyfin Enhanced on the server may be able to connect us right away
                 if (!seerrService.active.first() && seerrLink.viaJellyfinEnhanced()) return@launch
@@ -765,34 +769,28 @@ class BenflixRequestsViewModel
                 .newKeySet()
         private val lastPage = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-        private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        /** Titles hidden for this profile or, by an admin, for everyone, by request key */
+        val hidden: StateFlow<Set<String>> = hides.requestKeys
 
-        private val _hidden = MutableStateFlow(prefs().getStringSet(HIDDEN_KEY, emptySet()).orEmpty().toSet())
+        fun hide(
+            item: DiscoverItem,
+            forEveryone: Boolean = false,
+        ) = hides.hide(item.towerKey(), item.title.orEmpty(), forEveryone)
 
-        /** Titles hidden with "Hide this", saved on this device */
-        val hidden: StateFlow<Set<String>> = _hidden
-
-        fun hide(item: DiscoverItem) {
-            val next = _hidden.value + item.requestKey()
-            _hidden.value = next
-            prefs().edit().putStringSet(HIDDEN_KEY, next).apply()
-        }
-
-        /** What was hidden on this device, with its names; [HiddenTitle.key] is written the way Tower does */
-        internal suspend fun hiddenHere(): List<HiddenTitle> =
+        /** Everything hidden, with its name */
+        internal suspend fun hiddenTitles(): List<HiddenTitle> =
             withContext(WholphinDispatchers.IO) {
-                _hidden.value.mapNotNull { key ->
-                    val (kind, id) = key.lowercase().split("-").takeIf { it.size == 2 } ?: return@mapNotNull null
-                    val details = rawDetails(kind, id.toIntOrNull() ?: return@mapNotNull null)
-                    HiddenTitle("$kind:$id", (details?.get("title") ?: details?.get("name")).str() ?: "Name not found")
+                hides.list().map { hidden ->
+                    if (hidden.title.isNotBlank()) return@map hidden
+                    val id = hidden.key.substringAfter(':').toIntOrNull()
+                    val kind = hidden.key.substringBefore(':').takeIf { it == "movie" || it == "tv" }
+                    val details = if (id == null || kind == null) null else rawDetails(kind, id)
+                    val name = (details?.get("title") ?: details?.get("name")).str() ?: "Name not found"
+                    HiddenTitle(hidden.key, name, hidden.forEveryone)
                 }
             }
 
-        internal fun unhide(towerKey: String) {
-            val next = _hidden.value - towerKey.replace(':', '-').uppercase()
-            _hidden.value = next
-            prefs().edit().putStringSet(HIDDEN_KEY, next).apply()
-        }
+        internal fun bringBack(hidden: HiddenTitle) = hides.bringBack(hidden)
 
         private val _libraryKeys = MutableStateFlow<Set<String>>(emptySet())
 
@@ -1417,8 +1415,6 @@ class BenflixRequestsViewModel
             /** TMDB's Animation genre and its "anime" keyword, which together mean anime */
             const val ANIMATION_GENRE = "16"
             const val ANIME_KEYWORD = "210024"
-            private const val PREFS = "benflix_requests"
-            private const val HIDDEN_KEY = "hidden"
         }
     }
 
@@ -1970,6 +1966,15 @@ internal fun FindShelf(
                 menuItem = null
                 viewModel.hide(item)
             },
+            onHideForAll =
+                if (viewModel.isAdmin) {
+                    {
+                        menuItem = null
+                        viewModel.hide(item, forEveryone = true)
+                    }
+                } else {
+                    null
+                },
         )
     }
     val isTv = rememberIsTv()
@@ -1987,7 +1992,7 @@ internal fun FindShelf(
     // Benflix (anime Requests design, Ben 2026-11-12): the Anime tab has its own side list of anime ways in
     if (section == FindSection.ANIME) {
         val onMenu: (DiscoverItem) -> Unit = { menuItem = it }
-        AnimeShelf(isTv = isTv, onAsk = viewModel::ask, onMenu = onMenu, top = top)
+        AnimeShelf(isTv = isTv, onAsk = viewModel::ask, onMenu = onMenu, hiddenKeys = hidden, top = top)
         return
     }
     // The lists that have something to show (Redesign 2 names and order). Trending is split into two ranked Top 10s

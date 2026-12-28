@@ -238,9 +238,9 @@ class Front(BaseHTTPRequestHandler):
         if at.path == "/api/requests/foryou":
             return self.say(200, json.dumps(for_you()).encode(), [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no" and self.command == "GET":
-            return self.say(200, b'{"items": [{"key": "movie:13", "title": "Forrest Gump", "at": 5}, {"key": "films:9", "title": "The Lake films", "at": 3}]}', [("Content-Type", "application/json")])
+            return self.say(200, b'{"items": [{"key": "movie:13", "title": "Forrest Gump", "at": 5}, {"key": "films:9", "title": "The Lake films", "at": 3, "all": true}]}', [("Content-Type", "application/json")])
         if at.path == "/api/requests/foryou/no":
-            return self.say(200, b'{"ok": true}', [("Content-Type", "application/json")])
+            return self.say(200, json.dumps({"ok": True, "all": bool(json.loads(body or b"{}").get("all"))}).encode(), [("Content-Type", "application/json")])
         listed = lists(at.path, parse_qs(at.query)) if self.command == "GET" else None
         if listed is not None:
             return self.say(200, json.dumps(listed).encode(), [("Content-Type", "application/json")])

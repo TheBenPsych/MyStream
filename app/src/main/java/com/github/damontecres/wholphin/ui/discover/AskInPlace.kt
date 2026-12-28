@@ -78,6 +78,8 @@ internal fun AskSidePanel(
     onAsk: () -> Unit,
     onInfo: () -> Unit,
     onHide: (() -> Unit)?,
+    /** Admins: hide it for every profile */
+    onHideForAll: (() -> Unit)? = null,
     /** The show's seasons are being fetched: the panel stays and says so (bug batch 1, N4) */
     busy: Boolean = false,
     /** Ben marked this one "Couldn't find it" (bug batch 1, N7) */
@@ -170,7 +172,15 @@ internal fun AskSidePanel(
                         modifier = if (canAsk) Modifier else Modifier.focusRequester(first),
                     )
                     if (onHide != null) {
-                        GlowfinSettingRow(title = "Hide this", value = null, explain = null, onClick = onHide)
+                        GlowfinSettingRow(
+                            title = if (onHideForAll == null) "Hide this" else "Hide for me",
+                            value = null,
+                            explain = null,
+                            onClick = onHide,
+                        )
+                    }
+                    if (onHideForAll != null) {
+                        GlowfinSettingRow(title = "Hide for everyone", value = null, explain = null, onClick = onHideForAll)
                     }
                 }
                 Text("Back closes this", color = Glowfin.Dim, fontSize = BenflixType.small)

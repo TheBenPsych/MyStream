@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.discover
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -30,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -80,6 +83,7 @@ import com.github.damontecres.wholphin.ui.theme.coverBorder
 import com.github.damontecres.wholphin.ui.theme.coverLift
 import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -90,10 +94,13 @@ import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -345,10 +352,28 @@ class OwnedAnimeIndex
             }
     }
 
+/** The numbers a card goes by: "al:<AniList id>" and "mal:<MyAnimeList id>" */
+private fun AnimeCard.numbers(): List<String> =
+    listOfNotNull(id.takeIf { it > 0 }?.let { "al:$it" }, malId?.takeIf { it > 0 }?.let { "mal:$it" })
+
+/**
+ * What was hidden with "Hide this" (Ben 2026-12-27: it did nothing on Anime). Hidden titles are kept by their request key
+ * ("TV-456"), which an anime cover doesn't carry, so its numbers are looked up in what Tower knows and in what was found
+ * when the cover was opened.
+ */
+internal class HiddenAnime(
+    private val hidden: Set<String>,
+    private val mapped: Map<String, String> = emptyMap(),
+    private val found: Map<String, String> = emptyMap(),
+) {
+    fun has(card: AnimeCard): Boolean = hidden.isNotEmpty() && card.numbers().any { mapped[it] in hidden || found[it] in hidden }
+}
+
 @HiltViewModel
 class AnimeRequestsViewModel
     @Inject
     constructor(
+        @param:ApplicationContext private val context: Context,
         private val discover: AnimeDiscover,
         private val aniList: AniListService,
         private val ownedIndex: OwnedAnimeIndex,
@@ -378,6 +403,33 @@ class AnimeRequestsViewModel
 
         /** AniList's live tag list, so feels and tag buttons AniList no longer has are hidden */
         val catalog: StateFlow<List<AniListTagChoice>> = _catalog
+
+        private val _found =
+            MutableStateFlow(
+                prefs()
+                    .getStringSet(FOUND_KEY, emptySet())
+                    .orEmpty()
+                    .associate { it.substringBefore('=') to it.substringAfter('=') },
+            )
+
+        /**
+         * The request key each opened cover turned out to be, by its AniList and MyAnimeList numbers, for the ones Tower's
+         * list doesn't know. Kept on this device, so what was hidden stays hidden.
+         */
+        val found: StateFlow<Map<String, String>> = _found
+
+        private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        private fun keepFound(
+            card: AnimeCard,
+            item: DiscoverItem,
+        ) {
+            val key = item.requestKey()
+            val new = card.numbers().filter { _owned.value.mapped[it] != key && _found.value[it] != key }
+            if (new.isEmpty()) return
+            val all = _found.updateAndGet { it + new.associateWith { key } }
+            prefs().edit().putStringSet(FOUND_KEY, all.mapTo(HashSet()) { "${it.key}=${it.value}" }).apply()
+        }
 
         private val _opening = MutableStateFlow<Int?>(null)
         val opening: StateFlow<Int?> = _opening
@@ -486,6 +538,7 @@ class AnimeRequestsViewModel
                         Timber.w(ex, "Could not find %s in Requests", card.title)
                         null
                     }
+                if (found != null) keepFound(card, found)
                 withContext(WholphinDispatchers.Main) {
                     _opening.value = null
                     if (found != null) {
@@ -511,6 +564,11 @@ class AnimeRequestsViewModel
             } else {
                 menu(found)
             }
+        }
+
+        private companion object {
+            const val PREFS = "benflix_requests_anime"
+            const val FOUND_KEY = "found"
         }
     }
 
@@ -615,10 +673,11 @@ private fun dealFeel(
     ask: AnimeDiscover.Ask,
     lists: Map<String, AnimeListState>,
     owned: OwnedAnime,
+    hidden: HiddenAnime,
 ): List<AnimeRowSpec> {
     val name = feel.name
     val top = AnimeRowSpec("feel-$name-top", "Top 10 in $name", null, ask, ranked = true)
-    val cards = animeShown(top, lists, owned)
+    val cards = animeShown(top, lists, owned, hidden)
     // (still loading, or it didn't load: the first row says so)
     if (cards.isEmpty()) return listOf(top)
     val newest = LocalDate.now().year - 1
@@ -645,16 +704,57 @@ private fun dealFeel(
 
 private const val LOVED = 8.0
 
-/** What a row shows: not what is on Glowfin already, and never hentai */
+/** What a row shows: not what is on Glowfin already or was hidden, and never hentai */
 private fun animeShown(
     spec: AnimeRowSpec,
     lists: Map<String, AnimeListState>,
     owned: OwnedAnime,
+    hidden: HiddenAnime,
 ): List<AnimeCard> =
     animeAll(spec, lists)
         .orEmpty()
-        .filter { spec.keep?.invoke(it) != false && !owned.has(it) && !isExplicitAge(it.age) }
+        .filter { spec.keep?.invoke(it) != false && !owned.has(it) && !hidden.has(it) && !isExplicitAge(it.age) }
         .distinctBy { it.id }
+
+/**
+ * Where the remote goes after "Hide this": the cover that moved into the hidden one's place. Without it the remote has
+ * nothing to stand on and jumps to the top of the page.
+ */
+private class HideSpot {
+    /** The cover the remote is on: its row and its place in it. Not state, so moving along a row redraws nothing. */
+    var row: String? = null
+    var place = 0
+
+    /** The title the panel was opened for, and where the remote was */
+    var asked: Pair<String, Pair<String, Int>>? = null
+
+    /** The row and place to go to, while it is on its way there */
+    var goTo by mutableStateOf<Pair<String, Int>?>(null)
+    val requester = FocusRequester()
+
+    fun on(
+        row: String,
+        place: Int,
+    ) {
+        this.row = row
+        this.place = place
+        if (goTo == row to place) goTo = null
+    }
+
+    /** For the cover at [place] of [count] in [row] */
+    fun mark(
+        row: String,
+        place: Int,
+        count: Int,
+    ): Modifier {
+        val to = goTo ?: return Modifier
+        val here = to.first == row && place == to.second.coerceAtMost(count - 1)
+        return if (here) Modifier.focusRequester(requester).focusGroup() else Modifier
+    }
+}
+
+private const val HIDE_FOCUS_TRIES = 8
+private const val HIDE_FOCUS_WAIT_MS = 60L
 
 /**
  * Benflix: the Requests > Anime tab. Glowfin new look (Ben approved 2026-11-22): it lands straight on a row, like
@@ -669,6 +769,8 @@ internal fun AnimeShelf(
     isTv: Boolean,
     onAsk: (DiscoverItem) -> Unit,
     onMenu: (DiscoverItem) -> Unit,
+    /** Request keys hidden with "Hide this" */
+    hiddenKeys: Set<String>,
     modifier: Modifier = Modifier,
     top: Dp = 0.dp,
     viewModel: AnimeRequestsViewModel = hiltViewModel(),
@@ -679,6 +781,8 @@ internal fun AnimeShelf(
     val week by viewModel.week.collectAsState()
     val owned by viewModel.owned.collectAsState()
     val lists by viewModel.lists.collectAsState()
+    val found by viewModel.found.collectAsState()
+    val hidden = remember(hiddenKeys, owned, found) { HiddenAnime(hiddenKeys, owned.mapped, found) }
     val feels =
         remember(catalog) {
             ANIME_FEELS.filter { f -> catalog.isEmpty() || f.tags.all { AniListService.resolveName(it, catalog) != null } }
@@ -751,8 +855,8 @@ internal fun AnimeShelf(
     val feelAsk = remember(feel, catalog) { feel?.let { viewModel.feelAsk(it) } }
     LaunchedEffect(feelAsk) { feelAsk?.let { viewModel.load(it) } }
     val feelRows =
-        remember(feel, feelAsk, lists, owned) {
-            if (feel == null || feelAsk == null) emptyList() else dealFeel(feel, feelAsk, lists, owned)
+        remember(feel, feelAsk, lists, owned, hidden) {
+            if (feel == null || feelAsk == null) emptyList() else dealFeel(feel, feelAsk, lists, owned, hidden)
         }
     // Ben 2026-12-08 (TV: only the first rows showed, the rest took a minute or more): every row starts loading as the
     // page opens, all at once, instead of one by one as you scroll to it (a row still spinning can't be moved past)
@@ -766,13 +870,13 @@ internal fun AnimeShelf(
     val shown = rememberStoppedOn(focused, SHOW_DELAY_MS)
     val firstCard =
         (if (feel != null) feelRows else firstRows + seasonRows).firstNotNullOfOrNull { spec ->
-            lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) }
+            lists[spec.ask.key]?.items?.firstOrNull { spec.keep?.invoke(it) != false && !owned.has(it) && !hidden.has(it) }
         }
     val first = firstCard?.let { OnAnime(it) }
     val described = { shown.value ?: first }
     // The rows further down leave out what the two Top 10s already show
     val topIds =
-        remember(lists, owned) {
+        remember(lists, owned, hidden) {
             // Crash fix 2026-12-07: find rows by their key, never by a fixed place in a list (rows come and go)
             firstRows
                 .filter { it.ranked }
@@ -780,13 +884,34 @@ internal fun AnimeShelf(
                     lists[spec.ask.key]
                         ?.items
                         .orEmpty()
-                        .filter { spec.keep?.invoke(it) != false && !owned.has(it) }
+                        .filter { spec.keep?.invoke(it) != false && !owned.has(it) && !hidden.has(it) }
                         .distinctBy { it.id }
                         .take(10)
                 }.flatMap { listOfNotNull(it.id, it.malId?.let { m -> -m }) }
                 .toSet()
         }
-    val onFocus: (AnimeCard) -> Unit = { focused.value = OnAnime(it) }
+    val spot = remember { HideSpot() }
+    val onFocus: (AnimeCard, String, Int) -> Unit = { card, row, place ->
+        focused.value = OnAnime(card)
+        spot.on(row, place)
+    }
+    val onPanel: (DiscoverItem) -> Unit = { item ->
+        spot.asked = spot.row?.let { item.requestKey() to (it to spot.place) }
+        onMenu(item)
+    }
+    LaunchedEffect(hiddenKeys) {
+        val (key, place) = spot.asked ?: return@LaunchedEffect
+        if (!isTv || key !in hiddenKeys) return@LaunchedEffect
+        spot.asked = null
+        spot.goTo = place
+        // (the panel is still closing, so it is asked for a few times)
+        repeat(HIDE_FOCUS_TRIES) {
+            delay(HIDE_FOCUS_WAIT_MS)
+            if (spot.goTo == null) return@LaunchedEffect
+            spot.requester.tryRequestFocus("hide")
+        }
+        spot.goTo = null
+    }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val page = maxWidth
@@ -865,14 +990,18 @@ internal fun AnimeShelf(
                         items(list, key = { "anrow-${it.key}" }) { spec ->
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                                 DimmedRow(spec.key, litRow, Modifier.wallRow(wall, spec.key)) {
-                                    AnimeRow(spec, isTv, viewModel, onMenu, onFocus, onAll = { wall.show(spec.key) })
+                                    AnimeRow(spec, isTv, viewModel, hidden, spot, onPanel, onFocus, onAll = { wall.show(spec.key) })
                                 }
                             }
                         }
                     }
                     if (open != null) {
-                        coverWall(wall, open.title, animeShown(open, lists, owned), isTv) { card, place ->
-                            Box(place.focusGroup()) { AnimeCover(card, isTv, viewModel, onMenu, onFocus) }
+                        val covers = animeShown(open, lists, owned, hidden)
+                        coverWall(wall, open.title, covers, isTv) { card, place ->
+                            val at = covers.indexOf(card)
+                            Box(place.then(spot.mark(open.key, at, covers.size)).focusGroup()) {
+                                AnimeCover(card, isTv, viewModel, onPanel, onFocus = { onFocus(it, open.key, at) })
+                            }
                         }
                         return@LazyColumn
                     }
@@ -881,7 +1010,7 @@ internal fun AnimeShelf(
                     if (feel == null) {
                         item(key = "anrow-week") {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                                DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, onAsk, onFocus, onMenu) }
+                                DimmedRow("week", litRow) { AnimeWeekRow(week, isTv, viewModel, hidden, spot, onAsk, onFocus, onPanel) }
                             }
                         }
                     }
@@ -898,8 +1027,11 @@ private fun AnimeRow(
     spec: AnimeRowSpec,
     isTv: Boolean,
     viewModel: AnimeRequestsViewModel,
+    hidden: HiddenAnime,
+    spot: HideSpot,
     onMenu: (DiscoverItem) -> Unit,
-    onFocus: (AnimeCard) -> Unit,
+    /** The cover, its row and its place in it */
+    onFocus: (AnimeCard, String, Int) -> Unit,
     onAll: () -> Unit,
 ) {
     LaunchedEffect(spec.ask.key) { spec.asks.forEach { viewModel.load(it) } }
@@ -907,7 +1039,7 @@ private fun AnimeRow(
     val owned by viewModel.owned.collectAsState()
     val state = lists[spec.ask.key]
     val all = animeAll(spec, lists)?.let { l -> spec.keep?.let { l.filter(it) } ?: l }
-    val shown = if (all == null) null else animeShown(spec, lists, owned)
+    val shown = if (all == null) null else animeShown(spec, lists, owned, hidden)
     val here = all.orEmpty().count { owned.has(it) }
     val line = listOfNotNull(spec.note, if (here > 0) "$here already on Glowfin" else null).joinToString(" · ")
     val width = 104.dp
@@ -945,7 +1077,9 @@ private fun AnimeRow(
                     ) {
                         itemsIndexed(list, key = { _, c -> "an-${spec.key}-${c.id}" }) { index, card ->
                             val poster: @Composable () -> Unit = {
-                                AnimeCover(card, isTv, viewModel, onMenu, onFocus)
+                                Box(spot.mark(spec.key, index, list.size)) {
+                                    AnimeCover(card, isTv, viewModel, onMenu, onFocus = { onFocus(it, spec.key, index) })
+                                }
                             }
                             // Glowfin Top 10 rule: each number fully beside its poster
                             if (spec.ranked) GlowRanked(rank = index + 1, posterHeight = width * 1.5f) { poster() } else poster()
@@ -1021,8 +1155,10 @@ private fun AnimeWeekRow(
     week: List<AnimeAiringCard>?,
     isTv: Boolean,
     viewModel: AnimeRequestsViewModel,
+    hidden: HiddenAnime,
+    spot: HideSpot,
     onAsk: (DiscoverItem) -> Unit,
-    onFocus: (AnimeCard) -> Unit,
+    onFocus: (AnimeCard, String, Int) -> Unit,
     onMenu: (DiscoverItem) -> Unit,
 ) {
     val failed by viewModel.weekFailed.collectAsState()
@@ -1034,10 +1170,10 @@ private fun AnimeWeekRow(
     val today = remember { LocalDate.now(zone) }
     val now = remember { Instant.now().epochSecond }
     val list =
-        remember(week, owned) {
+        remember(week, owned, hidden) {
             week
                 .orEmpty()
-                .filterNot { owned.has(it.card) || isExplicitAge(it.card.age) }
+                .filterNot { owned.has(it.card) || hidden.has(it.card) || isExplicitAge(it.card.age) }
                 .filter { it.airingAt >= now - 6 * 3600 }
                 .sortedBy { it.airingAt }
                 .distinctBy { it.card.id }
@@ -1083,8 +1219,11 @@ private fun AnimeWeekRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        items(list, key = { "wk-${it.card.id}-${it.episode}" }) { a ->
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(list, key = { _, a -> "wk-${a.card.id}-${a.episode}" }) { index, a ->
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = spot.mark("week", index, list.size),
+                            ) {
                                 AnimeCardPoster(
                                     card = a.card,
                                     width = width,
@@ -1093,7 +1232,7 @@ private fun AnimeWeekRow(
                                     busy = opening == a.card.id,
                                     onClick = { if (isTv) viewModel.openOrAsk(a.card, onMenu) else viewModel.open(a.card) },
                                     onLongClick = { viewModel.open(a.card, onAsk) },
-                                    onFocus = { onFocus(a.card) },
+                                    onFocus = { onFocus(a.card, "week", index) },
                                     caption = whenOf(a),
                                 )
                                 if (!isTv) {
