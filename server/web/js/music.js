@@ -1303,12 +1303,12 @@
     meSave("api/music/me/pin", Object.assign({}, place, { on }));
   };
   // The albums, playlists and artists behind a list of places (by id), and today's mixes and themes by key
-  const resolve = async (places) => {
+  const resolve = async (places, quick) => {
     const ids = [...new Set(places.filter((p) => ["album", "playlist", "artist"].includes(p.kind) && p.id).map((p) => p.id))].slice(0, 80);
     const [got, mixes, themes] = await Promise.all([
       ids.length ? items(`Ids=${enc(ids.join(","))}&Fields=ChildCount,DateCreated`).catch(() => []) : [],
-      B.musicMixes().catch(() => []),
-      B.musicThemes().catch(() => ({ themes: [] })),
+      quick ? [] : B.musicMixes().catch(() => []),
+      quick ? { themes: [] } : B.musicThemes().catch(() => ({ themes: [] })),
     ]);
     const byId = {}; got.forEach((x) => { byId[x.Id] = x; });
     const byKey = {}; mixes.concat(themes.themes || []).forEach((x) => { byKey[x.key] = x; });
@@ -1555,7 +1555,8 @@
         B.get(`/Users/${B.uid()}/Items?Recursive=true&IncludeItemTypes=Audio&Filters=IsFavorite&Limit=0`).then((j) => j.TotalRecordCount || 0).catch(() => 0),
         items(`IncludeItemTypes=MusicAlbum&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=DateCreated,ChildCount`).catch(() => []),
         items(`IncludeItemTypes=MusicAlbum&SortBy=PlayCount,DatePlayed&SortOrder=Descending&Filters=IsPlayed&Limit=20&Fields=ChildCount`).catch(() => []),
-        B.musicMe(true).then(async (mine) => [mine, await resolve((mine.recents || []).slice(0, 40)).catch(() => ({ byId: {}, byKey: {} }))]),
+        // (quick: Tower's mixes are added by build once they're here, so the first rows never wait for them)
+        B.musicMe(true).then(async (mine) => [mine, await resolve((mine.recents || []).slice(0, 40), true).catch(() => ({ byId: {}, byKey: {} }))]),
       ]);
       if (!B.alive(nav)) return;
       // Nothing kept and Tower still working: the quick rows now, with a place held for its mixes

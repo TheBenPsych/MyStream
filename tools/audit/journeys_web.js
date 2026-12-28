@@ -293,18 +293,14 @@ async function likeTheTv(browser) {
   }
   for (const d of ["movies", "shows"]) {
     await go(`#/grid/${d}?anime=hide&title=All%20${d}`);
-    {
-      await step(page, vp, `${d}-all`, false);
-      const card = page.locator("#page .poster:visible").nth(2);
-      if (await card.count()) {
-        await card.hover().catch(() => {}); await page.waitForTimeout(1500);
-        await step(page, vp, `${d}-all-hover`, false);
-        await card.click().catch(() => {}); await settle(page, 12000); await page.waitForTimeout(2500);
-        await step(page, vp, `${d}-opened`, false);
-        const id = await card.getAttribute("data-id").catch(() => "");
-        if (id) { await go(`#/${d === "movies" ? "movie" : "show"}/${id}`); await step(page, vp, `${d}-title`, false); }
-        for (let i = 1; i <= 3; i++) { await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(1500); await step(page, vp, `${d}-title-down-${i}`, false); }
-      }
+    await step(page, vp, `${d}-all`, false);
+    const cards = page.locator("#page .poster:visible"), many = await cards.count(), card = cards.nth(Math.min(2, many - 1));
+    if (many) {
+      await card.hover().catch(() => {}); await page.waitForTimeout(1500);
+      await step(page, vp, `${d}-all-hover`, false);
+      await card.click().catch(() => {}); await settle(page, 12000); await page.waitForTimeout(2500);
+      await step(page, vp, `${d}-opened`, false);
+      for (let i = 1; i <= 3; i++) { await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(1500); await step(page, vp, `${d}-title-down-${i}`, false); }
     }
   }
   await go("#/settings"); await step(page, vp, "settings-loaded", false);

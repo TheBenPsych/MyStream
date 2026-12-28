@@ -4678,6 +4678,13 @@ html .letters button.on { color: var(--aqua) !important; }
 .facts .fact-go:focus-visible { background: #fff; color: #000; outline: 0; }
 @media (hover: hover) { .facts .fact-go:hover { text-decoration-color: currentColor; } }
 @media (hover: none) { .facts .fact-go { padding: 8px 0; } }
+/* A title's Details at computer size: a plain list, the name on the left and its answer beside it, as on the TV */
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts { display: block; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts div { position: relative; padding: 5px 0 5px 128px; background: none; border-radius: 0; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts b:first-child { position: absolute; left: 0; top: 5px; width: 116px; margin: 0; font-size: inherit; font-weight: 400; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts .fact-go { margin: 0 14px 0 0; padding: 0; }
+}
 
 /* ---------- Light Trails (Ben 2026-12-26): Live TV on wide windows is the guide itself ---------- */
 /* The words along the top are its pages, the times stay under them, one slim line for each channel, and a strip along
