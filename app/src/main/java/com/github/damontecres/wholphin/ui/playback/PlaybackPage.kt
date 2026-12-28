@@ -1428,6 +1428,12 @@ fun PlaybackPageContent(
             val free = state.notice == null && playbackDialog == null && !showSideGuide
             if (!offerShows && free && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
         }
+        // The same when the controls put themselves away: Play or the seek bar took the highlight with it, and the next Up
+        // did nothing. A Skip or Up next button that comes back takes the highlight itself.
+        LaunchedEffect(controllerViewState.controlsVisible) {
+            val free = state.notice == null && playbackDialog == null && !showSideGuide
+            if (!offerShows && free && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
+        }
 
         // Benflix: "You finished the show!"
         state.showDone?.let { done ->
