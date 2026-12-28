@@ -148,16 +148,32 @@
   let leaving = 0, lines = GLOW;
   B.titleLight = (img) => {
     clearTimeout(leaving);
+    const src = (img && img.src) || "", turn = ++lit;
+    if (!src || known.has(src)) return paint(src ? known.get(src) : null);
+    const small = B.readable(src);
+    if (small === src) return paint(keep(src, img));
+    // The colours of the title before stay until this one's are read
+    const copy = new Image();
+    copy.onload = () => { const c = keep(src, copy); if (turn === lit) paint(c); };
+    copy.onerror = () => { if (turn === lit) paint(null); };
+    copy.src = small;
+  };
+  const known = new Map();
+  let lit = 0;
+  const keep = (src, img) => {
     let c = null;
-    if (img) {
-      try {
-        const cv = document.createElement("canvas");
-        cv.width = WIDE; cv.height = TALL;
-        const cx = cv.getContext("2d", { willReadFrequently: true });
-        cx.drawImage(img, 0, 0, WIDE, TALL);
-        c = colorsOf(cx.getImageData(0, 0, WIDE, TALL).data);
-      } catch (e) { /* a picture from another site can't be read: the usual colours */ }
-    }
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = WIDE; cv.height = TALL;
+      const cx = cv.getContext("2d", { willReadFrequently: true });
+      cx.drawImage(img, 0, 0, WIDE, TALL);
+      c = colorsOf(cx.getImageData(0, 0, WIDE, TALL).data);
+    } catch (e) { /* a picture from another site can't be read: the usual colours */ }
+    if (known.size > 300) known.clear();
+    if (!src.startsWith("data:")) known.set(src, c);
+    return c;
+  };
+  const paint = (c) => {
     const root = document.documentElement, put = (name, v) => (v ? root.style.setProperty(name, v) : root.style.removeProperty(name));
     // (the glass look has its own colour behind the page, and phones have no picture up here)
     const plain = /(^| )(th-glass|kids|touch)( |$)/.test(root.className) || innerWidth <= 760;
@@ -181,6 +197,8 @@
   B.coverLight = (src) => {
     coverNow = src || "";
     if (!src) return B.titleLight(null);
+    src = B.readable(src);
+    coverNow = src;
     const img = new Image();
     // (a picture from another site, like a cover in Requests, may only be read when that site says so)
     if (/^https?:/.test(src) && !src.startsWith(location.origin)) img.crossOrigin = "anonymous";

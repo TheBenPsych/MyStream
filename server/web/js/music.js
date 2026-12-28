@@ -1238,7 +1238,7 @@
         el.style.backgroundImage = `linear-gradient(rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},.55), transparent 460px)`;
       } catch (e) { /* a picture from another site can't be read: no colour */ }
     };
-    img.src = url;
+    img.src = B.readable(url);
   };
   const wireSongs = (root, songs, title, sourceId, extra, place) => {
     root.addEventListener("click", (e) => {

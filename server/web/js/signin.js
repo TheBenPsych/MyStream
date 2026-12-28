@@ -34,7 +34,7 @@
       } catch (e) { done(null); }
     };
     img.onerror = () => done(null);
-    img.src = url;
+    img.src = B.readable(url);
   }));
   const looksOf = async (p) => {
     const url = B.picOf(p, 100).url || (B.drawnSrc && B.drawnSrc(B.autoPic(p.name, p.kids)));
