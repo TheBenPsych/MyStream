@@ -29,9 +29,10 @@ enum class PictureGroup(
 }
 
 /**
- * The 56 Glowfin profile pictures (Ben's pick 2026-12-23), every one different. They replaced the sea friends. Square,
- * shown in a circle. The [number] is what is saved for a person, so never change one or use it again: a new picture gets
- * the next free number. [backdrop] is the colour behind it, shown for the blink until the picture is read.
+ * The 100 Glowfin profile pictures (56 on 2026-12-23, 44 more on 2026-12-28), every one different. They replaced the sea
+ * friends. Square, shown in a circle. The [number] is what is saved for a person, so never change one or use it again: a
+ * new picture gets the next free number (they are listed by group, so the numbers are not in order). [backdrop] is the
+ * colour behind it, shown for the blink until the picture is read.
  */
 enum class ProfilePicture(
     val number: Int,
@@ -56,6 +57,18 @@ enum class ProfilePicture(
     COWBOY(113, "Cowboy", PictureGroup.CHARACTERS, R.drawable.pic_cowboy, 0xFF86381A),
     SAMURAI(114, "Samurai", PictureGroup.CHARACTERS, R.drawable.pic_samurai, 0xFF900B27),
     PILOT(115, "Pilot", PictureGroup.CHARACTERS, R.drawable.pic_pilot, 0xFF3B84BB),
+    PHARAOH(156, "Pharaoh", PictureGroup.CHARACTERS, R.drawable.pic_pharaoh, 0xFF18949B),
+    CHEF(157, "Chef", PictureGroup.CHARACTERS, R.drawable.pic_chef, 0xFFDD6C62),
+    FIREFIGHTER(158, "Firefighter", PictureGroup.CHARACTERS, R.drawable.pic_firefighter, 0xFF0D3F8D),
+    VAMPIRE(159, "Vampire", PictureGroup.CHARACTERS, R.drawable.pic_vampire, 0xFF142D90),
+    ALIEN(160, "Alien", PictureGroup.CHARACTERS, R.drawable.pic_alien, 0xFFDD6AB7),
+    DISCO(161, "Disco star", PictureGroup.CHARACTERS, R.drawable.pic_disco, 0xFFE98D4D),
+    ROCKER(162, "Rocker", PictureGroup.CHARACTERS, R.drawable.pic_rocker, 0xFF5ABBA8),
+    SPARTAN(163, "Spartan", PictureGroup.CHARACTERS, R.drawable.pic_spartan, 0xFF4577B0),
+    QUEEN(164, "Queen", PictureGroup.CHARACTERS, R.drawable.pic_queen, 0xFF8F47C1),
+    SNOWBOARDER(165, "Snowboarder", PictureGroup.CHARACTERS, R.drawable.pic_snowboarder, 0xFF88C7E9),
+    MAGICIAN(166, "Magician", PictureGroup.CHARACTERS, R.drawable.pic_magician, 0xFFBF102E),
+    LUCHADOR(167, "Wrestler", PictureGroup.CHARACTERS, R.drawable.pic_luchador, 0xFF2386CE),
     CASTLE(116, "Castle", PictureGroup.WORLDS, R.drawable.pic_castle, 0xFFA25CA3),
     SHIP(117, "Pirate ship", PictureGroup.WORLDS, R.drawable.pic_ship, 0xFFA0798E),
     CABIN(118, "Snowy cabin", PictureGroup.WORLDS, R.drawable.pic_cabin, 0xFF304EA7),
@@ -76,6 +89,18 @@ enum class ProfilePicture(
     WINDMILL(133, "Windmill", PictureGroup.WORLDS, R.drawable.pic_windmill, 0xFF99B1C7),
     CAMP(134, "Campfire", PictureGroup.WORLDS, R.drawable.pic_camp, 0xFF03657D),
     BALLOON(135, "Hot air balloon", PictureGroup.WORLDS, R.drawable.pic_balloon, 0xFF6D92D6),
+    PYRAMIDS(168, "Pyramids", PictureGroup.WORLDS, R.drawable.pic_pyramids, 0xFFB1799E),
+    WATERFALL(169, "Waterfall", PictureGroup.WORLDS, R.drawable.pic_waterfall, 0xFF86D0D3),
+    TRAIN(170, "Steam train", PictureGroup.WORLDS, R.drawable.pic_train, 0xFFBA8B97),
+    OBSERVATORY(171, "Observatory", PictureGroup.WORLDS, R.drawable.pic_observatory, 0xFF242CAC),
+    DINOSAUR(172, "Dinosaur", PictureGroup.WORLDS, R.drawable.pic_dinosaur, 0xFFC3C78E),
+    DRIVEIN(173, "Drive-in", PictureGroup.WORLDS, R.drawable.pic_drivein, 0xFF5633CB),
+    DINER(174, "Diner", PictureGroup.WORLDS, R.drawable.pic_diner, 0xFF9E4877),
+    SUBMARINE(175, "Submarine", PictureGroup.WORLDS, R.drawable.pic_submarine, 0xFF48D2D6),
+    TEMPLE(176, "Temple", PictureGroup.WORLDS, R.drawable.pic_temple, 0xFFD3AECD),
+    CANDY(177, "Candy house", PictureGroup.WORLDS, R.drawable.pic_candy, 0xFFEEB3CF),
+    COASTER(178, "Roller coaster", PictureGroup.WORLDS, R.drawable.pic_coaster, 0xFF609FEB),
+    CRYSTALS(179, "Crystals", PictureGroup.WORLDS, R.drawable.pic_crystals, 0xFF2D0B7A),
     POPCORN(136, "Popcorn", PictureGroup.MOVIES, R.drawable.pic_popcorn, 0xFFE89428),
     GAMEPAD(137, "Controller", PictureGroup.MOVIES, R.drawable.pic_gamepad, 0xFF57B876),
     GLASSES_3D(138, "3D glasses", PictureGroup.MOVIES, R.drawable.pic_glasses3d, 0xFFEDB041),
@@ -88,6 +113,18 @@ enum class ProfilePicture(
     CLAPPER(145, "Clapperboard", PictureGroup.MOVIES, R.drawable.pic_clapper, 0xFF168C94),
     HEADPHONES(146, "Headphones", PictureGroup.MOVIES, R.drawable.pic_headphones, 0xFF5843C4),
     REEL(147, "Film reel", PictureGroup.MOVIES, R.drawable.pic_reel, 0xFFD5873A),
+    MOVIECAM(180, "Movie camera", PictureGroup.MOVIES, R.drawable.pic_moviecam, 0xFF358ED6),
+    CHAIR(181, "Director's chair", PictureGroup.MOVIES, R.drawable.pic_chair, 0xFFF0BB49),
+    REMOTE(182, "Remote", PictureGroup.MOVIES, R.drawable.pic_remote, 0xFF8857CF),
+    AWARD(183, "Star award", PictureGroup.MOVIES, R.drawable.pic_award, 0xFFD2466D),
+    BURGER(184, "Burger", PictureGroup.MOVIES, R.drawable.pic_burger, 0xFF74CA7D),
+    ICECREAM(185, "Ice cream", PictureGroup.MOVIES, R.drawable.pic_icecream, 0xFFA48AE9),
+    DONUT(186, "Donut", PictureGroup.MOVIES, R.drawable.pic_donut, 0xFF62B7D8),
+    BOOMBOX(187, "Boombox", PictureGroup.MOVIES, R.drawable.pic_boombox, 0xFFC26DCD),
+    GUITAR(188, "Guitar", PictureGroup.MOVIES, R.drawable.pic_guitar, 0xFFDA6F54),
+    VHS(189, "Video tape", PictureGroup.MOVIES, R.drawable.pic_vhs, 0xFF48B0BF),
+    DICE(190, "Dice", PictureGroup.MOVIES, R.drawable.pic_dice, 0xFF6F5FDB),
+    SOFA(191, "Sofa", PictureGroup.MOVIES, R.drawable.pic_sofa, 0xFF3DB197),
     SPIRAL(148, "Spiral", PictureGroup.LIGHT, R.drawable.pic_spiral, 0xFF270150),
     FLAME(149, "Flame", PictureGroup.LIGHT, R.drawable.pic_flame, 0xFF43010D),
     WAVE(150, "Wave", PictureGroup.LIGHT, R.drawable.pic_wave, 0xFF00313B),
@@ -96,6 +133,14 @@ enum class ProfilePicture(
     SUNRISE(153, "Sunrise", PictureGroup.LIGHT, R.drawable.pic_sunrise, 0xFF420342),
     ORBIT(154, "Rings", PictureGroup.LIGHT, R.drawable.pic_orbit, 0xFF020D51),
     PEAKS(155, "Mountains", PictureGroup.LIGHT, R.drawable.pic_peaks, 0xFF022755),
+    STAR(192, "Star", PictureGroup.LIGHT, R.drawable.pic_star, 0xFF452901),
+    HEART(193, "Heart", PictureGroup.LIGHT, R.drawable.pic_heart, 0xFF460128),
+    BOLT(194, "Lightning", PictureGroup.LIGHT, R.drawable.pic_bolt, 0xFF00224D),
+    MOONLIGHT(195, "Moon", PictureGroup.LIGHT, R.drawable.pic_moonlight, 0xFF030549),
+    DIAMOND(196, "Diamond", PictureGroup.LIGHT, R.drawable.pic_diamond, 0xFF011D59),
+    BUTTERFLY(197, "Butterfly", PictureGroup.LIGHT, R.drawable.pic_butterfly, 0xFF330145),
+    SOUND(198, "Sound", PictureGroup.LIGHT, R.drawable.pic_sound, 0xFF160151),
+    LEAF(199, "Leaf", PictureGroup.LIGHT, R.drawable.pic_leaf, 0xFF003B2A),
     ;
 
     val backdrop: Color get() = Color(backdropColour)
