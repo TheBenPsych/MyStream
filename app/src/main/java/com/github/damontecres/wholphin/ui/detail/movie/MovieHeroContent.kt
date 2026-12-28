@@ -166,6 +166,7 @@ fun MovieHeroContent(
                         (if (canResume) "Resume" else "Play") +
                             com.github.damontecres.wholphin.ui.components
                                 .voicesPlayWords(subDubInfo, voiceMode.value),
+                    shorter = listOf(if (canResume) "Resume" else "Play"),
                     icon = BenflixIcon.PLAY,
                     onClick = { actions.play(if (canResume) resume else Duration.ZERO) },
                     note = left?.let { "${lengthText(it)} left" },
@@ -202,6 +203,7 @@ fun MovieHeroContent(
             add(
                 TitleButton(
                     label = if (movie.favorite) "On My List" else "My List",
+                    shorter = if (movie.favorite) listOf("On list") else emptyList(),
                     icon = if (movie.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { actions.setMyList(!movie.favorite) },
                 ),

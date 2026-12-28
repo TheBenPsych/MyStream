@@ -140,7 +140,14 @@ class TitleButton(
      * left · 132 h 41 m", which made Resume so long that the other buttons sat on the big picture (Ben 2026-12-26).
      */
     val noteUnder: Boolean = false,
-)
+    /** Shorter words for the same button, longest first, for when they don't all fit beside the picture (a TV) */
+    val shorter: List<String> = emptyList(),
+    /** What the quiet line says instead once the button only says the shortest of them ("S1 · E4 · The Long Crossing") */
+    val which: String? = null,
+) {
+    /** The words after [step] times shorter */
+    fun words(step: Int): String = if (step == 0) label else shorter.getOrNull(step - 1) ?: shorter.lastOrNull() ?: label
+}
 
 /** One tab: [content] is only drawn (and so only fetched) once you land on it */
 class TitleTab(
@@ -171,6 +178,8 @@ class TitleTabScope(
     val side: Dp,
     /** True for the fixed TV layout (tabs content sits in the bottom 40%), false on phones */
     val wide: Boolean,
+    /** How wide a row of covers has them: a little smaller where they stand lower on the page */
+    val cover: Dp = 120.dp,
 )
 
 /** What fills the picture area */
@@ -1781,7 +1790,7 @@ fun TitlePosterRow(
                         val here = current != null && item.id == current.id
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
-                            DoorPoster(item = item, width = 120.dp, showName = false, onClick = {
+                            DoorPoster(item = item, width = scope.cover, showName = false, onClick = {
                                 if (!here) {
                                     TitleTrail.from(others, item)
                                     onClick(item)

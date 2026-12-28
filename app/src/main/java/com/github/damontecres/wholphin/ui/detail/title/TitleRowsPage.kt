@@ -154,13 +154,27 @@ private val CALM_BODY_TOP = 312.dp
 /** Standing like Home: from the bottom of the header to the buttons and to the quiet line, and the height of the tab line */
 private val HOME_BUTTONS = 154.dp
 private val HOME_LINE = 211.dp
-private val HOME_TABS_TALL = 34.dp
+private val HOME_TABS_TALL = 45.dp
+
+/** The words along the top, level with the clock */
+private val HOME_TRAIL = 27.dp
+
+/** Covers under the tabs of such a page: the lit one's lift still fits on the screen */
+private val HOME_TITLE_COVER = 104.dp
+
+/** The quiet line stands a little lower when the buttons have their words under them */
+private val LINE_LOWER = 6.dp
 private val BAR_LEAST = 48.dp
+
+/** The shortest a button gets ([TitleButton.words]) */
+private const val SHORTEST = 2
 
 /** Buttons with their words inside: the gap between two, the room beside a word, and beside the main one's (its icon too) */
 private val WORD_GAP = 6.dp
-private val WORD_PAD = 10.dp
-private val MAIN_AROUND = 58.dp
+private val WORD_PAD = 8.dp
+private val MAIN_START = 12.dp
+private val MAIN_END = 14.dp
+private val MAIN_AROUND = 52.dp
 
 /**
  * Light Trails: the picture's size and where it ends (the lines swing a little below that, and the tabs start under
@@ -360,7 +374,7 @@ internal fun WideRowsTitlePage(
                 onStep = { TitleTrail.step(depth, it) },
                 modifier =
                     Modifier
-                        .padding(start = side - 10.dp, top = 8.dp)
+                        .padding(start = side - 10.dp, top = if (home != null) HOME_TRAIL else 8.dp)
                         .onFocusChanged { trailHasFocus = it.hasFocus },
             )
         }
@@ -368,7 +382,10 @@ internal fun WideRowsTitlePage(
         // own TV app, so you can read what each one does without moving to it. A small button no longer widens when
         // the remote lands on it, so the row never shifts. (The bigger buttons already show their words inside.)
         // On a page that stands like Home every button has its word inside, as long as they all fit beside the picture
-        val inWords = home != null && rememberFits(buttons, words)
+        val step = if (home != null) rememberFits(buttons, words) else 0
+        val inWords = home != null && step != null
+        // (too many buttons even so: icons with their words under them, and the main one at its shortest)
+        val shorter = step ?: SHORTEST
         val wordsUnder = !big && !inWords
         val buttonsTop = if (home != null) bar + HOME_BUTTONS else CALM_BUTTONS_TOP
         Row(
@@ -395,6 +412,8 @@ internal fun WideRowsTitlePage(
                 ) {
                     CalmTitleButton(
                         button = b,
+                        words = b.words(shorter),
+                        snug = home != null,
                         primary = index == 0,
                         big = big,
                         // A1: the main button is bright white only while nothing else on the page has the remote
@@ -445,6 +464,9 @@ internal fun WideRowsTitlePage(
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
 
+                // The button is too short to say which episode it plays
+                shorter == SHORTEST && main?.which != null -> main.which
+
                 // Sub and dub D4: the voices line shows here when Resume carries its own time left
                 inside -> listOfNotNull(main?.note?.takeIf { main.noteUnder }, statusLine).joinToString(" · ")
 
@@ -465,7 +487,7 @@ internal fun WideRowsTitlePage(
                         end = side,
                         top =
                             when {
-                                home != null -> bar + HOME_LINE
+                                home != null -> bar + HOME_LINE + if (wordsUnder) LINE_LOWER else 0.dp
                                 wordsUnder -> CALM_LINE_UNDER_TOP
                                 else -> CALM_LINE_TOP
                             },
@@ -516,7 +538,14 @@ internal fun WideRowsTitlePage(
                 androidx.compose.runtime.key(sections.getOrNull(tab)?.name) {
                     val section = sections.getOrNull(tab)
                     if (section != null) {
-                        val scope = TitleTabScope(side = side, wide = true)
+                        val scope =
+                            if (home !=
+                                null
+                            ) {
+                                TitleTabScope(side, wide = true, cover = HOME_TITLE_COVER)
+                            } else {
+                                TitleTabScope(side = side, wide = true)
+                            }
                         if (wordsTab) {
                             // About is mostly words (Ben 2026-12-27): Down and Up scroll through all of them
                             LaunchedEffect(onTop) { if (onTop) words.toTop() }
@@ -588,26 +617,29 @@ private fun TopOfTitle(
     }
 }
 
-/** Whether the buttons fit in [room] with their words inside */
+/** How many times shorter the buttons' words have to be to fit in [room] with their words inside; null when they never do */
 @Composable
 private fun rememberFits(
     buttons: List<TitleButton>,
     room: Dp,
-): Boolean {
+): Int? {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = LocalTextStyle.current
-    val labels = buttons.map { it.label }
+    val labels = (0..SHORTEST).map { step -> buttons.map { it.words(step) } }
     return remember(labels, room, density, style) {
-        with(density) {
-            val wide =
-                labels.mapIndexed { index, label ->
-                    val size = if (index == 0) BenflixType.body else BenflixType.small
-                    val word = measurer.measure(label, style.copy(fontSize = size, fontWeight = FontWeight.Medium), maxLines = 1)
-                    word.size.width.toDp() + if (index == 0) MAIN_AROUND else WORD_PAD * 2
+        labels
+            .indexOfFirst { words ->
+                with(density) {
+                    val wide =
+                        words.mapIndexed { index, label ->
+                            val size = if (index == 0) BenflixType.body else BenflixType.small
+                            val word = measurer.measure(label, style.copy(fontSize = size, fontWeight = FontWeight.Medium), maxLines = 1)
+                            word.size.width.toDp() + if (index == 0) MAIN_AROUND else WORD_PAD * 2
+                        }
+                    wide.fold(WORD_GAP * (words.size - 1)) { sum, one -> sum + one } <= room
                 }
-            wide.fold(WORD_GAP * (labels.size - 1)) { sum, one -> sum + one } <= room
-        }
+            }.takeIf { it >= 0 }
     }
 }
 
@@ -702,6 +734,9 @@ internal fun CalmTitleButton(
     wordUnder: Boolean = false,
     /** Its word stands in place of its icon, a little smaller than the main button's */
     wordOnly: Boolean = false,
+    words: String = button.label,
+    /** Less room at the sides of the main button */
+    snug: Boolean = false,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
@@ -752,7 +787,15 @@ internal fun CalmTitleButton(
                             if (wordOnly) {
                                 WORD_PAD
                             } else if (showWords) {
-                                (if (big) 20.dp else 14.dp)
+                                (
+                                    if (big) {
+                                        20.dp
+                                    } else if (snug) {
+                                        MAIN_START
+                                    } else {
+                                        14.dp
+                                    }
+                                )
                             } else {
                                 11.dp
                             },
@@ -760,7 +803,15 @@ internal fun CalmTitleButton(
                             if (wordOnly) {
                                 WORD_PAD
                             } else if (showWords) {
-                                (if (big) 22.dp else 18.dp)
+                                (
+                                    if (big) {
+                                        22.dp
+                                    } else if (snug) {
+                                        MAIN_END
+                                    } else {
+                                        18.dp
+                                    }
+                                )
                             } else {
                                 11.dp
                             },
@@ -769,7 +820,7 @@ internal fun CalmTitleButton(
             if (!wordOnly) BenflixIconImage(button.icon, color = tint, size = if (big) 22.dp else 18.dp)
             if (showWords) {
                 Text(
-                    text = button.label,
+                    text = words,
                     color = tint,
                     fontSize =
                         if (wordOnly) {

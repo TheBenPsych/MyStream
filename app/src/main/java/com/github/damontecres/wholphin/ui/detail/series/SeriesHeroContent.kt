@@ -184,6 +184,17 @@ fun SeriesHeroContent(
                         (state.nextUpLabel ?: "Play") +
                             com.github.damontecres.wholphin.ui.components
                                 .voicesPlayWords(subDubInfo, voiceMode.value),
+                    // "Resume S1 E4", then only "Resume" and the line under it says which one
+                    shorter = state.nextUpLabel?.let { listOf(it.replace(" · ", " "), it.substringBefore(' ')) } ?: listOf("Play"),
+                    which =
+                        state.nextUp?.let {
+                            listOfNotNull(
+                                state.nextUpLabel?.substringAfter(' '),
+                                it.name.takeIf { _ ->
+                                    it.parentIndexNumber != 0
+                                },
+                            ).joinToString(" · ")
+                        },
                     icon = BenflixIcon.PLAY,
                     onClick = actions.playNext,
                     note = state.progress?.words(),
@@ -214,6 +225,7 @@ fun SeriesHeroContent(
             add(
                 TitleButton(
                     label = if (series.favorite) "On My List" else "My List",
+                    shorter = if (series.favorite) listOf("On list") else emptyList(),
                     icon = if (series.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { actions.setMyList(!series.favorite) },
                 ),
