@@ -218,9 +218,12 @@ fun PlaybackControls(
         }
         controllerViewState.pulseControls()
     }
+    val seekBarFocusRequester = remember { FocusRequester() }
     LaunchedEffect(controllerViewState.controlsVisible) {
         if (controllerViewState.controlsVisible) {
-            initialFocusRequester.tryRequestFocus()
+            // Up starts on the seek bar, every other button on Play. Live TV has no bar to move along, so Play there too.
+            val onSeekBar = controllerViewState.startOnSeekBar && live == null && seekEnabled
+            (if (onSeekBar) seekBarFocusRequester else initialFocusRequester).tryRequestFocus()
         }
     }
     // Simple player (Ben 2026-11-27): two rows only, low on the screen. The bar with the two times on its line,
@@ -261,7 +264,7 @@ fun PlaybackControls(
                 seekBack = seekBack,
                 seekForward = seekForward,
                 chapters = chapters,
-                modifier = Modifier.fillMaxWidth(.95f),
+                modifier = Modifier.fillMaxWidth(.95f).focusRequester(seekBarFocusRequester),
             )
         }
         NetflixControlRow(

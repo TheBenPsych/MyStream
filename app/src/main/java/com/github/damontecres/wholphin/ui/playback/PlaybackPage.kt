@@ -352,10 +352,6 @@ fun PlaybackPageContent(
             )
         seekBarState.onValueChange(skipPosition)
     }
-    // Glowfin new look "Up in the player shows Story and details" (Ben 2026-11-22): the same right-hand panel as the
-    // details page. The video keeps playing behind it; Back closes it.
-    var showStory by remember { mutableStateOf(false) }
-    val storyOnUp = rememberIsTv()
     val keyHandler =
         remember(preferences) {
             PlaybackKeyHandler(
@@ -384,7 +380,6 @@ fun PlaybackPageContent(
                 onSeekToNext = viewModel::playNextUp,
                 onPSeekToPrevious = viewModel::playPrevious,
                 onDoubleSkipBack = viewModel::whatDidTheySay,
-                onUp = if (storyOnUp) ({ showStory = true }) else null,
             )
         }
 
@@ -1141,6 +1136,13 @@ fun PlaybackPageContent(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.onKeyEvent {
+                            // Up goes to the seek bar here too, while the remote sits on the Skip button
+                            val up = isUp(it)
+                            if (up && it.type == KeyEventType.KeyUp) controllerViewState.showControls(onSeekBar = true)
+                            up
+                        },
                 ) {
                     // Benflix "Always for this show": skip this show's intro every time from now on
                     if (segment.segment.type == MediaSegmentType.INTRO &&
@@ -1423,7 +1425,13 @@ fun PlaybackPageContent(
         // button took the highlight with it, so the next press on the remote could do nothing.
         val offerShows = showSegment || state.nextUp != null || movieNext != null || state.showDone != null
         LaunchedEffect(offerShows) {
-            val free = state.notice == null && playbackDialog == null && !showSideGuide && !showStory
+            val free = state.notice == null && playbackDialog == null && !showSideGuide
+            if (!offerShows && free && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
+        }
+        // The same when the controls put themselves away: Play or the seek bar took the highlight with it, and the next Up
+        // did nothing. A Skip or Up next button that comes back takes the highlight itself.
+        LaunchedEffect(controllerViewState.controlsVisible) {
+            val free = state.notice == null && playbackDialog == null && !showSideGuide
             if (!offerShows && free && !controllerViewState.controlsVisible) focusRequester.tryRequestFocus()
         }
 
@@ -1475,15 +1483,16 @@ fun PlaybackPageContent(
         }
     }
 
-    if (showStory) {
+    // "Story and details" from the player's Settings; Back returns there
+    if (playbackDialog == PlaybackDialogType.STORY) {
         val playing = state.currentPlayback?.item
-        if (playing == null || playing.type == BaseItemKind.TV_CHANNEL) {
-            showStory = false
+        if (playing == null) {
+            playbackDialog = null
         } else {
             PlayerStoryPanel(
                 item = playing,
                 admin = userDto?.policy?.isAdministrator == true,
-                onDismiss = { showStory = false },
+                onDismiss = { playbackDialog = PlaybackDialogType.SETTINGS },
             )
         }
     }
@@ -1521,7 +1530,7 @@ fun PlaybackPageContent(
             ?.item
             ?.data
             ?.seriesId != null
-    playbackDialog?.takeIf { it != PlaybackDialogType.EPISODES }?.let { type ->
+    playbackDialog?.takeIf { it != PlaybackDialogType.EPISODES && it != PlaybackDialogType.STORY }?.let { type ->
         PlaybackDialog(
             type = type,
             settings =
@@ -1568,6 +1577,8 @@ fun PlaybackPageContent(
                                 .let { it == BaseItemKind.MOVIE || it == BaseItemKind.EPISODE },
                     alwaysSkipIntro = state.alwaysSkipIntro.takeIf { inAShow },
                     alwaysSkipOutro = state.alwaysSkipOutro.takeIf { inAShow },
+                    canShowStory =
+                        state.currentPlayback?.item?.let { it.type != BaseItemKind.TV_CHANNEL } == true,
                 ),
             onDismissRequest = {
                 playbackDialog =
