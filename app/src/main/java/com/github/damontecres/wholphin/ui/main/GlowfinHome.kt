@@ -136,7 +136,7 @@ private val KIDS_WORDS = listOf(DoorSection(DOOR_HOME, "Home", BenflixIcon.HOME)
 
 private val HOME_WORDS =
     listOf(
-        DoorSection(DOOR_HOME, "Home", BenflixIcon.HOME),
+        DoorSection(DOOR_HOME, "For you", BenflixIcon.HOME),
         DoorSection(FITS, "What fits tonight", BenflixIcon.MOON),
         DoorSection(ROWS, "Choose your rows", BenflixIcon.LIST),
     )

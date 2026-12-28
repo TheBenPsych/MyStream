@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +66,8 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.LazyColumn
+import com.github.damontecres.wholphin.ui.util.LazyVerticalGrid
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.util.WholphinDispatchers
@@ -75,6 +75,7 @@ import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -315,6 +317,9 @@ class AnimeTagCatalogViewModel
 // The genre page: every anime with all the picked genres
 // ---------------------------------------------------------------------------------------------
 
+/** The longest a page of covers waits for Tower's anime id list */
+private const val MAP_WAIT_MS = 6_000L
+
 @HiltViewModel
 class AnimeGenrePageViewModel
     @Inject
@@ -344,10 +349,13 @@ class AnimeGenrePageViewModel
         private val checked = mutableSetOf<Int>()
         private val checkLimit = kotlinx.coroutines.sync.Semaphore(3)
 
+        /** Ben 2026-12-28: nothing shows before this is in, so what's already here never comes up first and then goes */
+        private val ownedReady = viewModelScope.async(WholphinDispatchers.IO) { putOwned(ownedIndex.soon()) }
+
         init {
             viewModelScope.launch(WholphinDispatchers.IO) {
-                val got = ownedIndex.get()
-                _owned.update { got.copy(mapped = (it?.mapped ?: emptyMap()) + got.mapped) }
+                ownedReady.await()
+                putOwned(ownedIndex.get())
             }
             // Ben 2026-12-08: each poster's TMDB title from Tower, so ones on Glowfin stay out even when names differ
             viewModelScope.launch(WholphinDispatchers.IO) {
@@ -362,6 +370,9 @@ class AnimeGenrePageViewModel
                     .collect { (o, i) -> if (o != null && i != null) checkOwned(o, i) }
             }
         }
+
+        private fun putOwned(got: com.github.damontecres.wholphin.ui.discover.OwnedAnime) =
+            _owned.update { got.copy(mapped = it?.mapped.orEmpty() + got.mapped) }
 
         /** Each show here that's on the list: is every aired episode on Benflix? */
         private fun checkOwned(
@@ -555,6 +566,9 @@ class AnimeGenrePageViewModel
                                         ?: throw ex
                                 }
                             }
+                        ownedReady.await()
+                        withTimeoutOrNull(MAP_WAIT_MS) { ownedIndex.mapIds(next.items.map { it.id }, emptyList()) }
+                            ?.let { known -> _owned.update { it?.copy(mapped = it.mapped + known) } }
                         page++
                         hasMore = next.hasMore
                         if (page == 1) _total.value = next.total

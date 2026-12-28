@@ -267,7 +267,8 @@
       <button type="button" class="opclose" data-op="close" aria-label="Close">${I("x")}</button>
       <div class="opwords"><div class="info">${t.kind ? t.kind.words : B.describe(it)}</div><div class="opbtns"></div></div><div class="opeps at0"></div>`;
     el.addEventListener("click", (e) => { if (now === t) press(t, e); });
-    t.row.after(el);
+    // (phones: Keep watching is cards under each other, so it opens right under the one you tapped)
+    if (t.card.matches(".kw") && innerWidth <= 600) t.card.after(el); else t.row.after(el);
     t.box = el;
     // New UI 3: the page takes a deep shade from the cover you tapped
     const cover = t.card.querySelector("img");
@@ -275,7 +276,7 @@
     paintButtons(t);
     paintEpisodes(t);
     // The row goes to the top, so the panel under it has the screen
-    requestAnimationFrame(() => { if (now === t) toRow(t.row, "smooth"); });
+    requestAnimationFrame(() => { if (now === t) toRow(el.parentElement.closest(".rowx") ? t.card : t.row, "smooth"); });
   };
 
   // ---------- the page tells us it is ready (media.js, B.wireDescribe) ----------

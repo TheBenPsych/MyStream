@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -60,6 +59,7 @@ import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.onFirstUserMove
@@ -250,6 +250,14 @@ fun MusicDoorPage(
         delay(FOCUS_SETTLE_MS)
         if (!viewModel.userMoved) firstFocus.tryRequestFocus()
     }
+    // The first cover changed (the mix for this time of day came in after the page was drawn): the remote goes to it,
+    // unless you moved already
+    val firstCover = rows.firstOrNull()?.let { row -> row.tiles.firstOrNull()?.let { row.key to it.key } }
+    LaunchedEffect(firstCover) {
+        if (!isTv || !rowsFocused || viewModel.userMoved || viewModel.lastIndex > 0) return@LaunchedEffect
+        delay(FOCUS_SETTLE_MS)
+        if (rowsFocused && !viewModel.userMoved) firstFocus.tryRequestFocus()
+    }
     val rowsSignature = rows.map { r -> r.key to r.tiles.map { it.key } }
     LaunchedEffect(rowsSignature) {
         val changedAt = System.currentTimeMillis()
@@ -331,16 +339,16 @@ fun MusicDoorPage(
                         remember(firstTile, state.playedAt) {
                             firstTile?.let { listenWords(it, rows.first().key, state.playedAt[it.key], first = true) }
                         }
-                    MusicTop(pageWide, LocalTopBarOverlap.current, rememberStoppedOn(lit, REST_MS), firstWords)
+                    MusicTop(pageWide, LocalTopBarOverlap.current, rememberStoppedOn(lit, REST_MS), firstWords ?: gettingReady())
                 } else if (wide) {
                     // Glowfin new look: tablets and sideways phones have no top either, the rows start right under
                     // the header and tabs (which sit over the page there)
                     Spacer(Modifier.height(LocalTopBarOverlap.current))
                 }
-                if (!isTv && rows.isEmpty()) {
-                    // Easier to use 11 (Ben 2026-12-26): a phone shows cover shapes while Music is on its way, not
-                    // an empty page that looks broken
-                    StillPosters(square = true)
+                if (rows.isEmpty()) {
+                    // Easier to use 11 (Ben 2026-12-26): cover shapes while Music is on its way, not an empty page
+                    // that looks broken. (Ben 2026-12-28: on a TV too)
+                    StillPosters(square = true, cover = cardSize, top = if (wide) 4.dp else 10.dp)
                     return@Column
                 }
                 // Ben 2026-11-21: like Movies, Shows and Books on TV, the row you move to jumps up whole (name and
@@ -389,6 +397,10 @@ fun MusicDoorPage(
                                         val rowState = rememberLazyListState()
                                         if (rowIndex == 0) {
                                             LaunchedEffect(topRequest) { if (topRequest > 0) rowState.scrollToItem(0) }
+                                            // A new first cover would sit out of sight, left of the one you see
+                                            LaunchedEffect(row.tiles.firstOrNull()?.key) {
+                                                if (!viewModel.userMoved && viewModel.lastIndex == 0) rowState.scrollToItem(0)
+                                            }
                                         }
                                         LazyRow(
                                             state = rowState,
@@ -442,6 +454,29 @@ fun MusicDoorPage(
         }
     }
 }
+
+/** What the top of a TV says while the first rows are on their way (not for a page that is there in a blink) */
+@Composable
+private fun gettingReady(): MusicOn? {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SLOW_MS)
+        slow = true
+    }
+    if (!slow) return null
+    return remember {
+        MusicOn(
+            key = "getting-ready",
+            reason = "Getting your music ready.",
+            title = "",
+            facts = "",
+            story = "The first time can take a few seconds.",
+            art = null,
+        )
+    }
+}
+
+private const val SLOW_MS = 500L
 
 /** A moment for the rows to settle before focus moves (old TVs) */
 private const val FOCUS_SETTLE_MS = 80L

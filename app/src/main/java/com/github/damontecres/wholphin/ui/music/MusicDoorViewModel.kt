@@ -13,6 +13,7 @@ import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
+import java.util.UUID
 import javax.inject.Inject
 
 /** One tile in a row on the Music page */
@@ -147,7 +149,7 @@ class MusicDoorViewModel
 
         private fun snapshotKey() =
             serverRepository.currentUser?.id?.let {
-                "music-door-$it-${com.github.damontecres.wholphin.services.KidsMode.level}-$SNAPSHOT_FORMAT"
+                "${com.github.damontecres.wholphin.services.DiskCache.MUSIC_PAGE}$it-${com.github.damontecres.wholphin.services.KidsMode.level}-$SNAPSHOT_FORMAT"
             }
 
         fun start() {
@@ -262,6 +264,9 @@ class MusicDoorViewModel
 
             /** What you played lately on any screen, newest first, with when */
             @Volatile var played: List<Pair<MusicTile, Double>> = emptyList()
+
+            /** The albums and playlists behind [played], so each is asked for once per load */
+            @Volatile var playedItems: Map<UUID, BaseItem> = emptyMap()
         }
 
         private val found = Found()
@@ -334,6 +339,7 @@ class MusicDoorViewModel
                     loadedAt = System.currentTimeMillis()
                     return
                 }
+                found.playedItems = emptyMap()
                 coroutineScope {
                     val tower =
                         listOf(
@@ -358,17 +364,22 @@ class MusicDoorViewModel
                             },
                             launch { safe { musicMe.load() } },
                         )
-                    // Tower's mixes can be slow (or out of reach away from home): the rest of the page waits a moment
-                    // for them and then shows without them. They slot in when they arrive. Over last time's page
+                    // Ben 2026-12-28: nothing saved to show (a new install, or the first time after an update) left the
+                    // page empty until the slowest answer was in. Now everything gets a short moment to come in
+                    // together, then what's here shows and the rest slots in as it arrives. Over last time's page
                     // everything swaps in at once instead.
-                    mine.joinAll()
                     if (!fromSnapshot) {
-                        withTimeoutOrNull(MIX_WAIT_MS) { tower.joinAll() }
-                        safe { findPlayed() }
-                        val early = rowsOf(found)
-                        if (early.isNotEmpty()) _state.update { it.copy(rows = early, playedAt = playedAt()) }
+                        val all = mine + tower
+                        val came = Channel<Unit>(Channel.CONFLATED)
+                        all.forEach { job -> job.invokeOnCompletion { came.trySend(Unit) } }
+                        withTimeoutOrNull(FIRST_WAIT_MS) { all.joinAll() }
+                        showSoFar()
+                        while (all.any { it.isActive }) {
+                            came.receive()
+                            showSoFar()
+                        }
                     }
-                    tower.joinAll()
+                    (mine + tower).joinAll()
                     safe { findPlayed() }
                 }
                 val rows = rowsOf(found)
@@ -387,18 +398,35 @@ class MusicDoorViewModel
             }
         }
 
-        /** Puts [fresh] on the page. Start here keeps its order while someone is going through the rows. */
+        /** The rows that are in already, while the rest is on its way */
+        private suspend fun showSoFar() {
+            safe { findPlayed() }
+            val early = rowsOf(found)
+            if (early.isNotEmpty()) put(early)
+        }
+
+        /** Puts [fresh] on the page and keeps it for next time */
         private fun show(fresh: List<MusicRow>) {
-            _state.update { st ->
-                val rows = keepMissingRows(st.rows, fresh)
-                val before = st.rows.firstOrNull { it.key == START }
-                val kept = if (userMoved && before != null) rows.map { if (it.key == START) before else it } else rows
-                st.copy(rows = kept, playedAt = playedAt())
-            }
+            put(fresh)
             val key = snapshotKey() ?: return
             memory[key] = System.currentTimeMillis() to fresh
             viewModelScope.launchIO { diskCache.write(key, ListSerializer(MusicRow.serializer()), fresh) }
         }
+
+        /**
+         * Puts [fresh] on the page. Start here keeps its order while someone is going through the rows (covers that
+         * came in later go at its end).
+         */
+        private fun put(fresh: List<MusicRow>) {
+            _state.update { st ->
+                val rows = keepMissingRows(st.rows, fresh)
+                val before = st.rows.firstOrNull { it.key == START }
+                val kept = if (userMoved && before != null) rows.map { if (it.key == START) before.plus(it.tiles) else it } else rows
+                st.copy(rows = kept, playedAt = playedAt())
+            }
+        }
+
+        private fun MusicRow.plus(more: List<MusicTile>) = copy(tiles = (tiles + more).distinctBy { it.key }.take(ROW))
 
         private fun playedAt(): Map<String, Double> = found.played.associate { it.first.key to it.second }
 
@@ -432,7 +460,9 @@ class MusicDoorViewModel
                     .mapNotNull { it.id.toUUIDOrNull() }
                     .distinct()
                     .take(ROW * 2)
-            val items = if (ids.isEmpty()) emptyMap() else library.byIds(ids).associateBy { it.id }
+            val unknown = ids.filter { it !in found.playedItems }
+            if (unknown.isNotEmpty()) found.playedItems += library.byIds(unknown).associateBy { it.id }
+            val items = found.playedItems
             found.played =
                 recents
                     .mapNotNull { place ->
@@ -491,7 +521,9 @@ class MusicDoorViewModel
         companion object {
             const val ROW = 20
             private const val RELOAD_MS = 5 * 60_000L
-            private const val MIX_WAIT_MS = 2_500L
+
+            /** Nothing saved to show: how long the answers get to come in together before the first rows are drawn */
+            private const val FIRST_WAIT_MS = 700L
             private const val SNAPSHOT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
             private const val SNAPSHOT_FORMAT = 4
             private const val TOP_SONGS = 300

@@ -33,7 +33,7 @@ class DiskCache
             }
 
         private val dir: File
-            get() = File(context.cacheDir, "benflix-cache").apply { mkdirs() }
+            get() = File(context.cacheDir, FOLDER).apply { mkdirs() }
 
         private fun file(name: String) = File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
 
@@ -94,9 +94,14 @@ class DiskCache
             }
         }
 
-        private companion object {
-            const val CLEANUP_MARKER = "last-cleanup"
-            const val CLEANUP_EVERY_MS = 24L * 60 * 60 * 1000
-            const val MAX_FILE_AGE_MS = 30L * 24 * 60 * 60 * 1000
+        companion object {
+            const val FOLDER = "benflix-cache"
+
+            /** How the names of Music's saved Listen pages start: they're kept through an app update */
+            const val MUSIC_PAGE = "music-door-"
+
+            private const val CLEANUP_MARKER = "last-cleanup"
+            private const val CLEANUP_EVERY_MS = 24L * 60 * 60 * 1000
+            private const val MAX_FILE_AGE_MS = 30L * 24 * 60 * 60 * 1000
         }
     }

@@ -47,4 +47,17 @@ class SafeListsTest {
                 .toList()
         assertEquals("Import com.github.damontecres.wholphin.ui.util.items instead", emptyList<String>(), found)
     }
+
+    /** With Compose's own, holding Up jumps over the rows that aren't drawn yet and lands on the tabs (EveryRowUp.kt) */
+    @Test
+    fun `no screen uses the lists that let a held Up skip rows`() {
+        val unsafe = Regex("androidx\\.compose\\.foundation\\.lazy\\.(LazyColumn|grid\\.LazyVerticalGrid)\\b")
+        val found =
+            File("src/main/java")
+                .walkTopDown()
+                .filter { it.extension == "kt" && it.name != "EveryRowUp.kt" && unsafe.containsMatchIn(it.readText()) }
+                .map { it.name }
+                .toList()
+        assertEquals("Import com.github.damontecres.wholphin.ui.util.LazyColumn or LazyVerticalGrid instead", emptyList<String>(), found)
+    }
 }

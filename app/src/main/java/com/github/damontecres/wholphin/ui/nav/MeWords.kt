@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.nav
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.Glowfin
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import kotlinx.coroutines.delay
 
@@ -91,10 +93,11 @@ fun MeFrame(
     var inPage by remember { mutableStateOf(false) }
     LaunchedEffect(MeFocus.picks) {
         if (ownStart) return@LaunchedEffect
-        // (a weak TV can take a moment to draw the page)
+        // (a weak TV can take a moment to draw the page; once you press an arrow the remote is yours)
+        val askedAt = SystemClock.uptimeMillis()
         repeat(START_TRIES) {
             delay(START_STEP_MS)
-            if (inPage) return@LaunchedEffect
+            if (inPage || LastRemoteKey.arrowAt > askedAt) return@LaunchedEffect
             page.tryRequestFocus()
         }
     }

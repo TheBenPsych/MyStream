@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -62,10 +61,12 @@ import com.github.damontecres.wholphin.services.AnimeCard
 import com.github.damontecres.wholphin.services.AnimeDiscover
 import com.github.damontecres.wholphin.services.AnimeFeel
 import com.github.damontecres.wholphin.services.AnimeSeasonPick
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.MalFacts
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
 import com.github.damontecres.wholphin.services.TowerNotReadyException
+import com.github.damontecres.wholphin.services.freshOrKept
 import com.github.damontecres.wholphin.ui.components.GlowRanked
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.rankedLead
@@ -85,6 +86,7 @@ import com.github.damontecres.wholphin.ui.theme.coverScale
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.items
@@ -96,6 +98,10 @@ import com.github.damontecres.wholphin.util.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,8 +110,10 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userViewsApi
+import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDate
@@ -126,6 +134,7 @@ data class AnimeListState(
 )
 
 /** What's already on Benflix, from the anime libraries (their AniList matches and their names) */
+@Serializable
 data class OwnedAnime(
     val ids: Set<Int>,
     val malIds: Set<Int>,
@@ -187,8 +196,9 @@ data class OwnedAnime(
 }
 
 /** One show on Benflix: its Jellyfin id and TMDB number (null when Jellyfin doesn't know it) */
+@Serializable
 data class OwnedShow(
-    val jellyfinId: java.util.UUID,
+    @Serializable(with = UUIDSerializer::class) val jellyfinId: java.util.UUID,
     val tmdb: Int?,
     val isSeries: Boolean,
 )
@@ -207,32 +217,73 @@ class OwnedAnimeIndex
         private val aniListLibraries: AniListLibraries,
         private val libraryTmdb: com.github.damontecres.wholphin.services.BenflixLibraryTmdb,
         private val helper: com.github.damontecres.wholphin.services.GameLibraryClient,
+        private val diskCache: DiskCache,
     ) {
         private val lock = Mutex()
+        private val background = CoroutineScope(SupervisorJob() + WholphinDispatchers.IO)
+
+        @Volatile
         private var cached: Pair<Long, OwnedAnime>? = null
+
+        /** Whose list [cached] is: another profile never gets it */
+        @Volatile
+        private var cachedFor: java.util.UUID? = null
 
         suspend fun get(): OwnedAnime {
             val library = getLibrary()
             // Glowfin (S2): Tower's one list already names the MyAnimeList / AniList number of every anime that's here
-            return library.copy(mapped = libraryTmdb.towerAnimeIds + idMap)
+            return library.copy(mapped = library.mapped + libraryTmdb.towerAnimeIds + idMap)
+        }
+
+        /**
+         * The same for a page about to show its rows (Ben 2026-12-28: the Isekai Top 10 first had shows he already has).
+         * What this app run knows is handed over at once, otherwise see [freshOrKept]. Follow it with [get] for the newest.
+         */
+        suspend fun soon(): OwnedAnime {
+            val me = serverRepository.currentUser?.id
+            cached?.takeIf { cachedFor == me }?.let { return it.second.copy(mapped = it.second.mapped + idMap) }
+            return freshOrKept(background.async { get() }) { keptCopy(me) } ?: OwnedAnime(emptySet(), emptySet(), emptySet())
         }
 
         private suspend fun getLibrary(): OwnedAnime =
             lock.withLock {
+                val me = serverRepository.currentUser?.id
+                if (cachedFor != me) {
+                    cached = null
+                    cachedFor = me
+                }
                 cached?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000 }?.let { return@withLock it.second }
-                val found = load() ?: return@withLock cached?.second ?: OwnedAnime(emptySet(), emptySet(), emptySet())
-                val library =
-                    try {
-                        libraryTmdb.keys().keys
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        emptySet()
+                coroutineScope {
+                    val everything =
+                        async {
+                            try {
+                                libraryTmdb.keys().keys
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Exception) {
+                                emptySet()
+                            }
+                        }
+                    val anime = load()
+                    val library = everything.await()
+                    val before = if (anime == null || library.isEmpty()) cached?.second ?: keptCopy(me) else null
+                    val found =
+                        (anime ?: before ?: OwnedAnime(emptySet(), emptySet(), emptySet()))
+                            .copy(library = library.ifEmpty { before?.library.orEmpty() })
+                    // (half an answer is used, but asked for again next time)
+                    if (anime != null && library.isNotEmpty()) {
+                        val whole = found.copy(mapped = libraryTmdb.towerAnimeIds)
+                        cached = System.currentTimeMillis() to whole
+                        diskCache.write(keptName(me), OwnedAnime.serializer(), whole)
                     }
-                val withAll = found.copy(library = library)
-                cached = System.currentTimeMillis() to withAll
-                withAll
+                    found
+                }
             }
+
+        private fun keptName(user: java.util.UUID?) = "anime-on-glowfin-$user"
+
+        private suspend fun keptCopy(user: java.util.UUID?): OwnedAnime? =
+            withContext(WholphinDispatchers.IO) { diskCache.read(keptName(user), OwnedAnime.serializer(), Long.MAX_VALUE) }
 
         /** "al:1" / "mal:5" -> "MOVIE-123" / "TV-456", from Tower's anime id list; kept while the app runs */
         private val idMap = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -240,11 +291,19 @@ class OwnedAnimeIndex
             java.util.concurrent.ConcurrentHashMap
                 .newKeySet<String>()
 
+        private val mapping = Mutex()
+
         /**
          * Asks Tower which TMDB title each of these anime is (100 at a time, each id once), so a row can leave out
-         * what's on Glowfin even when its name doesn't match. Returns everything known so far.
+         * what's on Glowfin even when its name doesn't match. Returns everything known so far. One at a time: a row
+         * whose anime another row is already asking about waits for that answer instead of going on without it.
          */
         suspend fun mapIds(
+            aniListIds: Collection<Int>,
+            malIds: Collection<Int>,
+        ): Map<String, String> = mapping.withLock { askTower(aniListIds, malIds) }
+
+        private suspend fun askTower(
             aniListIds: Collection<Int>,
             malIds: Collection<Int>,
         ): Map<String, String> {
@@ -434,19 +493,23 @@ class AnimeRequestsViewModel
         private val _opening = MutableStateFlow<Int?>(null)
         val opening: StateFlow<Int?> = _opening
 
+        /** Ben 2026-12-28: no row shows before this is in, so what's already here never comes up first and then goes */
+        private val ownedReady = viewModelScope.async(WholphinDispatchers.IO) { putOwned(ownedIndex.soon()) }
+
         init {
             viewModelScope.launch(WholphinDispatchers.IO) { _dubs.value = discover.dubbed() }
             viewModelScope.launch(WholphinDispatchers.IO) { _catalog.value = aniList.tagCatalog() }
-            viewModelScope.launch(WholphinDispatchers.IO) { loadOwned() }
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                ownedReady.await()
+                putOwned(ownedIndex.get())
+            }
         }
 
-        private suspend fun loadOwned() {
-            val got = ownedIndex.get()
-            _owned.update { got.copy(mapped = it.mapped + got.mapped) }
-        }
+        private fun putOwned(got: OwnedAnime) = _owned.update { got.copy(mapped = it.mapped + got.mapped) }
 
         /** Ben 2026-12-08: learns each card's TMDB title (a few seconds at most) so ones on Glowfin stay out */
         private suspend fun mapCards(cards: List<AnimeCard>) {
+            ownedReady.await()
             if (cards.isEmpty()) return
             val known =
                 kotlinx.coroutines.withTimeoutOrNull(6_000) {

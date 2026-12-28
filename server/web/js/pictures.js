@@ -1,4 +1,4 @@
-/* Glowfin web: the 56 profile pictures, the same as in the TV and phone app (Ben's pick 2026-12-23: our own characters,
+/* Glowfin web: the 100 profile pictures, the same as in the TV and phone app (Ben's pick 2026-12-23: our own characters,
    little worlds, movie night and shapes of light, every one different; they replaced the sea friends). The pictures are
    web/img/pic/<key>.jpg. The number is the app's own for that picture, so never change one. B.drawnPic(key) gives
    one as an <img>.
@@ -21,7 +21,19 @@
       [112, "diver", "Diver", "#03849c"],
       [113, "cowboy", "Cowboy", "#86381a"],
       [114, "samurai", "Samurai", "#900b27"],
-      [115, "pilot", "Pilot", "#3b84bb"]
+      [115, "pilot", "Pilot", "#3b84bb"],
+      [156, "pharaoh", "Pharaoh", "#18949b"],
+      [157, "chef", "Chef", "#dd6c62"],
+      [158, "firefighter", "Firefighter", "#0d3f8d"],
+      [159, "vampire", "Vampire", "#142d90"],
+      [160, "alien", "Alien", "#dd6ab7"],
+      [161, "disco", "Disco star", "#e98d4d"],
+      [162, "rocker", "Rocker", "#5abba8"],
+      [163, "spartan", "Spartan", "#4577b0"],
+      [164, "queen", "Queen", "#8f47c1"],
+      [165, "snowboarder", "Snowboarder", "#88c7e9"],
+      [166, "magician", "Magician", "#bf102e"],
+      [167, "luchador", "Wrestler", "#2386ce"]
     ] },
     { title: "Little worlds", pics: [
       [116, "castle", "Castle", "#a25ca3"],
@@ -43,7 +55,19 @@
       [132, "planet", "Planet", "#5d0e92"],
       [133, "windmill", "Windmill", "#99b1c7"],
       [134, "camp", "Campfire", "#03657d"],
-      [135, "balloon", "Hot air balloon", "#6d92d6"]
+      [135, "balloon", "Hot air balloon", "#6d92d6"],
+      [168, "pyramids", "Pyramids", "#b1799e"],
+      [169, "waterfall", "Waterfall", "#86d0d3"],
+      [170, "train", "Steam train", "#ba8b97"],
+      [171, "observatory", "Observatory", "#242cac"],
+      [172, "dinosaur", "Dinosaur", "#c3c78e"],
+      [173, "drivein", "Drive-in", "#5633cb"],
+      [174, "diner", "Diner", "#9e4877"],
+      [175, "submarine", "Submarine", "#48d2d6"],
+      [176, "temple", "Temple", "#d3aecd"],
+      [177, "candy", "Candy house", "#eeb3cf"],
+      [178, "coaster", "Roller coaster", "#609feb"],
+      [179, "crystals", "Crystals", "#2d0b7a"]
     ] },
     { title: "Movie night", pics: [
       [136, "popcorn", "Popcorn", "#e89428"],
@@ -57,7 +81,19 @@
       [144, "pizza", "Pizza", "#2e9f9c"],
       [145, "clapper", "Clapperboard", "#168c94"],
       [146, "headphones", "Headphones", "#5843c4"],
-      [147, "reel", "Film reel", "#d5873a"]
+      [147, "reel", "Film reel", "#d5873a"],
+      [180, "moviecam", "Movie camera", "#358ed6"],
+      [181, "chair", "Director's chair", "#f0bb49"],
+      [182, "remote", "Remote", "#8857cf"],
+      [183, "award", "Star award", "#d2466d"],
+      [184, "burger", "Burger", "#74ca7d"],
+      [185, "icecream", "Ice cream", "#a48ae9"],
+      [186, "donut", "Donut", "#62b7d8"],
+      [187, "boombox", "Boombox", "#c26dcd"],
+      [188, "guitar", "Guitar", "#da6f54"],
+      [189, "vhs", "Video tape", "#48b0bf"],
+      [190, "dice", "Dice", "#6f5fdb"],
+      [191, "sofa", "Sofa", "#3db197"]
     ] },
     { title: "Shapes of light", pics: [
       [148, "spiral", "Spiral", "#270150"],
@@ -67,7 +103,15 @@
       [152, "knot", "Ribbon", "#090251"],
       [153, "sunrise", "Sunrise", "#420342"],
       [154, "orbit", "Rings", "#020d51"],
-      [155, "peaks", "Mountains", "#022755"]
+      [155, "peaks", "Mountains", "#022755"],
+      [192, "star", "Star", "#452901"],
+      [193, "heart", "Heart", "#460128"],
+      [194, "bolt", "Lightning", "#00224d"],
+      [195, "moonlight", "Moon", "#030549"],
+      [196, "diamond", "Diamond", "#011d59"],
+      [197, "butterfly", "Butterfly", "#330145"],
+      [198, "sound", "Sound", "#160151"],
+      [199, "leaf", "Leaf", "#003b2a"]
     ] }
   ];
   const ALL = new Map(GROUPS.flatMap((g) => g.pics).map(([number, key, title, back]) => [key, { number, title, back }]));
@@ -87,7 +131,8 @@
   B.PIC_GROUPS = GROUPS;
   B.picNumber = (key) => ALL.get(key).number;
   B.drawnSrc = (key) => `web/img/pic/${key}.jpg`;
-  B.drawnPic = (key) => `<img class="drawn" src="${B.drawnSrc(key)}" alt="" draggable="false" style="background-color:${ALL.get(key).back}">`;
+  // lazy = only read once it is near the screen (for the pages that show all 100)
+  B.drawnPic = (key, lazy) => `<img class="drawn"${lazy ? ' loading="lazy"' : ""} src="${B.drawnSrc(key)}" alt="" draggable="false" style="background-color:${ALL.get(key).back}">`;
   B.picBack = (key) => ALL.get(key).back;
   // Saves one of ours as this person's picture, on every TV, phone and browser
   B.savePicture = async (key) => {

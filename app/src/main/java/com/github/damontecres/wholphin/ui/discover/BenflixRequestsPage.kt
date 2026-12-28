@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -107,6 +106,7 @@ import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.Button
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.ui.util.rememberStoppedOn
@@ -792,7 +792,7 @@ class BenflixRequestsViewModel
 
         internal fun bringBack(hidden: HiddenTitle) = hides.bringBack(hidden)
 
-        private val _libraryKeys = MutableStateFlow<Set<String>>(emptySet())
+        private val _libraryKeys = MutableStateFlow<Set<String>?>(null)
 
         /**
          * Benflix (Ben, 2026-11-16): what's really on Benflix, straight from Jellyfin (Seerr's own "available"
@@ -800,11 +800,21 @@ class BenflixRequestsViewModel
          */
         private val library =
             viewModelScope.async(WholphinDispatchers.IO) {
-                libraryTmdb.keys().also { _libraryKeys.value = it.keys }
+                libraryTmdb.soon().also { _libraryKeys.value = it.keys }
             }
 
-        /** Titles found in Jellyfin, so they stay hidden while the show is still being checked */
-        val libraryKeys: StateFlow<Set<String>> = _libraryKeys
+        /**
+         * Titles found in Jellyfin, so they stay hidden while the show is still being checked. Null until it's known, and
+         * no row shows before that (Ben 2026-12-28: what he already has came up first and then went away).
+         */
+        val libraryKeys: StateFlow<Set<String>?> = _libraryKeys
+
+        init {
+            viewModelScope.launch(WholphinDispatchers.IO) {
+                library.await()
+                _libraryKeys.value = libraryTmdb.keys().keys
+            }
+        }
 
         private val _onBenflix = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
@@ -1862,16 +1872,16 @@ internal fun FindShelf(
                 } + BrowseWord(MORE_CHOICES, on = filters.narrowed) { showFilters = true },
         )
     }
-    val rows = allRows[key]
+    val libraryKeys by viewModel.libraryKeys.collectAsState()
+    val rows = if (libraryKeys == null) null else allRows[key]
     // Benflix (Ben, 2026-11-16): anything already on Benflix is hidden (checked against Jellyfin itself, not
     // only Seerr). A show that's here but missing aired episodes stays, marked "MISSING EPISODES".
     val onBenflix by viewModel.onBenflix.collectAsState()
-    val libraryKeys by viewModel.libraryKeys.collectAsState()
     val visible: (List<DiscoverItem>) -> List<DiscoverItem> = { items ->
         items.map { item -> markOnBenflix(item, onBenflix[item.requestKey()]) }.filter { item ->
             val here = onBenflix[item.requestKey()]
             // Found in Jellyfin but the show isn't checked yet: keep it out until we know it's missing episodes
-            val stillChecking = here == null && item.requestKey() in libraryKeys
+            val stillChecking = here == null && item.requestKey() in libraryKeys.orEmpty()
             (!hideOwned || (item.availability != SeerrAvailability.AVAILABLE && !stillChecking)) &&
                 (
                     !hideAsked ||
@@ -1998,7 +2008,7 @@ internal fun FindShelf(
     // The lists that have something to show (Redesign 2 names and order). Trending is split into two ranked Top 10s
     // (Ben 2026-12-23: out now, and not out yet) and the rest; Popular joins the end of Trending so the wall stays long.
     val shownRows =
-        remember(rows, section, filters, hidden, ratings, onBenflix, hideAsked, hideOwned, explicit) {
+        remember(rows, section, filters, hidden, ratings, onBenflix, libraryKeys, hideAsked, hideOwned, explicit) {
             val base = rows.orEmpty()
             val popular = base.firstOrNull { it.title == "Popular" || it.title == "Popular anime shows" }?.items.orEmpty()
             val coming = base.firstOrNull { it.title.startsWith("Coming soon") }?.items.orEmpty()

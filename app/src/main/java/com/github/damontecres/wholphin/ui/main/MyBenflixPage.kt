@@ -385,30 +385,25 @@ private fun TvRows(
     modifier: Modifier,
     onClick: (BaseItem) -> Unit,
 ) {
-    if (list != null && list.isNotEmpty()) {
-        HubRows(
-            rows = list,
-            onClickItem = onClick,
-            header = top,
-            modifier = modifier.fillMaxSize(),
-        )
-        return
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier,
-    ) {
-        top()
-        if (list == null) {
-            LoadingPage(Modifier.fillMaxSize())
-        } else {
-            Text(
-                text = "Nothing here yet. Add things to My List or give them a thumbs up.",
-                fontSize = BenflixType.lead,
-                modifier = Modifier.padding(top = 32.dp, start = 8.dp),
-            )
-        }
-    }
+    // One list from the start (Ben 2026-12-28): the page used to be built again when the rows arrived, so the button
+    // the remote was on went away and you were thrown to another spot
+    HubRows(
+        rows = list.orEmpty(),
+        onClickItem = onClick,
+        header = top,
+        modifier = modifier.fillMaxSize(),
+        whenEmpty = {
+            if (list == null) {
+                LoadingPage(Modifier.fillMaxWidth().height(240.dp), focusEnabled = false)
+            } else {
+                Text(
+                    text = "Nothing here yet. Add things to My List or give them a thumbs up.",
+                    fontSize = BenflixType.lead,
+                    modifier = Modifier.padding(top = 32.dp, start = 8.dp),
+                )
+            }
+        },
+    )
 }
 
 /** Watch history opens in the shared title grid, newest first */

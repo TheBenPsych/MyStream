@@ -62,6 +62,7 @@ import com.github.damontecres.wholphin.ui.detail.title.CalmWordTab
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleCastRow
+import com.github.damontecres.wholphin.ui.detail.title.TitleLit
 import com.github.damontecres.wholphin.ui.detail.title.TitleMoreItem
 import com.github.damontecres.wholphin.ui.detail.title.TitleMorePanel
 import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
@@ -69,21 +70,27 @@ import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitlePosterRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
+import com.github.damontecres.wholphin.ui.detail.title.TitleTop
 import com.github.damontecres.wholphin.ui.detail.title.endsAtWords
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
 import com.github.damontecres.wholphin.ui.detail.title.titleLinks
+import com.github.damontecres.wholphin.ui.door.TopLine
 import com.github.damontecres.wholphin.ui.door.WIDE_CARD_WIDTH
 import com.github.damontecres.wholphin.ui.door.doorFocusBorder
 import com.github.damontecres.wholphin.ui.door.progress
+import com.github.damontecres.wholphin.ui.main.oneScore
+import com.github.damontecres.wholphin.ui.main.rememberSaidNow
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.GlowfinTheme
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.theme.glowFocus
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
@@ -177,6 +184,17 @@ fun SeriesHeroContent(
                         (state.nextUpLabel ?: "Play") +
                             com.github.damontecres.wholphin.ui.components
                                 .voicesPlayWords(subDubInfo, voiceMode.value),
+                    // "Resume S1 E4", then only "Resume" and the line under it says which one
+                    shorter = state.nextUpLabel?.let { listOf(it.replace(" · ", " "), it.substringBefore(' ')) } ?: listOf("Play"),
+                    which =
+                        state.nextUp?.let {
+                            listOfNotNull(
+                                state.nextUpLabel?.substringAfter(' '),
+                                it.name.takeIf { _ ->
+                                    it.parentIndexNumber != 0
+                                },
+                            ).joinToString(" · ")
+                        },
                     icon = BenflixIcon.PLAY,
                     onClick = actions.playNext,
                     note = state.progress?.words(),
@@ -207,6 +225,7 @@ fun SeriesHeroContent(
             add(
                 TitleButton(
                     label = if (series.favorite) "On My List" else "My List",
+                    shorter = if (series.favorite) listOf("On list") else emptyList(),
                     icon = if (series.favorite) BenflixIcon.CHECK else BenflixIcon.PLUS,
                     onClick = { actions.setMyList(!series.favorite) },
                 ),
@@ -221,6 +240,9 @@ fun SeriesHeroContent(
             )
             add(TitleButton(label = "More", icon = BenflixIcon.MORE, onClick = { showMore = true }))
         }
+    // On a TV the page stands like Home (Ben 2026-12-28), and its words follow the episode the remote is on
+    val asHome = rememberIsTv() && !easy && !KidsLook.on
+    val litEpisode = remember(series.id) { mutableStateOf<BaseItem?>(null) }
     val scores = rememberScoreParts(series)
     val strip = remember(series) { listOfNotNull(showMakers(series)) }
     // Glowfin D1: the rows under the buttons, top to bottom (seasons and episodes first)
@@ -245,6 +267,7 @@ fun SeriesHeroContent(
                             onPickSeason = actions.pickSeason,
                             onPlay = { actions.playEpisode(it, false) },
                             onHold = if (easy) null else ({ held = it }),
+                            onLit = if (asHome) ({ litEpisode.value = it }) else null,
                         )
                         if (!easy) {
                             NextSeasonAsk(
@@ -299,7 +322,7 @@ fun SeriesHeroContent(
                         scope = scope,
                         title = series.title.orEmpty(),
                         story = series.data.overview,
-                        strip = strip,
+                        strip = if (asHome) strip + scores.drop(1) else strip,
                         extra = if (anime && !easy) ({ AnimeFacts(series) }) else null,
                         details = remember(series, state.isAdmin) { titleDetails(series, state.isAdmin, show = true) },
                         links = if (easy) emptyMap() else remember(series) { titleLinks(series, show = true, open = actions.openLink) },
@@ -333,7 +356,38 @@ fun SeriesHeroContent(
     // Ben 2026-12-26: "New episode Sunday" stood under the episodes, cut off by the bottom of the TV with nothing to
     // press, so the remote couldn't get to it. It is part of the line of facts at the top now, like in the browser
     val nextAir = if (easy) null else rememberNextAir(series.id)
+    val line =
+        rememberSaidNow(series, state.nextUp, state.inlineEpisodes, state.progress) { today, at ->
+            TopLine.showPage(
+                series = series,
+                next = state.nextUp,
+                season = state.inlineEpisodes,
+                started = state.progress?.started == true,
+                episodesLeft = state.progress?.episodesLeft,
+                minutesLeft = state.progress?.minutesLeft ?: 0L,
+                today = today,
+                at = at,
+            ) ?: "".takeIf { state.progress == null }
+        }
     TitlePage(
+        top =
+            if (asHome) {
+                TitleTop(
+                    line = line,
+                    facts =
+                        remember(series, state.seasons.size, state.subDub, subDubInfo, nextAir, scores) {
+                            showMeta(
+                                series,
+                                state.copy(subDub = subDubInfo?.label ?: state.subDub),
+                                nextAir,
+                                listOfNotNull(series.data.officialRating, scores.oneScore()),
+                            )
+                        },
+                    lit = { litEpisode.value?.let { litWords(it) } },
+                )
+            } else {
+                null
+            },
         title = series.title.orEmpty(),
         originalTitle = series.data.originalTitle,
         accent = BenflixColors.Shows,
@@ -480,7 +534,10 @@ private fun EpisodesSection(
     onPickSeason: (Int) -> Unit,
     onPlay: (BaseItem) -> Unit,
     onHold: ((BaseItem) -> Unit)?,
+    /** A page that stands like Home: its big words at the top are about the episode the remote is on (null = none) */
+    onLit: ((BaseItem?) -> Unit)? = null,
 ) {
+    val asHome = onLit != null
     var focused by remember(seasonIndex) { mutableStateOf<BaseItem?>(null) }
     val all = remember(episodes) { episodes.distinctBy { it.id } }
     // Some anime seasons already count on from the season before (S2 starts at E25): no "#" then
@@ -494,7 +551,14 @@ private fun EpisodesSection(
         }
     val rowState = androidx.compose.runtime.key(seasonIndex) { rememberLazyListState(initialFirstVisibleItemIndex = startIndex) }
     // Jellyfin feel E2 (Ben 2026-12-16): episode pictures as wide as Keep watching and Up next, one wide size everywhere
-    val cardWidth = if (big) 260.dp else WIDE_CARD_WIDTH
+    val cardWidth =
+        if (big) {
+            260.dp
+        } else if (asHome) {
+            HOME_EPISODE
+        } else {
+            WIDE_CARD_WIDTH
+        }
     // E1: true while the remote is on the row of episodes
     var inRow by remember { mutableStateOf(false) }
     // Full check 2F (Ben 2026-12-21): the name shows once, under its picture. Only when it was too long to fit there
@@ -506,30 +570,41 @@ private fun EpisodesSection(
     // The tab bar rule: Down from the season words goes onto the episodes
     val episodesRow = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth()) {
-        LazyRow(
-            state = seasonRow,
-            contentPadding = PaddingValues(start = side - 14.dp, end = side),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .padding(bottom = if (wide) 8.dp else 10.dp)
-                    .tabLineDown(if (wide) episodesRow else null)
-                    .focusRestorer(selectedSeason)
-                    // E1: the row slides up over this line while the remote is on it; no sliver of it is left showing
-                    .graphicsLayer { alpha = if (wide && inRow) 0f else 1f },
-        ) {
-            itemsIndexed(seasons, key = { index, _ -> "season-$index" }) { index, season ->
-                val selected = index == seasonIndex
-                CalmWordTab(
-                    text = season?.name ?: "Season ${index + 1}",
-                    selected = selected,
-                    wide = wide,
-                    small = true,
-                    seen = remember(season) { season?.let(::seasonSeen) },
-                    onClick = { onPickSeason(index) },
-                    modifier = if (selected) Modifier.focusRequester(selectedSeason) else Modifier,
-                )
+        // (a show with one season has no word to pick)
+        if (!asHome || seasons.size > 1) {
+            LazyRow(
+                state = seasonRow,
+                contentPadding = PaddingValues(start = side - 14.dp, end = side),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .padding(
+                            bottom =
+                                if (asHome) {
+                                    4.dp
+                                } else if (wide) {
+                                    8.dp
+                                } else {
+                                    10.dp
+                                },
+                        ).tabLineDown(if (wide) episodesRow else null)
+                        .focusRestorer(selectedSeason)
+                        // E1: the row slides up over this line while the remote is on it; no sliver of it is left showing
+                        .graphicsLayer { alpha = if (wide && inRow && !asHome) 0f else 1f },
+            ) {
+                itemsIndexed(seasons, key = { index, _ -> "season-$index" }) { index, season ->
+                    val selected = index == seasonIndex
+                    CalmWordTab(
+                        text = season?.name ?: "Season ${index + 1}",
+                        selected = selected,
+                        wide = wide,
+                        small = true,
+                        seen = remember(season) { season?.let(::seasonSeen) },
+                        onClick = { onPickSeason(index) },
+                        modifier = if (selected) Modifier.focusRequester(selectedSeason) else Modifier,
+                    )
+                }
             }
         }
         if (wide) {
@@ -539,7 +614,11 @@ private fun EpisodesSection(
                     state = rowState,
                     contentPadding = PaddingValues(horizontal = side),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.focusRequester(episodesRow).onFocusChanged { inRow = it.hasFocus },
+                    modifier =
+                        Modifier.focusRequester(episodesRow).onFocusChanged {
+                            inRow = it.hasFocus
+                            if (!it.hasFocus) onLit?.invoke(null)
+                        },
                 ) {
                     itemsIndexed(shownEpisodes, key = { _, it -> it.id.toString() }) { _, ep ->
                         EpisodeCard(
@@ -548,9 +627,12 @@ private fun EpisodesSection(
                             width = cardWidth,
                             onClick = { onPlay(ep) },
                             onLongClick = onHold?.let { hold -> { hold(ep) } },
-                            onFocus = { focused = ep },
+                            onFocus = {
+                                focused = ep
+                                onLit?.invoke(ep)
+                            },
                             lit = focused?.id == ep.id,
-                            nameBelow = inRow && focused?.id == ep.id,
+                            nameBelow = !asHome && inRow && focused?.id == ep.id,
                             onLitNameCut = { nameCut = it },
                         )
                     }
@@ -561,22 +643,24 @@ private fun EpisodesSection(
             // fit above the bottom of a TV with the E2 pictures, three on a taller screen, one on the big Kids
             // page. The space is always kept, so nothing moves when the words change, and the words only show
             // while the remote is on the row.
-            LitEpisodeWords(
-                episode = focused,
-                number = focused?.let { episodeNumber(it, offset) },
-                sayName = nameCut,
-                storyLines =
-                    when {
-                        big -> 1
-                        LocalConfiguration.current.screenHeightDp >= TALL_SCREEN -> 3
-                        else -> 2
-                    },
-                modifier =
-                    Modifier
-                        .padding(start = side, end = side, top = 4.dp)
-                        .widthIn(max = 900.dp)
-                        .graphicsLayer { alpha = if (inRow) 1f else 0f },
-            )
+            if (!asHome) {
+                LitEpisodeWords(
+                    episode = focused,
+                    number = focused?.let { episodeNumber(it, offset) },
+                    sayName = nameCut,
+                    storyLines =
+                        when {
+                            big -> 1
+                            LocalConfiguration.current.screenHeightDp >= TALL_SCREEN -> 3
+                            else -> 2
+                        },
+                    modifier =
+                        Modifier
+                            .padding(start = side, end = side, top = 4.dp)
+                            .widthIn(max = 900.dp)
+                            .graphicsLayer { alpha = if (inRow) 1f else 0f },
+                )
+            }
         } else {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -594,6 +678,34 @@ private fun EpisodesSection(
         }
     }
 }
+
+/** The words at the top while the remote is on an episode: "S1 · E7 · Low Water · Jun 16, 2010" */
+@Composable
+private fun litWords(episode: BaseItem): TitleLit {
+    val line = rememberSaidNow(episode) { today, at -> TopLine.about(episode, today, at) }
+    return TitleLit(
+        line = line,
+        facts =
+            remember(episode) {
+                val d = episode.data
+                val aired =
+                    d.premiereDay?.format(
+                        java.time.format.DateTimeFormatter
+                            .ofPattern("MMM d, yyyy", java.util.Locale.getDefault()),
+                    )
+                listOfNotNull(
+                    d.parentIndexNumber?.takeIf { it > 0 }?.let { "S$it" },
+                    episodeNumber(episode, null),
+                    episode.name,
+                    aired,
+                ).joinToString(" · ")
+            },
+        story = episode.data.overview,
+    )
+}
+
+/** An episode's picture on a page that stands like Home: they fit whole under its picture, names and all */
+private val HOME_EPISODE = 214.dp
 
 /** A screen at least this tall (dp) has room for a third line of the lit episode's story */
 private const val TALL_SCREEN = 600
@@ -919,6 +1031,8 @@ private fun showMeta(
     series: BaseItem,
     state: SeriesState,
     nextAir: java.time.LocalDate?,
+    /** Said after the seasons: the age rating and the score, where they have no line of their own */
+    more: List<String> = emptyList(),
 ): String {
     val d = series.data
     val seasons = state.seasons.size
@@ -948,6 +1062,7 @@ private fun showMeta(
     return listOfNotNull(
         d.productionYear?.toString(),
         seasons.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
+        more.joinToString(" · "),
         d.genres?.firstOrNull(),
         state.subDub,
         status,

@@ -250,7 +250,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
         ${setRow("Password", "Change the password you sign in with.", `<button class="valbtn" id="pwBtn">Change</button>`)}
         <h3 style="margin-top:22px;margin-bottom:4px">Pick your picture</h3>
         <p class="dim" style="margin-top:0;margin-bottom:0">Press one to save it. It shows on every TV and phone.</p>
-        <div class="picpick" id="picPick">${B.PIC_GROUPS.map((group) => `<h4>${esc(group.title)}</h4><div class="picgrid">${group.pics.map(([, key, title]) => `<button type="button" class="picbtn" data-pick="${key}"><span>${B.drawnPic(key)}</span>${esc(title)}</button>`).join("")}</div>`).join("")}</div>`;
+        <div class="picpick" id="picPick">${B.PIC_GROUPS.map((group) => `<h4>${esc(group.title)}</h4><div class="picgrid">${group.pics.map(([, key, title]) => `<button type="button" class="picbtn" data-pick="${key}"><span>${B.drawnPic(key, true)}</span>${esc(title)}</button>`).join("")}</div>`).join("")}</div>`;
       // The TV and phone app shows the picture by its number (null = the photo on the account)
       const tellApp = (number) => B.savePrefs((c) => { c["benflix.avatar"] = String(number == null ? -1 : number); }).catch(() => {});
       // The 56 Glowfin pictures: the one you press is saved to your account
@@ -316,7 +316,7 @@ B.route(/^\/settings(?:\/(\w+))?/, async (m, nav) => {
       box.classList.toggle("open", open); body.hidden = !open; $(".foldhead", box).setAttribute("aria-expanded", String(open));
       if (!open) { body.innerHTML = ""; return; }
       fill(g, body);
-      // (the 56 pictures would push every other setting off the page, so they open from their own line)
+      // (the 100 pictures would push every other setting off the page, so they open from their own line)
       const pics = board && $("#picPick", body);
       if (pics) {
         pics.previousElementSibling.remove(); pics.previousElementSibling.remove();

@@ -1,6 +1,6 @@
 """Glowfin: swaps the old sea friend pictures on people's accounts for the new profile pictures (Ben 2026-12-23).
 
-The sea friends (8 animals in 8 colours) are gone; there are 56 new pictures, every one different. The TV and phone app
+The sea friends (8 animals in 8 colours) are gone; there are 100 new pictures, every one different. The TV and phone app
 shows a picked one's new picture by itself, but the copy saved on the person's Jellyfin account (what the browser, a new
 TV and Jellyfin's own apps show) is still the sea friend, and one picked in the browser is only saved there. So Tower
 looks at every account's picture once: when it is one of the old sea friends, it is replaced by the new picture closest

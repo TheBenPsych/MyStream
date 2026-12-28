@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -96,6 +95,7 @@ import com.github.damontecres.wholphin.ui.theme.surfaceColors
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.CoverRowMotion
+import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.RemoteScroll
 import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
@@ -140,7 +140,14 @@ class TitleButton(
      * left · 132 h 41 m", which made Resume so long that the other buttons sat on the big picture (Ben 2026-12-26).
      */
     val noteUnder: Boolean = false,
-)
+    /** Shorter words for the same button, longest first, for when they don't all fit beside the picture (a TV) */
+    val shorter: List<String> = emptyList(),
+    /** What the quiet line says instead once the button only says the shortest of them ("S1 · E4 · The Long Crossing") */
+    val which: String? = null,
+) {
+    /** The words after [step] times shorter */
+    fun words(step: Int): String = if (step == 0) label else shorter.getOrNull(step - 1) ?: shorter.lastOrNull() ?: label
+}
 
 /** One tab: [content] is only drawn (and so only fetched) once you land on it */
 class TitleTab(
@@ -171,6 +178,8 @@ class TitleTabScope(
     val side: Dp,
     /** True for the fixed TV layout (tabs content sits in the bottom 40%), false on phones */
     val wide: Boolean,
+    /** How wide a row of covers has them: a little smaller where they stand lower on the page */
+    val cover: Dp = 120.dp,
 )
 
 /** What fills the picture area */
@@ -268,6 +277,8 @@ fun TitlePage(
     chips: List<String> = emptyList(),
     /** Details pages: asks Tower for a logo when there's none or it won't load (Ben 2026-11-24) */
     findLogo: (suspend () -> String?)? = null,
+    /** Movies, shows and episodes on a TV: the words at the top stand where Home's do, with their picture ([TitleTop]) */
+    top: TitleTop? = null,
 ) {
     val extras =
         remember(logoUrl, tagline, chips, findLogo) { TitleExtras(logoUrl, tagline, chips, findLogo) }
@@ -289,9 +300,27 @@ fun TitlePage(
             rows,
             story,
             scores,
+            top,
         )
     }
 }
+
+/** What a title's own page says at the top on a TV, in the same words and places as Home (Ben 2026-12-28) */
+class TitleTop(
+    /** The big thin sentence. Null = there is none (the name is the big one then), empty = still on its way. */
+    val line: String?,
+    val facts: String,
+    /** The big name, where it isn't the page's own title (an episode's page: the show, as on Home) */
+    val name: String? = null,
+    /** Something on the page the remote is on right now (an episode): the words are about that then */
+    val lit: @Composable () -> TitleLit? = { null },
+)
+
+class TitleLit(
+    val line: String?,
+    val facts: String,
+    val story: String?,
+)
 
 /** The logo art, tagline and picture/sound tags of the title page being shown */
 internal data class TitleExtras(
@@ -321,6 +350,7 @@ private fun TitlePageBody(
     rows: Boolean,
     story: String?,
     scores: List<StripPart>,
+    top: TitleTop?,
 ) {
     if (rows) {
         // Buttons that only open a tab (Episodes) aren't needed: the rows are right under the buttons
@@ -341,6 +371,7 @@ private fun TitlePageBody(
                 statusLine = statusLine,
                 big = big,
                 modifier = modifier,
+                top = top,
             )
         } else {
             PhoneRowsTitlePage(
@@ -1759,7 +1790,7 @@ fun TitlePosterRow(
                         val here = current != null && item.id == current.id
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
-                            DoorPoster(item = item, width = 120.dp, showName = false, onClick = {
+                            DoorPoster(item = item, width = scope.cover, showName = false, onClick = {
                                 if (!here) {
                                     TitleTrail.from(others, item)
                                     onClick(item)

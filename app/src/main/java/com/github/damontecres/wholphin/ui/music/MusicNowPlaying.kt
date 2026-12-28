@@ -871,7 +871,7 @@ internal fun LyricsColumn(
     LaunchedEffect(at, lines.size, picking) {
         if (lines.isNotEmpty() && !picking) listState.animateScrollToItem((at - 1).coerceAtLeast(0))
     }
-    androidx.compose.foundation.lazy.LazyColumn(
+    com.github.damontecres.wholphin.ui.util.LazyColumn(
         state = listState,
         userScrollEnabled = onJump != null && !isTv,
         verticalArrangement = Arrangement.spacedBy(12.dp),

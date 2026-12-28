@@ -569,8 +569,20 @@ class UpdateChecker
             }
             try {
                 context.cacheDir?.listFiles()?.forEach { f ->
-                    // Coil's folder was emptied above through Coil itself, so it isn't pulled out from under it
-                    if (f.name != "coil3_image_cache") f.deleteRecursively()
+                    when (f.name) {
+                        // Coil's folder was emptied above through Coil itself, so it isn't pulled out from under it
+                        "coil3_image_cache" -> {}
+
+                        // Ben 2026-12-28: Listen was blank for a while after every update, because its saved page
+                        // went too. It's a few hundred KB at most, so it stays.
+                        DiskCache.FOLDER -> {
+                            f.listFiles()?.forEach { if (!it.name.startsWith(DiskCache.MUSIC_PAGE)) it.deleteRecursively() }
+                        }
+
+                        else -> {
+                            f.deleteRecursively()
+                        }
+                    }
                 }
             } catch (ex: Exception) {
                 Timber.w(ex, "Couldn't clear the cache folder")
