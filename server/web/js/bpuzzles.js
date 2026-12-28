@@ -498,7 +498,7 @@
   };
 
   // What Quiz night, Closest wins and Name that intro use too (js/bquiz.js)
-  B.puz = { PUZ, titles, tip, notEnough, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME };
+  B.puz = { PUZ, titles, tip, notEnough, failed, head, points, choice, choices, reveal, runPick, poster, table, ask, winners, guessRounds, timers, otherNames, fresh, saw, shuffle, pickN, timeLine, YEAR_IN_NAME };
 
   B.bgPuzzle = async (ctx) => {
     const fn = PUZ[ctx.game.key];
