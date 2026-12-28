@@ -4364,10 +4364,10 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
   .ghome.grow #doorTop .art.on { transition-duration: var(--t-light); }
   html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body:has(.ghome, .tp-light) #glassWash { display: none; }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .dt-name { width: var(--opsay); }
-  html:not(.kids):not(.touch) .ghome .dt-name .t { font-size: max(28px, calc(var(--u) * 34)); font-weight: 400; line-height: 1.12; -webkit-line-clamp: 2; }
+  html:not(.kids):not(.touch) .ghome .dt-name .t { font-size: max(28px, calc(var(--u) * 34)); font-weight: 600; line-height: 1.12; -webkit-line-clamp: 2; }
   html:not(.kids):not(.touch) .ghome .dt-name .t.long { font-size: max(24px, calc(var(--u) * 28)); -webkit-line-clamp: 2; }
   .ghome .door-top .info { gap: calc(var(--u) * 5); }
-  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .ov { max-width: min(560px, calc(var(--u) * 340)); font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; -webkit-line-clamp: 3; }
+  html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .info .ov, html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .info:has(.t.long) .ov { max-width: min(560px, calc(var(--u) * 340)); font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; -webkit-line-clamp: 3; }
 }
 /* Music from scratch (Ben 2026-12-27): the song playing runs along the bottom of every page, edge to edge */
 .mbar:not(.bk-mbar) { left: 0; right: 0; bottom: 0; height: 72px; flex-wrap: nowrap; gap: 20px; padding: 0 var(--gutter); background: color-mix(in srgb, var(--tray) 72%, #000); border: 0; border-radius: 0; box-shadow: none; }
@@ -4678,6 +4678,13 @@ html .letters button.on { color: var(--aqua) !important; }
 .facts .fact-go:focus-visible { background: #fff; color: #000; outline: 0; }
 @media (hover: hover) { .facts .fact-go:hover { text-decoration-color: currentColor; } }
 @media (hover: none) { .facts .fact-go { padding: 8px 0; } }
+/* A title's Details at computer size: a plain list, the name on the left and its answer beside it, as on the TV */
+@media (min-width: 761px) {
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts { display: block; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts div { position: relative; padding: 5px 0 5px 128px; background: none; border-radius: 0; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts b:first-child { position: absolute; left: 0; top: 5px; width: 116px; margin: 0; font-size: inherit; font-weight: 400; }
+  html:not(.kids):not(.touch) .tp-calm .tp-ovr .facts .fact-go { margin: 0 14px 0 0; padding: 0; }
+}
 
 /* ---------- Light Trails (Ben 2026-12-26): Live TV on wide windows is the guide itself ---------- */
 /* The words along the top are its pages, the times stay under them, one slim line for each channel, and a strip along

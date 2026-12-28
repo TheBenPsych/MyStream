@@ -263,10 +263,60 @@ async function trip(browser, vp, size, isPhone) {
   await ctx.close();
 }
 
+// TRIPS=web: only the computer browser, set up as it is at home, where pictures come from another address than the
+// page (everyday trips have one address, so anything that reads a picture's colors always works there). It rests the
+// mouse on covers and opens the pages the TV robot opens, to put the two side by side.
+async function likeTheTv(browser) {
+  const vp = "computer", size = { width: 1366, height: 768 };
+  const ctx = await browser.newContext({ viewport: size });
+  const direct = process.env.JF_DIRECT || "https://demo.jellyfin.org/stable/";
+  await ctx.addInitScript((d) => sessionStorage.setItem("gf-jf-direct", d), direct);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => problem(vp, "javascript error", String(e).slice(0, 300)));
+  if (!(await signIn(page))) { problem(vp, "robot", "could not sign in"); return; }
+  const go = async (hash) => { await page.mouse.move(size.width - 4, size.height - 4); await page.goto(BASE + hash); await settle(page, 12000); await page.waitForTimeout(2500); };
+  // The colors of the lines under the picture, from the page itself
+  const lines = () => page.evaluate(() => { const top = document.querySelector("#doorTop"); return top ? getComputedStyle(top).getPropertyValue("--hl0").trim() : ""; });
+  for (const d of ["home", "movies", "shows", "anime", "music", "books", "requests", "games", "live", "search"]) {
+    await go("#/" + d);
+    await step(page, vp, `${d}-loaded`, false, { lines: await lines() });
+    const seen = [];
+    for (const n of [1, 2]) {
+      const card = page.locator("#page .poster:visible, #page .wide:visible, #page .mcard:visible").nth(n);
+      if (!(await card.count())) break;
+      await card.hover({ timeout: 4000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+      seen.push(await lines());
+      await step(page, vp, `${d}-hover-${n}`, false, { lines: seen[seen.length - 1] });
+    }
+    for (let i = 1; i <= 2; i++) { await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(1500); await step(page, vp, `${d}-down-${i}`, false); }
+  }
+  for (const d of ["movies", "shows"]) {
+    await go(`#/grid/${d}?anime=hide&title=All%20${d}`);
+    await step(page, vp, `${d}-all`, false);
+    const cards = page.locator("#page .poster:visible"), many = await cards.count(), card = cards.nth(Math.min(2, many - 1));
+    if (many) {
+      await card.hover().catch(() => {}); await page.waitForTimeout(1500);
+      await step(page, vp, `${d}-all-hover`, false);
+      await card.click().catch(() => {}); await settle(page, 12000); await page.waitForTimeout(2500);
+      await step(page, vp, `${d}-opened`, false);
+      for (let i = 1; i <= 3; i++) { await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(1500); await step(page, vp, `${d}-title-down-${i}`, false); }
+    }
+  }
+  await go("#/settings"); await step(page, vp, "settings-loaded", false);
+  await ctx.close();
+}
+
 module.exports = { look, settle, signIn };
 
 if (require.main === module) (async () => {
   const browser = await chromium.launch();
+  if (process.env.TRIPS === "web") {
+    await likeTheTv(browser).catch((e) => problem("computer", "robot crashed", String(e).slice(0, 500)));
+    await browser.close();
+    save();
+    return;
+  }
   try {
     await trip(browser, "computer", { width: 1366, height: 768 }, false);
   } catch (e) { problem("computer", "robot crashed", String(e).slice(0, 500)); }

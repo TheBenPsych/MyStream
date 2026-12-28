@@ -469,7 +469,15 @@ const rowsAsTheyCome = (nav, list) => {
       if (held) { const moved = held.getBoundingClientRect().top - before; if (Math.abs(moved) > 1) window.scrollBy(0, moved); }
     }
     wire();
-  }))).then(() => { if (here()) { begin(); giveUp = true; wire(); } });
+  }))).then(() => {
+    if (!here()) return;
+    begin(); giveUp = true; wire();
+    // Not one row (no anime yet, say): the page says so, as on the TV, instead of looking like it's still loading
+    const page = box.closest(".ghome"), name = { movies: "Movies", shows: "Shows", anime: "Anime" }[location.hash.slice(2).split("?")[0]];
+    if (!page || !name || has.some(Boolean)) return;
+    $("#doorTop").hidden = true;
+    box.innerHTML = B.emptyPage("film", `Nothing in ${name} yet`, "Once Tower has some, they show up here.", '<button class="btn white" onclick="B.cache = {}; B.render()">Try again</button><a class="btn" href="#/home">Go to Home</a>');
+  });
 };
 B.rowsAsTheyCome = rowsAsTheyCome;
 

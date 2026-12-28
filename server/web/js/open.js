@@ -69,7 +69,7 @@
     const season = t.seasons.find((s) => s.Id === t.season), count = t.seasons.filter((s) => s.IndexNumber !== 0).length;
     const name = season ? (season.IndexNumber === 0 ? "Specials" : season.Name) : "";
     const tiles = t.episodes.map((e) => {
-      const ud = e.UserData || {}, src = B.thumb(e, 420), pct = ud.PlayedPercentage && !ud.Played ? Math.min(100, ud.PlayedPercentage) : 0;
+      const ud = e.UserData || {}, src = B.thumb(e, 420), pct = B.partSeen(ud);
       const soon = e.LocationType === "Virtual";
       const no = e.ParentIndexNumber === 0 || e.IndexNumber == null ? "" : `E${e.IndexNumber} · `;
       return `<${soon ? "span" : "a"} class="opep${t.play && e.Id === t.play.Id ? " on" : ""}${soon ? " soon" : ""}"${soon ? "" : ` href="#/play/${esc(e.Id)}?resume=1"`} data-ep="${esc(e.Id)}" title="${esc(e.Name || "")}">
