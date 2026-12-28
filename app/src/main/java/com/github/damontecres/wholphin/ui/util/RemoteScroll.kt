@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.rememberScrollState
@@ -22,9 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -62,7 +61,7 @@ class RemoteScroll internal constructor(
     private val scope: CoroutineScope,
     /** Nothing above it to go to (a panel), so Up stops at the top */
     private val closedTop: Boolean,
-    /** Only words inside a bigger page: the arrows can go in from above and out again at the end */
+    /** Only words, inside a bigger page: the whole box takes the remote, and lets go of it at either end */
     internal val wordsOnly: Boolean,
 ) {
     internal val body = FocusRequester()
@@ -81,10 +80,7 @@ class RemoteScroll internal constructor(
     /** The arrows moved the remote, so the page follows a step at a time */
     private var byArrow = false
     private var stayedInside = false
-
-    /** The floor under the last line can be found only while Down is looking for the next thing to press */
-    internal var floorOpen = false
-        private set
+    private var wentUp = false
 
     private val view get() = scroll.viewportSize
     private val now get() = goal ?: scroll.value
@@ -117,11 +113,29 @@ class RemoteScroll internal constructor(
         go(towards(rect, if (steps) step() else Int.MAX_VALUE))
     }
 
-    /** Keeps the remote inside while there are still words that way */
-    internal fun keepsInside(direction: FocusDirection): Boolean {
-        val keep = (direction == FocusDirection.Down && now < end) || (direction == FocusDirection.Up && now > 0)
-        if (keep) stayedInside = true
-        return keep
+    /**
+     * The remote is about to leave. It stays while there are still words that way, and Down never leaves: once the
+     * first line has scrolled off the top, the rest of the page counts as "below" it. Up goes to [up] (the tab line) by
+     * name, because Android's own guess can prefer a button above that.
+     */
+    internal fun FocusEnterExitScope.leaving(up: FocusRequester?) {
+        when (requestedFocusDirection) {
+            FocusDirection.Down -> {
+                stayedInside = true
+                cancelFocusChange()
+            }
+
+            FocusDirection.Up -> {
+                if (now > 0) {
+                    stayedInside = true
+                    cancelFocusChange()
+                } else if (up != null) {
+                    wentUp = up.takeFocus()
+                }
+            }
+
+            else -> {}
+        }
     }
 
     internal fun press(
@@ -129,6 +143,8 @@ class RemoteScroll internal constructor(
         focus: FocusManager,
     ): Boolean {
         val down = direction == FocusDirection.Down
+        val onward = if (down) now + step() else now - step()
+        if (wordsOnly) return go(onward)
         // The lit thing is still further on: keep going towards it
         lit?.invoke()?.let {
             val next = towards(it, step())
@@ -136,20 +152,13 @@ class RemoteScroll internal constructor(
         }
         if (closedTop && !down && topOpen && now == 0) return true
         stayedInside = false
+        wentUp = false
         byArrow = true
-        floorOpen = down && !wordsOnly
         val moved = focus.moveFocus(direction)
-        floorOpen = false
-        if (moved && !stayedInside) return true
+        if (wentUp || (moved && !stayedInside)) return true
         byArrow = false
-        val scrolled = go(if (down) now + step() else now - step())
         // Down at the very end stays where it is
-        return scrolled || (down && !wordsOnly)
-    }
-
-    /** Down found nothing more to press */
-    internal fun hitFloor() {
-        stayedInside = true
+        return go(onward) || down
     }
 
     private fun step() = (view * STEP).roundToInt().coerceAtLeast(1)
@@ -243,6 +252,8 @@ fun RemoteScrollColumn(
     state: RemoteScroll,
     modifier: Modifier = Modifier,
     spacing: Dp = 0.dp,
+    /** Where Up goes from the first line, like the tab line this is under */
+    up: FocusRequester? = null,
     content: @Composable () -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -266,9 +277,13 @@ fun RemoteScrollColumn(
                         event.key == Key.DirectionUp -> state.press(FocusDirection.Up, focus)
                         else -> false
                     }
-                }.focusProperties { onExit = { if (state.keepsInside(requestedFocusDirection)) cancelFocusChange() } }
-                .focusGroup()
-                .focusRequester(state.body)
+                }.then(
+                    if (state.wordsOnly) {
+                        Modifier.focusable()
+                    } else {
+                        Modifier.focusProperties { onExit = { with(state) { leaving(up) } } }.focusGroup()
+                    },
+                ).focusRequester(state.body)
                 .verticalScroll(state.scroll)
                 .bringIntoViewResponder(responder),
         ) {
@@ -278,25 +293,11 @@ fun RemoteScrollColumn(
                     .height(1.dp)
                     .focusRequester(state.top)
                     .onFocusChanged { if (!it.isFocused) state.topOpen = false }
-                    .focusProperties { canFocus = state.topOpen || state.wordsOnly }
+                    .focusProperties { canFocus = state.topOpen }
                     .focusable(),
             )
             CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing), modifier = Modifier.fillMaxWidth()) { content() }
-            }
-            // The floor: when a search for something further down finds nothing at all, Android starts over at the
-            // first button of the page. This is always there to be found last, and never takes the remote.
-            Box(
-                Modifier
-                    .align(Alignment.End)
-                    .focusProperties {
-                        onEnter = {
-                            state.hitFloor()
-                            cancelFocusChange()
-                        }
-                    }.focusGroup(),
-            ) {
-                Box(Modifier.size(1.dp).focusProperties { canFocus = state.floorOpen }.focusable())
             }
         }
     }

@@ -562,6 +562,7 @@ private fun WideTitlePage(
                         RemoteScrollColumn(
                             state = words,
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (!it.hasFocus) words.toTop() },
+                            up = tabFocus,
                         ) {
                             section?.content?.invoke(TitleTabScope(side = side, wide = true))
                         }

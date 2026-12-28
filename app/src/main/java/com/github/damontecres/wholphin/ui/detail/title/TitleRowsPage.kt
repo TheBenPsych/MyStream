@@ -457,7 +457,7 @@ internal fun WideRowsTitlePage(
                         if (wordsTab) {
                             // About is mostly words (Ben 2026-12-27): Down and Up scroll through all of them
                             LaunchedEffect(onTop) { if (onTop) words.toTop() }
-                            RemoteScrollColumn(state = words, modifier = Modifier.fillMaxSize()) {
+                            RemoteScrollColumn(state = words, modifier = Modifier.fillMaxSize(), up = selectedTab) {
                                 Column(Modifier.padding(top = lift, bottom = 24.dp)) { section.content(scope) }
                             }
                         } else if (section.scrolls) {
