@@ -817,19 +817,15 @@ fun MusicCollectionPage(
     }
     val coverOf = state.item
     if (changingCover && coverOf != null) {
-        val context = androidx.compose.ui.platform.LocalContext.current
         ChangeCoverPanel(
             playlistId = coverOf.id,
             name = state.title,
             music = viewModel.benflixMusic,
             onDismiss = { changingCover = false },
             onFailed = {
-                android.widget.Toast
-                    .makeText(
-                        context,
-                        "Couldn't save the cover. Tower may be busy, try again in a minute.",
-                        android.widget.Toast.LENGTH_LONG,
-                    ).show()
+                com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                    "Couldn't save the cover. Tower may be busy, try again in a minute.",
+                )
             },
         )
     }

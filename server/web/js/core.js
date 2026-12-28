@@ -532,6 +532,7 @@ function lostDraw() {
     d.innerHTML = `<span class="dot warn"></span><span class="lw"><b>Can't reach Tower</b> It may be restarting. Glowfin keeps trying by itself.</span><button type="button" class="btn small">Try now</button>`;
     d.querySelector("button").onclick = (e) => B.busy(e.currentTarget, lostCheck);
     document.body.appendChild(d);
+    B.keepClear(d, "bottom", true);
   }
   B.lostPage();
 }
@@ -1010,6 +1011,7 @@ const keptPill = () => {
     document.body.appendChild(pill);
   }
   pill.innerHTML = `${I("pip")}<span>Back to the video</span>`;
+  B.keepClear(pill, "bottom", true);
 };
 B.keepPage = (hash, hooks) => {
   if (B.kept) B.dropKept();
@@ -1385,12 +1387,74 @@ B.videoKeys = (v, about) => {
   set("nexttrack", about.next || null);
   set("previoustrack", about.prev || null);
 };
-// Notices (Redesign 2, approved three levels): quick "done" words are one white pill at the bottom for 3 seconds
+// Notes never sit on a button (Ben 2026-12-28: the Dislike note covered the music bar). Before a note shows, it looks at
+// what can be pressed where it would sit and takes the nearest free spot: upward from the bottom, or downward from the
+// top. The bars that stay put (music, player, phone tabs) are never covered; if a page is all buttons, it covers the fewest.
+const PRESSABLE = "button, input, select, textarea, summary, [role=button], [role=slider], a.btn, a.circle, a.chip, .player .bar, .mbar-wave, .np-line";
+const DOCKED = ".mbar, .bbar, .tp .tp-bar, .osk, .player .controls, #banner, .player .topline, #lost, .kept-pill, .modal, .side";
+const NOTES = "#toast, .corner, #lost, .kept-pill, .lt-remind";
+const seen = (n) => !n.checkVisibility || n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+const buttonsBeside = (el, box, dockedOnly) => {
+  const found = [], add = (r, weight) => { if (r.width && r.height && r.right > box.left && r.left < box.right && r.bottom > 0 && r.top < innerHeight) found.push({ top: r.top, bottom: r.bottom, weight }); };
+  const mine = (n) => n === el || el.contains(n) || (n.closest(NOTES) && !n.closest("#lost, .kept-pill, .lt-remind"));
+  $$(DOCKED).forEach((n) => { if (!mine(n) && seen(n)) add(n.getBoundingClientRect(), 100); });
+  if (dockedOnly) return found;
+  // A button under a pop-up or a full page can't be pressed anyway, so only what is really on top counts
+  document.documentElement.classList.add("placing");
+  $$(PRESSABLE).forEach((n) => {
+    const r = n.getBoundingClientRect();
+    if (r.height > 120 || r.bottom <= 0 || r.top >= innerHeight || r.right <= box.left || r.left >= box.right || mine(n) || !seen(n)) return; // taller = a cover, not a button
+    const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, (r.left + r.right) / 2)), Math.min(innerHeight - 1, Math.max(0, (r.top + r.bottom) / 2)));
+    if (top && (n.contains(top) || top.contains(n))) add(r, 1);
+  });
+  document.documentElement.classList.remove("placing");
+  return found;
+};
+B.placeNote = (el, from, dockedOnly) => {
+  const GAP = 10, up = from !== "top";
+  const now = el.getBoundingClientRect();
+  if (!now.height) return;
+  const list = buttonsBeside(el, now, dockedOnly);
+  const covers = (y) => list.reduce((sum, o) => sum + (y < o.bottom + GAP - 1 && y + now.height > o.top - GAP + 1 ? o.weight : 0), 0);
+  // Already up and in nobody's way: stay, so it doesn't hop about
+  if (dockedOnly && el.dataset.placed && !covers(now.top)) return;
+  el.style.top = el.style.bottom = "";
+  const home = el.getBoundingClientRect().top;
+  const spots = [home].concat(list.map((o) => (up ? o.top - GAP - now.height : o.bottom + GAP)))
+    .filter((y) => (up ? y <= home && y >= innerHeight * .2 : y >= home && y + now.height <= innerHeight * .8));
+  if (!spots.length) spots.push(home);
+  const best = spots.sort((a, b) => covers(a) - covers(b) || Math.abs(a - home) - Math.abs(b - home))[0];
+  el.dataset.placed = "1";
+  if (Math.abs(best - home) < 1) { el.style.top = el.style.bottom = ""; return; }
+  if (up) { el.style.top = "auto"; el.style.bottom = `${innerHeight - best - now.height}px`; } else { el.style.top = `${best}px`; }
+};
+// Keeps a note off the buttons for as long as it shows: a bar that comes up under it moves it, scrolling doesn't.
+// always: it stays up while you browse (Can't reach Tower, Back to the video), so only the bars count.
+B.keepClear = (el, from, always) => {
+  clearInterval(el._clear);
+  delete el.dataset.placed;
+  let at = location.hash;
+  B.placeNote(el, from, !!always);
+  el._clear = setInterval(() => {
+    if (!el.isConnected || el.classList.contains("hidden")) return clearInterval(el._clear);
+    const moved = at !== location.hash; at = location.hash;
+    B.placeNote(el, from, always || !moved);
+  }, 300);
+};
+// Notices (Redesign 2, approved three levels): quick "done" words are one quiet pill at the bottom for 3 seconds.
+// more: { sub: a second, quieter line, act: { label, key, run } } puts a button inside the note itself.
 let toastTimer;
-B.toast = (text, ms) => {
+B.toast = (text, ms, more) => {
   let t = $("#toast");
-  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
-  t.textContent = text; t.classList.remove("hidden");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  const { sub, act } = more || {};
+  t.classList.toggle("rich", !!(sub || act));
+  if (sub || act) {
+    t.innerHTML = `<span class="tw"><b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${act ? `<button type="button">${esc(act.label)}${act.key ? `<kbd>${esc(act.key)}</kbd>` : ""}</button>` : ""}`;
+    if (act) $("button", t).onclick = () => { t.classList.add("hidden"); act.run(); };
+  } else t.textContent = text;
+  t.classList.remove("hidden");
+  B.keepClear(t, "bottom");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms || 3000);
 };
 // Copy words for the person (Ben 2026-12-17: "Copy the fix list" did nothing). Tower is opened over plain http
@@ -1443,6 +1507,7 @@ const nextCorner = () => {
   else if (card.run) el.onclick = () => { done(); card.run(); }; // a card that does something when clicked (F2's Ask for it)
   else el.style.pointerEvents = "none"; // only telling you: clicks go to the page under it
   document.body.appendChild(el);
+  B.keepClear(el, "top");
   let gone = false;
   const done = () => { if (gone) return; gone = true; el.remove(); nextCorner(); };
   setTimeout(done, 7000);

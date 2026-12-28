@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.main
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -509,7 +508,8 @@ fun ServerStatusPage(
             onCopy = {
                 val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                 clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin setup command", TowerSetupCheck.COMMAND))
-                Toast.makeText(context, "Copied. Now paste it in Unraid's Terminal.", Toast.LENGTH_LONG).show()
+                com.github.damontecres.wholphin.ui.components.BenflixNotices
+                    .pill("Copied. Now paste it in Unraid's Terminal.")
             },
         )
     val checking = header == null || (tower == null && towerProblem == null)

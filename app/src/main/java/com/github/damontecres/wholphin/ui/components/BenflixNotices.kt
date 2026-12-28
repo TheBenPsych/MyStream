@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,17 +34,24 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -56,14 +64,18 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlin.math.roundToInt
 
 /**
  * Benflix notices (Redesign 2, section 3, approved nt-levels 2026-11-10). Every notice is one of three levels,
  * and each level always looks the same and sits in the same place:
  *  - Quiet: Home has no news list any more (Ben 2026-11-18), so nothing uses this level.
  *  - Tap on the shoulder: a small [Card] under the top bar on the right for 7 seconds, with a thin timer line.
- *    It never takes the remote's focus; pressing OK while it shows opens it (or just ignore it). One at a time,
+ *    It never takes the remote's focus; pressing OK while it shows opens it, until an arrow is pressed: then OK is
+ *    the page's again (Ben 2026-12-28). One at a time,
  *    oldest first. While something plays, only reminders and messages show.
  *  - Needs you: a side panel (bottom sheet on phones) that waits for Got it. Only messages from Ben, the 3-day
  *    update and Couldn't find it use it (they use [BasicDialog], which is the shared panel).
@@ -81,6 +93,8 @@ object BenflixNotices {
         val onOpen: (() -> Unit)? = null,
         /** The 7 seconds ran out without OK */
         val onTimeout: (() -> Unit)? = null,
+        /** OK opens it even after the remote moved: only for a card that asks for OK (the sleep timer) */
+        val alwaysOk: Boolean = false,
     )
 
     private val _cards = MutableStateFlow<List<Card>>(emptyList())
@@ -91,6 +105,27 @@ object BenflixNotices {
     /** The card on screen right now (OK opens it) */
     @Volatile
     internal var showing: Card? = null
+        set(value) {
+            if (field?.id != value?.id) {
+                shownAt = android.os.SystemClock.uptimeMillis()
+                okForPage.value = false
+            }
+            field = value
+        }
+
+    @Volatile
+    private var shownAt = 0L
+
+    /** OK belongs to the page again: the remote moved while the card was up (Ben 2026-12-28) */
+    internal val okForPage = mutableStateOf(false)
+
+    /**
+     * An arrow was pressed. Whoever moves the remote is on their way to a button, so from now on OK presses that button
+     * instead of opening the card.
+     */
+    fun remoteMoved() {
+        if (showing != null) okForPage.value = true
+    }
 
     /** Shows a corner card (once per [Card.id] while it's waiting) */
     fun card(card: Card) {
@@ -118,7 +153,14 @@ object BenflixNotices {
     }
 
     /** True when OK should go to the corner card instead of the page */
-    fun wantsOk(): Boolean = showing?.onOpen != null
+    fun wantsOk(): Boolean {
+        val card = showing?.takeIf { it.onOpen != null } ?: return false
+        if (card.alwaysOk) return true
+        // A card that came up just as OK went down wasn't what that press was for
+        return !okForPage.value && android.os.SystemClock.uptimeMillis() - shownAt > JUST_SHOWN_MS
+    }
+
+    private const val JUST_SHOWN_MS = 700L
 
     /** How tall the phone's bottom bar is right now (0 = no bar), so the pill sits above it and never on it */
     internal val bottomBarPx = mutableIntStateOf(0)
@@ -200,10 +242,51 @@ fun BoxScope.BenflixNoticeLayer(currentDestination: Destination?) {
                 .then(if (isTv) Modifier.padding(top = 76.dp, end = 32.dp) else Modifier.statusBarsPadding().padding(12.dp)),
     ) {
         val shown = remember(card?.id) { card } ?: return@AnimatedVisibility
-        CornerCard(shown, isTv)
+        ClearOfButtons(shown.id, up = false) { CornerCard(shown, isTv) }
     }
     Pill(Modifier.align(Alignment.BottomCenter))
 }
+
+/**
+ * Draws a note where it covers no button ([NoticeSpot]). It looks again a moment later and then now and then, because
+ * the page can change under it (the player's buttons come up, a new page opens), and only moves when it has to.
+ */
+@Composable
+private fun ClearOfButtons(
+    key: Any?,
+    up: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    var home by remember { mutableStateOf<Rect?>(null) }
+    var shift by remember { mutableIntStateOf(0) }
+    LaunchedEffect(key) {
+        val gap = with(density) { 10.dp.toPx() }
+        val tallest = with(density) { 96.dp.toPx() }
+        var first = true
+        while (true) {
+            val at = snapshotFlow { home }.filterNotNull().first()
+            val buttons = NoticeSpot.buttonsOn(view, tallest)
+            val now = at.translate(0f, shift.toFloat())
+            if (first || buttons.any { it.area.overlaps(now) }) {
+                shift = NoticeSpot.shift(at, buttons, view.height.toFloat(), gap, up).roundToInt()
+            }
+            delay(if (first) SECOND_LOOK_MS else LOOK_AGAIN_MS)
+            first = false
+        }
+    }
+    Box(
+        Modifier
+            .onGloballyPositioned { home = it.boundsInRoot() }
+            .semantics { isNote = true },
+    ) {
+        Box(Modifier.offset { IntOffset(0, shift) }) { content() }
+    }
+}
+
+private const val SECOND_LOOK_MS = 600L
+private const val LOOK_AGAIN_MS = 1_500L
 
 @Composable
 private fun CornerCard(
@@ -265,6 +348,7 @@ private fun CornerCard(
                 val hint =
                     when {
                         card.onOpen == null -> ""
+                        isTv && (card.alwaysOk || BenflixNotices.okForPage.value) -> ""
                         isTv -> " · OK to open"
                         else -> " · Tap to open"
                     }
@@ -313,27 +397,29 @@ private fun Pill(modifier: Modifier = Modifier) {
                 .then(if (bar > 0) Modifier.padding(bottom = barDp + 12.dp) else Modifier.navigationBarsPadding().padding(bottom = 32.dp))
                 .padding(horizontal = 16.dp),
     ) {
-        // Calm look (Ben 2026-12-02, S2): a quiet dark grey pill with soft words instead of a bright white one
-        val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
-        Text(
-            text = pill?.first.orEmpty(),
-            color = if (calm) CALM_PILL_TEXT else BenflixColors.Tray,
-            fontSize = BenflixType.body,
-            fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .widthIn(max = 560.dp)
-                    .background(
-                        if (calm) BenflixColors.Raised else BenflixColors.Text,
-                        if (calm) {
-                            androidx.compose.foundation.shape
-                                .RoundedCornerShape(percent = 50)
-                        } else {
-                            BenflixShapes.Pill
-                        },
-                    ).padding(horizontal = if (calm) 18.dp else 22.dp, vertical = if (calm) 9.dp else 11.dp),
-        )
+        ClearOfButtons(pill, up = true) {
+            // Calm look (Ben 2026-12-02, S2): a quiet dark grey pill with soft words instead of a bright white one
+            val calm = com.github.damontecres.wholphin.ui.theme.GlowfinTheme.calm
+            Text(
+                text = pill?.first.orEmpty(),
+                color = if (calm) CALM_PILL_TEXT else BenflixColors.Tray,
+                fontSize = BenflixType.body,
+                fontWeight = if (calm) FontWeight.Medium else FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .widthIn(max = 560.dp)
+                        .background(
+                            if (calm) BenflixColors.Raised else BenflixColors.Text,
+                            if (calm) {
+                                androidx.compose.foundation.shape
+                                    .RoundedCornerShape(percent = 50)
+                            } else {
+                                BenflixShapes.Pill
+                            },
+                        ).padding(horizontal = if (calm) 18.dp else 22.dp, vertical = if (calm) 9.dp else 11.dp),
+            )
+        }
     }
 }
 

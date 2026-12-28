@@ -313,7 +313,7 @@
     const at = M.index, key = s._key;
     M.undo = { song: s, key, at };
     setDisliked(s, true);
-    B.toast(`Skipped "${s.Name}". It won't play in your mixes or shuffles. Press Undo (or D) to bring it back.`, 8000);
+    B.toast(`Skipped ${s.Name}`, 8000, { sub: "It won't play in your mixes or shuffles", act: { label: "Undo", key: "D", run: () => M.undoDislike() } });
     clearTimeout(undoTimer);
     undoTimer = setTimeout(() => { M.undo = null; draw(); }, 8000);
     if (M.index + 1 < M.queue.length) M.next(true); else { audio.pause(); draw(); }

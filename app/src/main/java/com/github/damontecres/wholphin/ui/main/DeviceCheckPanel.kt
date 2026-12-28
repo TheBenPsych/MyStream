@@ -2,7 +2,6 @@ package com.github.damontecres.wholphin.ui.main
 
 import android.view.KeyEvent
 import android.view.SurfaceView
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -415,7 +414,8 @@ private fun ResultPart(
         val text = state.report.orEmpty()
         val clip = context.getSystemService(android.content.ClipboardManager::class.java)
         clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin device check", text))
-        Toast.makeText(context, "Copied. Paste it to Claude.", Toast.LENGTH_SHORT).show()
+        com.github.damontecres.wholphin.ui.components.BenflixNotices
+            .pill("Copied. Paste it to Claude.")
     }
     val saved =
         when {
@@ -505,7 +505,8 @@ private fun ReportText(
                         "Copy report for Claude" to {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                             clip?.setPrimaryClip(android.content.ClipData.newPlainText("Glowfin device check", text))
-                            Toast.makeText(context, "Copied. Paste it to Claude.", Toast.LENGTH_SHORT).show()
+                            com.github.damontecres.wholphin.ui.components.BenflixNotices
+                                .pill("Copied. Paste it to Claude.")
                         },
                     ),
             )

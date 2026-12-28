@@ -570,6 +570,7 @@ setInterval(() => {
   n.innerHTML = `<h3>${esc(due.p)} ${due.s > Date.now() ? "starts soon" : "just started"}</h3><p>On ${esc(due.n)} at ${esc(B.clock(new Date(due.s)))}</p><div class="acts"><a class="btn white" href="#/watch/${esc(due.c)}">Go to channel</a><button class="btn" data-x>Not now</button></div>`;
   n.onclick = (e) => { if (e.target.closest("[data-x],a")) n.remove(); };
   document.body.appendChild(n);
+  B.keepClear(n, "bottom", true);
 }, 5000);
 
 // The sleep timer: 30, 60 or 90 minutes. A card a minute before, so whoever is still awake can keep it on.
@@ -584,6 +585,7 @@ const sleepCheck = (changed) => {
   n.innerHTML = '<h3>Turning off in 1 minute</h3><p>The sleep timer is almost up.</p><div class="acts"><button class="btn white">Keep it on</button></div>';
   $("button", n).onclick = () => { tvSleep = null; n.remove(); changed(); };
   (document.fullscreenElement || document.body).appendChild(n);
+  B.keepClear(n, "bottom", true);
 };
 
 // ---------- watching a channel ----------

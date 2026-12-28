@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.playback
 
 import android.media.AudioManager
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -168,7 +167,11 @@ fun PlaybackDialog(
                     }
                     add(PanelLine.Heading("Something off?"))
                     // Benflix: these rows always show (greyed-out rows stay reachable and say why, ground rule 1)
-                    val turnOnFirst = { Toast.makeText(context, "Pick a subtitle above first, then try again.", Toast.LENGTH_LONG).show() }
+                    val turnOnFirst = {
+                        com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                            "Pick a subtitle above first, then try again.",
+                        )
+                    }
                     // Clean-up (Ben 2026-11-18): one Subtitle timing row; it asks whether Tower lines them up or you move them
                     add(
                         PanelLine.Row(
@@ -210,12 +213,14 @@ fun PlaybackDialog(
                             label = "Speed",
                             value = speedWords(settings.playbackSpeed),
                             note = if (settings.playbackSpeedEnabled) null else "Can't change while the sound goes to the soundbar",
-                            closes = false,
+                            closes = !settings.playbackSpeedEnabled,
                             onClick = {
                                 if (settings.playbackSpeedEnabled) {
                                     onClickPlaybackDialogType(PlaybackDialogType.PLAYBACK_SPEED)
                                 } else {
-                                    Toast.makeText(context, "Turn Surround to soundbar off to change the speed.", Toast.LENGTH_LONG).show()
+                                    com.github.damontecres.wholphin.ui.components.BenflixNotices.pill(
+                                        "Turn Surround to soundbar off to change the speed.",
+                                    )
                                 }
                             },
                         ),

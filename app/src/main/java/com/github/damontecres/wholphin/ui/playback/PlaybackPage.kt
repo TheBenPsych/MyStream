@@ -1063,6 +1063,8 @@ fun PlaybackPageContent(
         }
         com.github.damontecres.wholphin.ui.main.ChannelBanner(
             playing = channelPlaying,
+            // The player's own bar says the same, and its buttons were under this
+            hidden = controllerViewState.controlsVisible,
             playingItemId = state.currentPlayback?.item?.id ?: (destination as? Destination.Playback)?.itemId,
             modifier = Modifier.align(Alignment.BottomStart),
         )
@@ -1197,11 +1199,14 @@ fun PlaybackPageContent(
             tip = BenflixTipId.SKIP_INTRO,
             show = showSegment && state.currentSegment?.segment?.type == MediaSegmentType.INTRO,
             alignment = Alignment.BottomStart,
+            // A phone is too narrow for both: the tip sits above the Skip button instead of on it
+            modifier = if (isTv) Modifier else Modifier.padding(bottom = 88.dp),
         )
 
         // Benflix: a heads-up when there's a scene after the credits
         AnimatedVisibility(
-            visible = state.afterCreditsScene,
+            // Not over the player's own buttons and clock
+            visible = state.afterCreditsScene && !controllerViewState.controlsVisible,
             enter = fadeIn(BenflixMotion.enter()),
             exit = fadeOut(BenflixMotion.exit()),
             modifier =

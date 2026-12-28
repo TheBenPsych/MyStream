@@ -183,7 +183,20 @@ html.calm #intro .logo { transition: opacity var(--t-slow) ease; }
 .opt:hover { background: var(--pg4); }
 .opt.on { box-shadow: inset 0 0 0 2px var(--ink); }
 .opt small { margin-left: auto; color: var(--ink3); font-weight: 500; }
-#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 120; background: var(--ink); color: var(--dark); padding: 11px 22px; border-radius: var(--r-pill); font-weight: 700; text-align: center; max-width: calc(100% - 32px); box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+/* The app's quiet dark pill (Ben 2026-12-28: "make this popup better and not get in the way"). core.js B.placeNote picks a
+   spot with no buttons under it; the words let clicks through to the page, only the note's own button takes them */
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 120; background: var(--pg4); color: var(--ink); padding: 10px 20px; border-radius: var(--r-p); font-size: var(--fs-3); font-weight: 500; text-align: center; box-shadow: inset 0 0 0 1px var(--line), 0 8px 30px rgba(0,0,0,.5); pointer-events: none; animation: fadein .15s; }
+#toast.rich { display: flex; align-items: center; gap: 20px; padding: 10px 10px 10px 20px; text-align: left; }
+#toast .tw { min-width: 0; }
+#toast .tw b, #toast .tw small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#toast .tw b { font-weight: 600; }
+#toast .tw small { margin-top: 2px; font-size: var(--fs-2); color: var(--ink2); }
+#toast button { flex: none; pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--dark); font: inherit; font-weight: 600; cursor: pointer; }
+#toast button:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+#toast kbd { font: inherit; font-size: var(--fs-1); padding: 1px 6px; border-radius: var(--r-s); background: rgba(0,0,0,.12); }
+html.touch #toast kbd { display: none; }
+@media (max-width: 700px) { #toast .tw small { white-space: normal; } }
+html.placing :is(#toast, .corner), html.placing #toast button { pointer-events: none !important; }
 /* Notices: the 7-second corner card (top right, under the top bar) and the Needs-you centre card */
 .corner { position: fixed; z-index: 110; right: 28px; top: calc(var(--bar) + 10px); width: min(400px, calc(100vw - 32px)); background: var(--pg2); border: 1px solid var(--line); border-radius: var(--r-p); overflow: hidden; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 12px 14px 15px; cursor: default; animation: cornerin .18s ease; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .corner { cursor: pointer; }
