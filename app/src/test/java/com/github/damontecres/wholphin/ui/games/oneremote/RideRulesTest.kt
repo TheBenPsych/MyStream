@@ -6,7 +6,7 @@ import org.junit.Test
 import kotlin.random.Random
 
 class RideRulesTest {
-    private val rides = List(2000) { RideGame(Random(it)) }
+    private val rides = List(2500) { RideGame(Random(it), Building.entries[it % Building.entries.size]) }
 
     @Test
     fun `every ride has 15 people and every floor comes once`() {
@@ -78,6 +78,19 @@ class RideRulesTest {
                     assertTrue(walker.path.filter { it.depth > 1f }.all { it.lane * stop.hall.side < 0f })
                 }
             }
+        }
+    }
+
+    @Test
+    fun `every building has hallways and people of its own`() {
+        assertEquals(Hall.entries, Building.entries.flatMap { it.halls })
+        assertEquals(Tenant.entries.filter { it > Tenant.SINGER }, Building.entries.flatMap { it.staff })
+        rides.groupBy { it.building }.forEach { (building, there) ->
+            val stops = there.flatMap { it.stops }
+            assertEquals(building.halls.toSet(), stops.map { it.hall }.toSet())
+            val people = stops.flatMap { it.walkers }.map { it.who }
+            assertEquals(Tenant.entries.filter { it <= Tenant.SINGER || it in building.staff }.toSet(), people.toSet())
+            if (building.staff.isNotEmpty()) assertTrue(people.count { it in building.staff } > people.size / 2)
         }
     }
 

@@ -4,9 +4,18 @@
 (() => {
   // ======================================================= rules (the app's RideRules.kt: change both)
   const TOP = 50, OUT = 0.5, DOOR = 1.74, SHUT = 0.45, PEOPLE = 15, STOPS = 15;
-  const PACE = { super: 1, nurse: 0.85, hood: 0.7, old: 1.3, welder: 1.1, singer: 0.95 }, TENANTS = Object.keys(PACE); // how long the hallway takes them
+  const PACE = { super: 1, nurse: 0.85, hood: 0.7, old: 1.3, welder: 1.1, singer: 0.95, surgeon: 1, patient: 1.25, orderly: 0.9, bellhop: 0.85, widow: 1.2, pianist: 1, cook: 1.1, janitor: 1.15, coach: 0.7, diver: 1.3, captain: 1.05, stoker: 0.95 }, RESIDENTS = Object.keys(PACE).slice(0, 6); // how long the hallway takes them
   // What a floor looks like, what is broken there and on which side
-  const HALLS = { amber: [], red: [], green: [], blue: [], flooded: [], burnt: [], ceiling_amber: ["ceiling", 0], ceiling_blue: ["ceiling", 0], door_red: ["door", -1], door_green: ["door", 1], floor_amber: ["floor", -1], floor_green: ["floor", 1] };
+  const HALLS = { amber: [], red: [], green: [], blue: [], flooded: [], burnt: [], ceiling_amber: ["ceiling", 0], ceiling_blue: ["ceiling", 0], door_red: ["door", -1], door_green: ["door", 1], floor_amber: ["floor", -1], floor_green: ["floor", 1],
+    hospital_ward: [], hospital_night: [], hospital_alarm: [], hospital_old: [], hospital_ceiling: ["ceiling", 0], hospital_door: ["door", 1], hospital_floor: ["floor", -1], hospital_flooded: [],
+    hotel_red: [], hotel_blue: [], hotel_green: [], hotel_alarm: [], hotel_ceiling: ["ceiling", 0], hotel_door: ["door", -1], hotel_floor: ["floor", 1], hotel_burnt: [],
+    school_hall: [], school_night: [], school_gym: [], school_lab: [], school_ceiling: ["ceiling", 0], school_door: ["door", 1], school_floor: ["floor", -1], school_burnt: [],
+    ship_deck: [], ship_night: [], ship_alarm: [], ship_engine: [], ship_ceiling: ["ceiling", 0], ship_door: ["door", -1], ship_floor: ["floor", 1], ship_sinking: [] };
+  /** Where the elevator is: its hallways, and who works there. The people from the apartments turn up everywhere. */
+  const BUILDINGS = Object.fromEntries([["apartments", "The apartments"], ["hospital", "The hospital", "surgeon", "patient", "orderly"], ["hotel", "The hotel", "bellhop", "widow", "pianist"], ["school", "The school", "cook", "janitor", "coach"], ["ship", "The ship", "diver", "captain", "stoker"]]
+    .map(([n, title, ...staff]) => [n, { title, staff, halls: Object.keys(HALLS).filter((h) => (staff.length ? h.startsWith(`${n}_`) : !/^(hospital|hotel|school|ship)_/.test(h))) }]));
+  /** Whoever could be on a floor, in a new order each time. The ones who work here come first more often. */
+  const castOf = (building) => [...RESIDENTS, ...building.staff].map((w) => [Math.random() - (building.staff.includes(w) ? 0.4 : 0), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const between = (a, b) => a + Math.random() * (b - a), dice = (n) => Math.floor(Math.random() * n);
   const shuffled = (list) => { const l = list.slice(); for (let i = l.length - 1; i > 0; i--) { const j = dice(i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const HUMAN = [[0, "human"]];
@@ -53,9 +62,9 @@
   const turning = (from, into) => (into === "full" ? [[0, "human"], [from, "face"], [from + 0.4, "full"]] : [[0, "human"], [from, into]]);
 
   /** Everybody human gets in before anything else does, and a monster shows itself in time to shut the doors */
-  const walkers = (people, hard, first, hall) => {
+  const walkers = (people, hard, first, hall, building) => {
     const [broken, bad] = HALLS[hall];
-    const cast = shuffled(TENANTS), walk = 4.6 - 1.4 * hard, think = 1.25 - 0.4 * hard, pace = (who) => walk * PACE[who] * between(0.85, 1.15), out = [];
+    const cast = castOf(building), walk = 4.6 - 1.4 * hard, think = 1.25 - 0.4 * hard, pace = (who) => walk * PACE[who] * between(0.85, 1.15), out = [];
     let last = 0, chased = false;
     for (let i = 0; i < people; i++) {
       const start = i === 0 ? between(0.2, 0.9) : between(0.1, 0.6), how = first ? 0 : dice(10), next = last + between(0.55, 1.1), who = cast.shift();
@@ -80,20 +89,20 @@
     else out.push(hallway(who, 0.1, Math.max(last + space, pace(who)), [[0, turned]]));
     return around(out, broken, bad);
   };
-  const plan = (count) => {
+  const plan = (count, building) => {
     const busy = Math.min(13, count - 3), people = new Array(count).fill(0), order = shuffled([...Array(count - 1)].map((_, i) => i + 1)).slice(0, busy - 1);
     people[0] = 1; order.forEach((i) => { people[i] = 1; });
     shuffled(order).slice(0, PEOPLE - busy).forEach((i) => { people[i]++; });
     const floors = shuffled([...Array(TOP - 2)].map((_, i) => i + 2)).slice(0, count - 1).sort((a, b) => b - a);
     // Every look comes by before one comes back, and never twice in a row
-    const halls = ["amber"];
-    while (halls.length < count) { const round = shuffled(Object.keys(HALLS)); halls.push(...(round[0] === halls[halls.length - 1] ? round.slice(1) : round)); }
-    return people.map((n, i) => ({ floor: i ? floors[i - 1] : TOP, hall: halls[i], people: n, walkers: walkers(n, i / (count - 1), i === 0, halls[i]) }));
+    const halls = [building.halls[0]];
+    while (halls.length < count) { const round = shuffled(building.halls); halls.push(...(round[0] === halls[halls.length - 1] ? round.slice(1) : round)); }
+    return people.map((n, i) => ({ floor: i ? floors[i - 1] : TOP, hall: halls[i], people: n, walkers: walkers(n, i / (count - 1), i === 0, halls[i], building) }));
   };
 
   /** One player rides from floor 50 to the lobby. One monster inside ends it. */
   class Ride {
-    constructor() { this.stops = plan(STOPS); this.number = 0; this.step = "riding"; this.time = 0; this.shutAt = null; this.saved = 0; this.aboard = 0; this.left = 0; this.monster = null; }
+    constructor(building) { this.building = building || "apartments"; this.stops = plan(STOPS, BUILDINGS[this.building]); this.number = 0; this.step = "riding"; this.time = 0; this.shutAt = null; this.saved = 0; this.aboard = 0; this.left = 0; this.monster = null; }
     get stop() { return this.stops[this.number]; }
     get last() { return this.number === this.stops.length - 1; }
     get doors() { return this.shutAt === null ? 0 : Math.min(1, Math.max(0, 1 - (this.shutAt - this.time) / SHUT)); }
@@ -115,7 +124,7 @@
 
   // ======================================================= pictures
 
-  const src = (n) => `web/img/games/art_lift_${n}.webp`, kept = {};
+  const src = (n) => `web/img/ride/${n}.webp`, kept = {};
   const picture = (n) => { if (!kept[n]) { const i = kept[n] = new Image(); i.src = src(n); } return kept[n]; };
   const ready = (names) => Promise.all(names.map((n) => { const i = picture(n); return i.decode ? i.decode().catch(() => {}) : null; }));
   /** Every picture is a strip of frames: standing, one foot up, the other foot up, and then the turning. Around the
@@ -124,7 +133,7 @@
   const STEPS = [1, 0, 2, 0], TURN = 0.1; // the walk, and seconds for each frame of the turning
   /** Which frame of the strip shows after so many seconds of walking, and since it began to look like this */
   const frameAt = (look, walked, turned, fast) => (turned !== null && turned < BOX[look][4] * TURN ? 3 + Math.floor(turned / TURN) : STEPS[Math.floor(walked * (fast ? 9 : 6)) % 4]);
-  const CALLED = { super: "the super", nurse: "the night nurse", hood: "the kid in 4B", old: "Mrs. Petrak", welder: "the welder", singer: "the singer" };
+  const CALLED = { super: "the super", nurse: "the night nurse", hood: "the kid in 4B", old: "Mrs. Petrak", welder: "the welder", singer: "the singer", surgeon: "the surgeon", patient: "the patient", orderly: "the orderly", bellhop: "the bellhop", widow: "the widow", pianist: "the piano player", cook: "the lunch lady", janitor: "the janitor", coach: "the coach", diver: "the diver", captain: "the captain", stoker: "the stoker" };
 
   /** From one floor to the next on the picture: the hallway, and what is between two floors */
   const SLAB = 100, STOREY = 540 + SLAB;
@@ -230,17 +239,28 @@
   .rd-say{position:absolute;left:24%;right:24%;bottom:7%;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;z-index:1}
   .rd-say p{margin:0;background:rgba(5,5,5,.82);border-radius:14px;padding:12px 20px;font-size:clamp(18px,2.6cqw,28px);font-weight:600;line-height:1.25}.rd-say p small{display:block;font-weight:400;font-size:.72em;margin-top:4px}
   .rd-say .btn{min-height:52px;font-size:20px;padding:10px 26px}
-  @media (orientation:portrait){.rd{flex-direction:column;justify-content:center;gap:14px}.rd-box{width:100%;aspect-ratio:560/540;order:2;container-type:normal}
+  .rd-pick{width:100%;min-height:100%;box-sizing:border-box;padding:24px clamp(14px,4vw,40px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+  .rd-pick h2{margin:0;font-size:clamp(26px,3.6vw,44px)}.rd-pick h2 small{display:block;font-size:.5em;color:var(--games,#ffb454)}
+  .rd-all{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:min(100%,1240px)}
+  .rd-all button{background:none;border:0;border-radius:14px;padding:8px;color:inherit;font:inherit;font-size:clamp(15px,1.5vw,20px);font-weight:600;cursor:pointer}
+  .rd-all button small{display:block;font-weight:400;font-size:.8em;opacity:.75}
+  .rd-all button:focus,.rd-all button:hover{background:#fff;color:#000;outline:0}
+  .rd-all i{display:block;aspect-ratio:.62;max-height:58vh;margin:0 auto 8px;border-radius:12px;overflow:hidden;position:relative;background-size:cover;background-position:center}
+  .rd-all b{position:absolute;bottom:7%;left:50%;height:78%;aspect-ratio:220/525;transform:translateX(-50%);background-size:300% 100%}
+  @media (orientation:portrait){.rd-all{grid-template-columns:1fr 1fr}.rd-all i{aspect-ratio:.9}.rd{flex-direction:column;justify-content:center;gap:14px}.rd-box{width:100%;aspect-ratio:560/540;order:2;container-type:normal}
   .rd-who,.rd-score{position:static;width:auto;text-align:left}.rd-top{order:1;width:100%;box-sizing:border-box;padding:0 16px;display:flex;justify-content:space-between;align-items:center;font-size:18px}.rd-score{text-align:right;font-size:18px}.rd-who{font-size:18px}
   .rd-say{left:4%;right:4%}.rd-say p{font-size:20px}}
   `;
   let styled = false;
 
   /** talk: {ctx, stage, title, alive, busy, menu, theEnd} from js/bremote.js */
-  const play = (talk) => {
+  const play = (talk, building) => {
     if (!styled) { styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
-    const { stage, alive } = talk, game = new Ride();
+    if (!building) return pick(talk);
+    const { stage, alive } = talk, game = new Ride(building);
     stage.innerHTML = `<div class="rd" role="button" tabindex="0" aria-label="Shut the doors"><div class="rd-top"><div class="rd-who"></div><div class="rd-score"></div></div><div class="rd-box"><canvas></canvas><div class="rd-say"></div></div></div>`;
+    const again = () => play(talk, building);
+    talk.setOwn([["New game", again], another(talk)]);
     talk.ctx.setMenu(talk.menu);
     const $ = (q) => stage.querySelector(q), root = $(".rd"), canvas = $("canvas"), c = canvas.getContext("2d");
     let phase = "ride", since = 0, above = { stop: { floor: TOP + 3, hall: game.stop.hall, walkers: [] }, time: 0, shutAt: null }, loaded = false, shownFloor = "", tall = null;
@@ -252,8 +272,8 @@
       if (p !== root.classList.contains("tall")) root.classList.toggle("tall", p);
     };
     const words = () => {
-      const top = best();
-      $(".rd-who").innerHTML = `${esc(talk.title)}${top ? `<small>Your best: ${top}</small>` : ""}`;
+      const top = best(building);
+      $(".rd-who").innerHTML = `${esc(BUILDINGS[building].title)}${top ? `<small>Your best: ${top}</small>` : ""}`;
       $(".rd-score").innerHTML = `${game.saved} of ${PEOPLE} saved<small>Floor ${game.stop.floor}</small>`;
       const say = $(".rd-say");
       if (phase === "shut") {
@@ -270,7 +290,7 @@
       if (phase === "hall") game.press();
       else if (phase === "shut" && performance.now() - since > 900) {
         above = { stop: game.stop, time: game.time + (performance.now() - since) / 1000, shutAt: game.shutAt }; game.next();
-        if (game.step === "over") { phase = "over"; talk.theEnd(...ending(game)); } else go("ride");
+        if (game.step === "over") { phase = "over"; talk.theEnd(...ending(game), [["Ride again", again], another(talk)]); } else go("ride");
       }
     };
     root.addEventListener("pointerdown", (e) => { if (e.button || e.target.closest("button")) return; act(); });
@@ -309,6 +329,19 @@
     requestAnimationFrame(frame);
   };
 
+  /** Going down, before the ride: which building */
+  const pick = (talk) => {
+    const { stage } = talk;
+    let last = "apartments";
+    try { last = localStorage.getItem(LAST) || last; } catch (e) { /* a browser that keeps nothing */ }
+    stage.innerHTML = `<div class="rd-pick"><h2><small>${esc(talk.title)}</small>Which building?</h2><div class="rd-all">${Object.entries(BUILDINGS).map(([n, b]) => { const top = best(n); return `<button data-b="${n}"><i style="background-image:url(${src(`hall_${b.halls[0]}`)})"><b style="background-image:url(${src(`${b.staff[0] || "super"}_human`)})"></b></i>${esc(b.title)}<small>${top ? `Your best: ${top}` : "Not ridden yet"}</small></button>`; }).join("")}</div></div>`;
+    talk.setOwn([]);
+    talk.ctx.setMenu(talk.menu);
+    stage.querySelectorAll("[data-b]").forEach((b) => { b.onclick = () => { try { localStorage.setItem(LAST, b.dataset.b); } catch (e) { /* a browser that keeps nothing */ } play(talk, b.dataset.b); }; });
+    (stage.querySelector(`[data-b="${last}"]`) || stage.querySelector("[data-b]")).focus();
+  };
+  const another = (talk) => ["Another building", () => pick(talk)];
+
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
   /** What just happened, in two short lines */
   const verdict = (game) => {
@@ -321,16 +354,16 @@
     if (how) return ["Good call!", `${cap(CALLED[m.who])} ${how}.`];
     return ["Good call!", `${cap(CALLED[m.who])} is not ${m.who === "old" ? "herself" : "a person"} anymore.`];
   };
-  const BEST = "glowfin.goingdown.best";
-  const best = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch (e) { return 0; } };
+  const LAST = "glowfin.goingdown.building", BEST = (building) => `glowfin.goingdown.best${building === "apartments" ? "" : `.${building}`}`; // the apartments were there first
+  const best = (building) => { try { return Number(localStorage.getItem(BEST(building))) || 0; } catch (e) { return 0; } };
   const ending = (game) => {
-    const before = best(), left = PEOPLE - game.saved;
-    if (game.saved > before) try { localStorage.setItem(BEST, game.saved); } catch (e) { /* a browser that keeps nothing */ }
+    const before = best(game.building), left = PEOPLE - game.saved;
+    if (game.saved > before) try { localStorage.setItem(BEST(game.building), game.saved); } catch (e) { /* a browser that keeps nothing */ }
     return [
       game.monster ? "You let it in" : left ? "You made it down!" : "Everybody got out!",
       [`${game.saved} of ${PEOPLE} people saved`, ...(game.monster ? [`The ride ended on floor ${game.stop.floor}.`] : left ? [`${left === 1 ? "One person is" : `${left} people are`} still up there.`] : []), ...(game.saved > before ? ["That's your best ride!"] : [`Your best is ${before}.`])],
     ];
   };
 
-  B.ride = { play, paint, ready, Ride, SHUT, PEOPLE };
+  B.ride = { play, paint, ready, Ride, SHUT, PEOPLE, BUILDINGS };
 })();

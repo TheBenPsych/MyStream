@@ -26,6 +26,18 @@ internal enum class Tenant(
     OLD(1.3f),
     WELDER(1.1f),
     SINGER(.95f),
+    SURGEON(1f),
+    PATIENT(1.25f),
+    ORDERLY(.9f),
+    BELLHOP(.85f),
+    WIDOW(1.2f),
+    PIANIST(1f),
+    COOK(1.1f),
+    JANITOR(1.15f),
+    COACH(.7f),
+    DIVER(1.3f),
+    CAPTAIN(1.05f),
+    STOKER(.95f),
 }
 
 /** How something gets into the hallway: on foot, or through what is broken there */
@@ -51,6 +63,53 @@ internal enum class Hall(
     DOOR_GREEN(Way.DOOR, 1),
     FLOOR_AMBER(Way.FLOOR, -1),
     FLOOR_GREEN(Way.FLOOR, 1),
+    HOSPITAL_WARD,
+    HOSPITAL_NIGHT,
+    HOSPITAL_ALARM,
+    HOSPITAL_OLD,
+    HOSPITAL_CEILING(Way.CEILING),
+    HOSPITAL_DOOR(Way.DOOR, 1),
+    HOSPITAL_FLOOR(Way.FLOOR, -1),
+    HOSPITAL_FLOODED,
+    HOTEL_RED,
+    HOTEL_BLUE,
+    HOTEL_GREEN,
+    HOTEL_ALARM,
+    HOTEL_CEILING(Way.CEILING),
+    HOTEL_DOOR(Way.DOOR, -1),
+    HOTEL_FLOOR(Way.FLOOR, 1),
+    HOTEL_BURNT,
+    SCHOOL_HALL,
+    SCHOOL_NIGHT,
+    SCHOOL_GYM,
+    SCHOOL_LAB,
+    SCHOOL_CEILING(Way.CEILING),
+    SCHOOL_DOOR(Way.DOOR, 1),
+    SCHOOL_FLOOR(Way.FLOOR, -1),
+    SCHOOL_BURNT,
+    SHIP_DECK,
+    SHIP_NIGHT,
+    SHIP_ALARM,
+    SHIP_ENGINE,
+    SHIP_CEILING(Way.CEILING),
+    SHIP_DOOR(Way.DOOR, -1),
+    SHIP_FLOOR(Way.FLOOR, 1),
+    SHIP_SINKING,
+}
+
+/** Where the elevator is: its hallways, and who works there. The people from the apartments turn up everywhere. */
+internal enum class Building(
+    looks: ClosedRange<Hall>,
+    val staff: List<Tenant>,
+) {
+    APARTMENTS(Hall.AMBER..Hall.FLOOR_GREEN, emptyList()),
+    HOSPITAL(Hall.HOSPITAL_WARD..Hall.HOSPITAL_FLOODED, listOf(Tenant.SURGEON, Tenant.PATIENT, Tenant.ORDERLY)),
+    HOTEL(Hall.HOTEL_RED..Hall.HOTEL_BURNT, listOf(Tenant.BELLHOP, Tenant.WIDOW, Tenant.PIANIST)),
+    SCHOOL(Hall.SCHOOL_HALL..Hall.SCHOOL_BURNT, listOf(Tenant.COOK, Tenant.JANITOR, Tenant.COACH)),
+    SHIP(Hall.SHIP_DECK..Hall.SHIP_SINKING, listOf(Tenant.DIVER, Tenant.CAPTAIN, Tenant.STOKER)),
+    ;
+
+    val halls: List<Hall> = Hall.entries.filter { it in looks }
 }
 
 /** At [time] seconds somebody is this far away (4 = the end of the hallway, 1 = the doors) and this far off the middle */
@@ -106,6 +165,7 @@ internal class Stop(
 /** Draws up the ride: 15 people over all the stops, easier at the top than near the ground */
 internal class RidePlan(
     private val random: Random,
+    private val building: Building = Building.APARTMENTS,
 ) {
     private fun between(
         a: Float,
@@ -133,13 +193,21 @@ internal class RidePlan(
 
     /** Every look comes by before one comes back, and never twice in a row */
     private fun halls(count: Int): List<Hall> {
-        val out = mutableListOf(Hall.AMBER)
+        val out = mutableListOf(building.halls.first())
         while (out.size < count) {
-            val round = Hall.entries.shuffled(random)
+            val round = building.halls.shuffled(random)
             out += if (round.first() == out.last()) round.drop(1) else round
         }
         return out.take(count)
     }
+
+    /** Whoever could be on this floor, in a new order each time. The ones who work here come first more often. */
+    private fun cast(): MutableList<Tenant> =
+        (RESIDENTS + building.staff)
+            .map { it to random.nextFloat() - if (it in building.staff) STAFF else 0f }
+            .sortedBy { it.second }
+            .map { it.first }
+            .toMutableList()
 
     fun walkers(
         people: Int,
@@ -148,7 +216,7 @@ internal class RidePlan(
         first: Boolean = false,
         hall: Hall = Hall.AMBER,
     ): List<Walker> {
-        val cast = Tenant.entries.shuffled(random).toMutableList()
+        val cast = cast()
         val walk = 4.6f - 1.4f * hard
         val think = 1.25f - .4f * hard
         // Everybody walks at their own speed (Ben: "the speed should vary")
@@ -377,16 +445,22 @@ internal class RidePlan(
 
         /** Seconds between pressing OK and the doors being shut */
         const val SHUT = .45f
+
+        /** How much sooner the ones who work here have their turn */
+        private const val STAFF = .4f
+
+        private val RESIDENTS = Tenant.entries.filter { it <= Tenant.SINGER }
     }
 }
 
 /** One player rides from floor 50 to the lobby. OK shuts the doors, and one monster inside ends it. */
 internal class RideGame(
     random: Random = Random.Default,
+    val building: Building = Building.APARTMENTS,
 ) {
     enum class Step { RIDING, HALL, SHUT, OVER }
 
-    val stops: List<Stop> = RidePlan(random).stops(STOPS)
+    val stops: List<Stop> = RidePlan(random, building).stops(STOPS)
     var number = 0
         private set
     var step = Step.RIDING

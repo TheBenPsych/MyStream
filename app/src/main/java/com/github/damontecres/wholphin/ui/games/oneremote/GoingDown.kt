@@ -1,8 +1,8 @@
 package com.github.damontecres.wholphin.ui.games.oneremote
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.BitmapFactory
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.tv.material3.Text
-import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.games.table.TableGame
 import com.github.damontecres.wholphin.ui.games.table.TableMenu
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -76,6 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -91,10 +92,10 @@ import kotlin.math.sin
  */
 
 /** Everything is placed on a 960 by 540 picture. The hallway is the part between the elevator's sides. */
-private const val WIDE = 960f
-private const val HIGH = 540f
-private const val HALL_LEFT = 214f
-private const val HALL_WIDTH = 532f
+internal const val WIDE = 960f
+internal const val HIGH = 540f
+internal const val HALL_LEFT = 214f
+internal const val HALL_WIDTH = 532f
 
 /** A phone held upright shows the hallway and a sliver of the sides */
 private const val TALL_LEFT = 200f
@@ -135,7 +136,7 @@ private val Lamp = Color(0xFFFF9A3C)
  * A picture is a strip of frames: standing, one foot up, the other foot up, and then the turning. Around the feet each
  * frame goes from [left] and [top], [width] wide and [height] high.
  */
-private enum class Strip(
+internal enum class Strip(
     val left: Float,
     val top: Float,
     val width: Float,
@@ -170,92 +171,32 @@ private val Tenant.called: String
             Tenant.OLD -> "Mrs. Petrak"
             Tenant.WELDER -> "the welder"
             Tenant.SINGER -> "the singer"
+            Tenant.SURGEON -> "the surgeon"
+            Tenant.PATIENT -> "the patient"
+            Tenant.ORDERLY -> "the orderly"
+            Tenant.BELLHOP -> "the bellhop"
+            Tenant.WIDOW -> "the widow"
+            Tenant.PIANIST -> "the piano player"
+            Tenant.COOK -> "the lunch lady"
+            Tenant.JANITOR -> "the janitor"
+            Tenant.COACH -> "the coach"
+            Tenant.DIVER -> "the diver"
+            Tenant.CAPTAIN -> "the captain"
+            Tenant.STOKER -> "the stoker"
         }
 
-@DrawableRes
-private fun picture(
+/** The pictures are the browser's own, by name (server/web/img/ride, copied into the app when it is built) */
+internal fun picture(
     who: Tenant,
     look: Look,
-): Int =
-    when (who) {
-        Tenant.SUPER -> {
-            listOf(
-                R.drawable.game_art_lift_super_human,
-                R.drawable.game_art_lift_super_face,
-                R.drawable.game_art_lift_super_part,
-                R.drawable.game_art_lift_super_full,
-            )
-        }
+): String = "${who.name}_${look.name}".lowercase()
 
-        Tenant.NURSE -> {
-            listOf(
-                R.drawable.game_art_lift_nurse_human,
-                R.drawable.game_art_lift_nurse_face,
-                R.drawable.game_art_lift_nurse_part,
-                R.drawable.game_art_lift_nurse_full,
-            )
-        }
+internal val Hall.picture: String get() = "hall_$name".lowercase()
 
-        Tenant.HOOD -> {
-            listOf(
-                R.drawable.game_art_lift_hood_human,
-                R.drawable.game_art_lift_hood_face,
-                R.drawable.game_art_lift_hood_part,
-                R.drawable.game_art_lift_hood_full,
-            )
-        }
-
-        Tenant.OLD -> {
-            listOf(
-                R.drawable.game_art_lift_old_human,
-                R.drawable.game_art_lift_old_face,
-                R.drawable.game_art_lift_old_part,
-                R.drawable.game_art_lift_old_full,
-            )
-        }
-
-        Tenant.WELDER -> {
-            listOf(
-                R.drawable.game_art_lift_welder_human,
-                R.drawable.game_art_lift_welder_face,
-                R.drawable.game_art_lift_welder_part,
-                R.drawable.game_art_lift_welder_full,
-            )
-        }
-
-        Tenant.SINGER -> {
-            listOf(
-                R.drawable.game_art_lift_singer_human,
-                R.drawable.game_art_lift_singer_face,
-                R.drawable.game_art_lift_singer_part,
-                R.drawable.game_art_lift_singer_full,
-            )
-        }
-    }[look.ordinal]
-
-@get:DrawableRes
-private val Hall.picture: Int
-    get() =
-        when (this) {
-            Hall.AMBER -> R.drawable.game_art_lift_hall_amber
-            Hall.RED -> R.drawable.game_art_lift_hall_red
-            Hall.GREEN -> R.drawable.game_art_lift_hall_green
-            Hall.BLUE -> R.drawable.game_art_lift_hall_blue
-            Hall.FLOODED -> R.drawable.game_art_lift_hall_flooded
-            Hall.BURNT -> R.drawable.game_art_lift_hall_burnt
-            Hall.CEILING_AMBER -> R.drawable.game_art_lift_hall_ceiling_amber
-            Hall.CEILING_BLUE -> R.drawable.game_art_lift_hall_ceiling_blue
-            Hall.DOOR_RED -> R.drawable.game_art_lift_hall_door_red
-            Hall.DOOR_GREEN -> R.drawable.game_art_lift_hall_door_green
-            Hall.FLOOR_AMBER -> R.drawable.game_art_lift_hall_floor_amber
-            Hall.FLOOR_GREEN -> R.drawable.game_art_lift_hall_floor_green
-        }
-
-private val Elevator =
-    listOf(R.drawable.game_art_lift_door, R.drawable.game_art_lift_slab, R.drawable.game_art_lift_side, R.drawable.game_art_lift_panel)
+private val Elevator = listOf("door", "slab", "side", "panel")
 
 /** What one stop needs, and nothing else, so an old TV never holds the whole building in memory */
-private fun picturesFor(stop: Stop): Set<Int> =
+private fun picturesFor(stop: Stop): Set<String> =
     buildSet {
         addAll(Elevator)
         add(stop.hall.picture)
@@ -272,7 +213,7 @@ private class Behind(
     val time: Float,
     val shutAt: Float?,
 ) {
-    val pictures: Set<Int> =
+    val pictures: Set<String> =
         buildSet {
             add(stop.hall.picture)
             stop.walkers.filter { shutAt != null && it.arrives > shutAt }.forEach { walker ->
@@ -282,25 +223,25 @@ private class Behind(
         }
 }
 
-private suspend fun load(
+internal suspend fun loadRidePicture(
     context: Context,
-    @DrawableRes id: Int,
+    name: String,
+    /** Two is half the size, for a small picture */
+    from: Int = 1,
 ): ImageBitmap? =
     withContext(Dispatchers.Default) {
         // A device short of memory gets the picture at half the size
-        listOf(1, 2, 4).firstNotNullOfOrNull { smaller ->
+        listOf(1, 2, 4).filter { it >= from }.firstNotNullOfOrNull { smaller ->
             try {
-                BitmapFactory
-                    .decodeResource(
-                        context.resources,
-                        id,
-                        BitmapFactory.Options().apply {
-                            inScaled = false
-                            inSampleSize = smaller
-                        },
-                    )?.asImageBitmap()
+                context.assets
+                    .open("ride/$name.webp")
+                    .use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = smaller }) }
+                    ?.asImageBitmap()
             } catch (ex: OutOfMemoryError) {
                 Timber.w(ex, "No memory for an elevator picture at 1/%d", smaller)
+                null
+            } catch (ex: IOException) {
+                Timber.w(ex, "Couldn't read the elevator picture %s", name)
                 null
             }
         }
@@ -322,19 +263,44 @@ private class Scene {
 
 private enum class Phase { RIDING, HALL, SHUT, OVER }
 
+/** Which building first, and then one ride after another until somebody picks another building or leaves */
 @Composable
-internal fun GoingDownGame(
+internal fun GoingDownGame(leave: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE) }
+    var building by remember { mutableStateOf<Building?>(null) }
+    var ride by remember { mutableIntStateOf(0) }
+    val now = building
+    if (now == null) {
+        PickBuilding(
+            last = Building.entries.firstOrNull { it.name == prefs.getString(LAST, null) } ?: Building.APARTMENTS,
+            best = { prefs.getInt(it.best, 0) },
+            onPick = {
+                prefs.edit { putString(LAST, it.name) }
+                building = it
+            },
+            onLeave = leave,
+        )
+    } else {
+        key(ride) { Ride(now, prefs, again = { ride += 1 }, change = { building = null }, leave = leave) }
+    }
+}
+
+@Composable
+private fun Ride(
+    building: Building,
+    prefs: SharedPreferences,
     again: () -> Unit,
+    change: () -> Unit,
     leave: () -> Unit,
 ) {
     val context = LocalContext.current
     val isTv = rememberIsTv()
-    val game = remember { RideGame() }
+    val game = remember { RideGame(building = building) }
     val scene = remember { Scene() }
-    val prefs = remember { context.getSharedPreferences("benflix_games", Context.MODE_PRIVATE) }
-    val before = remember { prefs.getInt(BEST, 0) }
+    val before = remember { prefs.getInt(building.best, 0) }
     var phase by remember { mutableStateOf(Phase.RIDING) }
-    var pictures by remember { mutableStateOf(emptyMap<Int, ImageBitmap>()) }
+    var pictures by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
     // The stop whose pictures are here, or could not be loaded at all
     var loaded by remember { mutableStateOf<Stop?>(null) }
     // Counts every time somebody gets in or the doors are shut
@@ -352,11 +318,11 @@ internal fun GoingDownGame(
         val wanted = if (phase == Phase.RIDING) picturesFor(game.stop) + behind.pictures else picturesFor(game.stop)
         val kept = pictures.filterKeys { it in wanted }
         pictures = kept
-        pictures = kept + (wanted - kept.keys).mapNotNull { id -> load(context, id)?.let { id to it } }
+        pictures = kept + (wanted - kept.keys).mapNotNull { name -> loadRidePicture(context, name)?.let { name to it } }
         loaded = game.stop
     }
 
-    OneRemotePage(TableGame.GOING_DOWN.title, version, phase == Phase.OVER, again, leave) { menu, wide ->
+    OneRemotePage(TableGame.GOING_DOWN.title, version, phase == Phase.OVER, again, leave, listOf(ANOTHER to change)) { menu, wide ->
         val paused by rememberUpdatedState(menu)
         LaunchedEffect(menu, phase) { if (!menu && phase != Phase.OVER) focus.tryRequestFocus() }
         LaunchedEffect(Unit) {
@@ -426,7 +392,7 @@ internal fun GoingDownGame(
                         game.next()
                         scene.age = 0f
                         if (game.step == RideGame.Step.OVER) {
-                            if (game.saved > before) prefs.edit { putInt(BEST, game.saved) }
+                            if (game.saved > before) prefs.edit { putInt(building.best, game.saved) }
                             phase = Phase.OVER
                         } else {
                             behind = left
@@ -450,7 +416,7 @@ internal fun GoingDownGame(
         }
         val title = @Composable { modifier: Modifier ->
             Column(modifier) {
-                Text(TableGame.GOING_DOWN.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
+                Text(building.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = BenflixColors.Text)
                 if (before > 0) Text("Your best: $before", fontSize = BenflixType.small, color = BenflixColors.Text)
             }
         }
@@ -559,7 +525,7 @@ internal fun GoingDownGame(
             }
             if (shown) {
                 val (big, lines) = remember { ending(game, before) }
-                TableMenu(big, lines, listOf("Ride again" to again, "Leave" to leave))
+                TableMenu(big, lines, listOf("Ride again" to again, ANOTHER to change, "Leave" to leave))
             }
         }
     }
@@ -639,9 +605,14 @@ private fun ending(
         )
 }
 
-private const val BEST = "going_down_best"
+private const val LAST = "going_down_building"
+private const val ANOTHER = "Another building"
 
-private fun DrawScope.put(
+/** Where the best ride in this building is kept. The apartments were there first, so theirs has the old name. */
+private val Building.best: String
+    get() = if (this == Building.APARTMENTS) "going_down_best" else "going_down_best_" + name.lowercase()
+
+internal fun DrawScope.put(
     image: ImageBitmap?,
     x: Float,
     y: Float,
@@ -653,7 +624,7 @@ private fun DrawScope.put(
 }
 
 /** One frame of somebody's strip, with the feet at 0, 0 */
-private fun DrawScope.body(
+internal fun DrawScope.body(
     image: ImageBitmap?,
     strip: Strip,
     frame: Int,
@@ -681,7 +652,7 @@ private inline fun DrawScope.mirrored(crossinline block: DrawScope.() -> Unit) =
 private fun DrawScope.elevator(
     game: RideGame,
     scene: Scene,
-    pictures: Map<Int, ImageBitmap>,
+    pictures: Map<String, ImageBitmap>,
 ) {
     val doors = scene.doors
     val behind = scene.behind
@@ -701,7 +672,7 @@ private fun DrawScope.elevator(
                 if (k in 1 until floors && (behind.stop.floor + k * 7) % 3 == 0) {
                     drawRect(Color.Black, Offset(HALL_LEFT, 0f), Size(HALL_WIDTH, HIGH), alpha = .72f)
                 }
-                put(pictures[R.drawable.game_art_lift_slab], HALL_LEFT, HIGH, HALL_WIDTH, SLAB)
+                put(pictures["slab"], HALL_LEFT, HIGH, HALL_WIDTH, SLAB)
             }
         }
     } else {
@@ -710,7 +681,7 @@ private fun DrawScope.elevator(
     }
     if (doors > 0f) {
         val x = HALL_LEFT - HALL_WIDTH / 2 * (1f - doors)
-        val door = pictures[R.drawable.game_art_lift_door]
+        val door = pictures["door"]
         put(door, x, 0f, HALL_WIDTH / 2, HIGH)
         mirrored { put(door, x, 0f, HALL_WIDTH / 2, HIGH) }
     }
@@ -728,15 +699,15 @@ private fun DrawScope.elevator(
             }
         }
     }
-    val side = pictures[R.drawable.game_art_lift_side]
+    val side = pictures["side"]
     put(side, 0f, 0f, HALL_LEFT, HIGH)
     mirrored { put(side, 0f, 0f, HALL_LEFT, HIGH) }
-    put(pictures[R.drawable.game_art_lift_panel], 798f, 142f, 112f, 248f)
+    put(pictures["panel"], 798f, 142f, 112f, 248f)
 }
 
 private fun DrawScope.hall(
     stop: Stop,
-    pictures: Map<Int, ImageBitmap>,
+    pictures: Map<String, ImageBitmap>,
 ) = put(pictures[stop.hall.picture], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
 
 /** One floor: the hallway and whoever is in it. Whoever came too late stands at the doors and looks in. */
@@ -744,7 +715,7 @@ private fun DrawScope.storey(
     stop: Stop,
     time: Float,
     shutAt: Float?,
-    pictures: Map<Int, ImageBitmap>,
+    pictures: Map<String, ImageBitmap>,
 ) {
     hall(stop, pictures)
     stop.walkers.forEach { if (it.side != 0 && time > it.appears - .15f) sideDoor(it.side) }
@@ -846,7 +817,7 @@ private fun DrawScope.walker(
     time: Float,
     /** Where it stands in front of the shut doors, if it came too late */
     window: Float?,
-    pictures: Map<Int, ImageBitmap>,
+    pictures: Map<String, ImageBitmap>,
 ) {
     val gone = time - walker.arrives
     val waits = window != null && gone >= 0f

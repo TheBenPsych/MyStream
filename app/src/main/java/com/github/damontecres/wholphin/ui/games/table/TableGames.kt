@@ -267,6 +267,7 @@ enum class TableGame(
             "Let people walk into the elevator.",
             "Shut the doors before a monster gets there. Some look like people at first.",
             "One monster inside ends the ride.",
+            "Ride in five buildings: the apartments, the hospital, the hotel, the school and the ship.",
         ),
         false,
         listOf(Color(0xFF8A3B12), Color(0xFF0E0F0D)),
@@ -508,7 +509,7 @@ fun TablePlayPage(
                     TableGame.BEAR -> DontWakeTheBearGame(s, again, leave)
                     TableGame.BACK_TO_TV -> shelf?.let { BackToTheTvGame(s, it.deck, again, leave) }
                     TableGame.ISLAND -> shelf?.let { TenDaysOnTheIslandGame(s, it.story, it.storiesSeen, again, leave) }
-                    TableGame.GOING_DOWN -> GoingDownGame(again, leave)
+                    TableGame.GOING_DOWN -> GoingDownGame(leave)
                     else -> CardTablePage(game, leave)
                 }
             }
