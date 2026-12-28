@@ -97,7 +97,8 @@ B.fitDoorLogo = (box) => {
 B.wireDescribe = (first, opts) => {
   opts = opts || {};
   // Calm Home D2 (Ben 2026-12-02): on an episode the wallpaper is that episode's own picture
-  const episodeArt = (it) => (B.isCalm() && it.Type === "Episode" && it.ImageTags && it.ImageTags.Primary ? B.img(it.Id, "Primary", { w: 1600, tag: it.ImageTags.Primary }) : "");
+  // (Home, Movies, Shows and Anime: the show's own wide picture, the one its page has, so opening it moves nothing)
+  const episodeArt = (it) => (!opts.words && B.isCalm() && it.Type === "Episode" && it.ImageTags && it.ImageTags.Primary ? B.img(it.Id, "Primary", { w: 1600, tag: it.ImageTags.Primary }) : "");
   const describe = opts.describe || opts.words || B.describe, artOf = opts.art || ((it) => episodeArt(it) || B.backdrop(it, 1600));
   const top = $("#doorTop");
   if (!top) return;
@@ -111,6 +112,7 @@ B.wireDescribe = (first, opts) => {
     if (it.Type === "Episode" && it.SeriesId && !(B.me && B.me.kids)) {
       B.cached(`series:${it.SeriesId}`, 600000, () => B.get(`/Users/${B.uid()}/Items/${it.SeriesId}`)).then((show) => {
         if (shown !== it || !show) return;
+        if (opts.words) { if ($(".info", top).dataset.anime !== it.SeriesId) B.putOneScore($(".info", top), B.oneScore(show)); return; }
         const scores = B.scores(show);
         const rate = it.OfficialRating || show.OfficialRating;
         if (!scores && !rate) return;
@@ -175,7 +177,8 @@ B.wireDescribe = (first, opts) => {
     if (B.isCalm() && !opts.describe && it !== shown) {
       const t = $(".info .dt-name .t", top);
       const name = it.Type === "Episode" ? it.SeriesName || "" : it.Name || "";
-      if (t && t.textContent !== name) { t.textContent = name; t.classList.toggle("long", name.length > 24); }
+      // (the big line over the name is about the title before: they change together)
+      if (t && t.textContent !== name && !$(".info .hline", top)) { t.textContent = name; t.classList.toggle("long", name.length > 24); }
     }
     timer = setTimeout(() => show(it), 350);
   };
@@ -333,39 +336,62 @@ const topRated = async (libs, type, all) => {
 // A title's place in the day's mix hangs on the title alone, so one you watch leaves and the rest stay where they are
 const mixOf = B.mixOf = (id, day) => { let h = (day * 2654435761) | 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h ^ (h >>> 13); };
 // "Because you watched": like the last one of this kind watched, kept to [keep]
-const becauseRow = async (type, keep) => {
-  const u = B.uid(), F = B.ROW_FIELDS;
-  const played = await q(`/Items?userId=${u}&IncludeItemTypes=${type === "Series" ? "Episode" : "Movie"}&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=20&Fields=SeriesId,SeriesName`).catch(() => []);
-  const seen = new Set();
-  for (const p of played) {
-    const id = type === "Series" ? p.SeriesId : p.Id, name = type === "Series" ? p.SeriesName : p.Name;
-    if (!id || seen.has(id) || !keep(id)) continue;
-    seen.add(id);
-    if (seen.size > 4) break;
-    const like = (await q(`/Items/${id}/Similar?userId=${u}&Limit=40&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id) && unfinished(x));
-    if (like.length >= 5) return { id, name, items: like };
+const alike = async (id, type, keep, more) => (await q(`/Items/${id}/Similar?userId=${B.uid()}&Limit=40&Fields=${B.ROW_FIELDS}${more || ""}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id) && unfinished(x));
+// The first of these titles with enough like it
+const firstAlike = async (from, type, keep) => {
+  for (const t of from) {
+    const items = await alike(t.id, type, keep);
+    if (items.length >= 5) return { id: t.id, name: t.name, items };
   }
   return null;
 };
+// The last titles of this kind watched, the latest first
+const watchedLately = async (type, keep) => {
+  const played = await q(`/Items?userId=${B.uid()}&IncludeItemTypes=${type === "Series" ? "Episode" : "Movie"}&Recursive=true&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=20&Fields=SeriesId,SeriesName`).catch(() => []);
+  const seen = new Set();
+  return played.map((p) => (type === "Series" ? { id: p.SeriesId, name: p.SeriesName } : { id: p.Id, name: p.Name }))
+    .filter((t) => t.id && !seen.has(t.id) && keep(t.id) && seen.add(t.id)).slice(0, 4);
+};
+const becauseRow = async (type, keep) => firstAlike(await watchedLately(type, keep), type, keep);
 B.becauseRow = becauseRow;
 // "Because you loved": like one this person pressed "Love it" on (liked and in My List); a different one each visit
-const lovedRow = async (type, keep) => {
-  const u = B.uid(), F = B.ROW_FIELDS;
+const lovedOf = async (type, keep) => {
+  const u = B.uid();
   const favs = await q(`/Items?userId=${u}&IncludeItemTypes=${type}&Recursive=true&Filters=IsFavorite&SortBy=Random&Limit=40&EnableUserData=true`).catch(() => []);
   // "Love it" pressed in the browser is kept with the profile's settings; pressed in the app it's liked + My List
   const ids = Object.keys(loadJsonStr(((await B.prefs().catch(() => ({}))).CustomPrefs || {})["benflix.loved"])).slice(0, 40);
   const marked = ids.length ? await q(`/Items?userId=${u}&Ids=${ids.join(",")}&IncludeItemTypes=${type}`).catch(() => []) : [];
-  const seenLoved = new Set();
-  const loved = favs.filter((x) => x.UserData && x.UserData.Likes === true).concat(marked)
-    .filter((x) => x.Type === type && keep(x.Id) && !seenLoved.has(x.Id) && seenLoved.add(x.Id))
-    .sort(() => Math.random() - 0.5).slice(0, 4);
-  for (const p of loved) {
-    const like = (await q(`/Items/${p.Id}/Similar?userId=${u}&Limit=40&Fields=${F}`).catch(() => [])).filter((x) => x.Type === type && keep(x.Id) && unfinished(x));
-    if (like.length >= 5) return { id: p.Id, name: p.Name, items: like };
-  }
-  return null;
+  const seen = new Set();
+  return favs.filter((x) => x.UserData && x.UserData.Likes === true).concat(marked)
+    .filter((x) => x.Type === type && keep(x.Id) && !seen.has(x.Id) && seen.add(x.Id))
+    .sort(() => Math.random() - 0.5).slice(0, 4).map((x) => ({ id: x.Id, name: x.Name }));
 };
+const lovedRow = async (type, keep) => firstAlike(await lovedOf(type, keep), type, keep);
 B.lovedRow = lovedRow;
+// Picked for tonight on Home (Ben 2026-12-28, the app's DoorDataService.picked): one row in place of a row for each title
+// you watched. What comes closest to the last movies and shows you watched, and to something you love, takes turns.
+B.picked = async () => {
+  const any = () => true, kinds = ["Movie", "Series"];
+  const [watched, loved] = await Promise.all([Promise.all(kinds.map((k) => watchedLately(k, any))), Promise.all(kinds.map((k) => lovedOf(k, any)))]);
+  const from = [];
+  for (let i = 0; i < 3; i++) kinds.forEach((type, k) => { if (watched[k][i]) from.push({ type, t: watched[k][i], why: "Because you watched " }); });
+  kinds.forEach((type, k) => { if (loved[k][0]) from.push({ type, t: loved[k][0], why: "Because you loved " }); });
+  const lists = await Promise.all(from.map(async (f) => (await alike(f.t.id, f.type, any, ",RecursiveItemCount")).filter((x) => !B.begun(x)).map((item) => ({ item, why: f.why + f.t.name }))));
+  const seen = new Set(watched.concat(loved).flat().map((t) => t.id)), out = [];
+  for (let i = 0; i < 40; i++) lists.forEach((l) => { if (l[i] && !seen.has(l[i].item.Id) && seen.add(l[i].item.Id)) out.push(l[i]); });
+  return out;
+};
+// You finished a show in the last week: the one that comes closest stands in its place in Keep watching (Ben 2026-12-28)
+B.afterShow = async (last) => {
+  const lately = Object.entries(last || {}).filter(([, at]) => Date.now() - new Date(at) < 7 * 86400000).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, 8).map(([id]) => id);
+  if (!lately.length) return null;
+  const shows = await q(`/Items?userId=${B.uid()}&Ids=${lately.join(",")}&Fields=${B.ROW_FIELDS}`), by = {};
+  shows.forEach((x) => { by[x.Id] = x; });
+  const done = lately.map((id) => by[id]).find((x) => x && (x.UserData || {}).Played);
+  if (!done) return null;
+  const pick = (await q(`/Items/${done.Id}/Similar?userId=${B.uid()}&Limit=40&Fields=${B.ROW_FIELDS},RecursiveItemCount`)).find((x) => x.Type === "Series");
+  return pick && !B.begun(pick) && liked(pick) && !(last || {})[pick.Id] ? { name: done.Name, at: last[done.Id], pick } : null;
+};
 // Small tags for a title page: picture size, HDR, sound, English captions (from the file itself)
 B.qualityChips = (it) => {
   const ms = (it.MediaSources || [])[0];
@@ -622,6 +648,7 @@ const rowList = async (place, key, about) => {
   const films = place === "shows" ? [] : mine(movieLibs), shows = place === "movies" ? [] : mine(showLibs);
   const types = [films.length ? "Movie" : "", shows.length ? "Series" : ""].filter(Boolean);
   const byAdded = (l) => l.sort(newestFirst("DateCreated"));
+  if (key === "because" && home && !about) return (await B.picked()).map((x) => x.item);
   if (key === "because" || key === "loved") {
     if (!/^[0-9a-f-]{32,36}$/i.test(about)) return [];
     return (await q(`/Items/${about}/Similar?userId=${u}&Limit=40&Fields=${F}`)).filter((x) => types.includes(x.Type) && here(x.Id) && unfinished(x));
@@ -1174,6 +1201,13 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     // Jellyfin feel T2 (Ben 2026-12-16): when the film would finish if you pressed Play now (from where you are)
     info: [it.ProductionYear, len ? B.len(len) : "", len > 1 && !(B.me && B.me.kids) ? { endsIn: resume ? Math.max(1, B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks)) : len } : "", (it.Genres || []).slice(0, 2).join(" · "), B.sdLabel(sd)],
     status: B.sdLines(sd, false).join(" · "),
+    // On a computer the page stands like Home, with the same words (Ben 2026-12-28)
+    top: {
+      line: B.topLine.about(it),
+      facts: [it.ProductionYear, len ? B.len(len) : "", it.OfficialRating, ...(it.Genres || []).slice(0, 2), B.sdLabel(sd)],
+      score: B.oneScore(it),
+      more: B.tpStrip(scores.filter(Boolean).slice(1)),
+    },
     buttons: [
       { label: (resume ? "Resume" : "Play") + B.voicesPlayWords(sd, sdMode), icon: "play", href: `#/play/${it.Id}${resume ? "?resume=1" : ""}${cutQ ? (resume ? "&" : "?") + cutQ : ""}`, note: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", left: resume ? `${B.len(B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks))} left` : "", pct: resume ? ud.PlayedPercentage || 0 : 0 },
       sdMode ? B.voicesButton(it.Id, sdMode, sd) : null,
@@ -1301,10 +1335,11 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   // to Jellyfin, so the page waits for it (a few seconds at most) before working out Play / Resume
   if (B.savingSpot) await B.savingSpot;
   if (!B.alive(nav)) return;
+  let everyEp = [];
   const [it, seasons, nextUp] = await Promise.all([
     B.get(`/Users/${u}/Items/${m[1]}?Fields=${B.FIELDS},People,Studios,RemoteTrailers,LocalTrailerCount`),
     B.get(`/Shows/${m[1]}/Seasons?userId=${u}&Fields=ChildCount`).then((r) => r.Items || []),
-    B.nextEpisode(m[1], B.FIELDS).then((ep) => ep || B.get(`/Shows/NextUp?userId=${u}&SeriesId=${m[1]}&Limit=1&enableResumable=true&Fields=${B.FIELDS}`).then((r) => (r.Items || [])[0])).catch(() => null),
+    B.showEpisodes(m[1], B.FIELDS).then((list) => { everyEp = list; return B.pickNextEpisode(list); }).catch(() => null).then((ep) => ep || B.get(`/Shows/NextUp?userId=${u}&SeriesId=${m[1]}&Limit=1&enableResumable=true&Fields=${B.FIELDS}`).then((r) => (r.Items || [])[0])).catch(() => null),
   ]);
   if (!B.alive(nav)) return;
   B.items[it.Id] = it;
@@ -1357,6 +1392,13 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     rating: it.OfficialRating,
     info: [...plainBits.map(String), (it.Genres || [])[0], B.sdLabel(sd)],
     status: B.sdLines(sd, true).join(" · "),
+    // On a computer the page stands like Home, with the same words (Ben 2026-12-28)
+    top: {
+      line: B.topLine.showPage(it, target, everyEp),
+      facts: [plainBits[0], plainBits[1], it.OfficialRating, ...plainBits.slice(2), (it.Genres || [])[0], B.sdLabel(sd)],
+      score: B.oneScore(it),
+      more: B.tpStrip(scores.filter(Boolean).slice(1)),
+    },
     buttons: [
       target ? { label: resumeLabel + B.voicesPlayWords(sd, sdMode), icon: "play", href: `#/play/${target.Id}?resume=1`, note: timeLeft, left: timeLeft, pct: resuming ? target.UserData.PlayedPercentage || 0 : 0 } : { label: "Play", icon: "play", off: "No episodes on Glowfin yet" },
       sdMode && target ? B.voicesButton(it.Id, sdMode, sd) : null,

@@ -31,7 +31,7 @@
   const PAGES = {
     HOME: { name: "Home", rows: [
       ["keep", "Keep watching"], ["newepisodes", "New episodes for you"], ["arrived", "Arrived today"], ["coming", "Coming up"], ["holiday", "Holiday movies (Christmas and more)"],
-      ["mylist", "My List"], ["top10", "Top 10 this week"], ["because", "Because you watched\u2026"], ["new", "Recently added"], ["justreleased", "Just released"],
+      ["mylist", "My List"], ["top10", "Top 10 this week"], ["because", "Picked for tonight"], ["new", "Recently added"], ["justreleased", "Just released"],
       ["trendingmissing", "Trending, not on Glowfin"], ["airing", "Anime airing this season"], ["watchagain", "Watch it again"],
     ] },
     MOVIES: { name: "Movies", rows: [
@@ -130,7 +130,6 @@
     const n = daysTo(at * 1000);
     return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : new Date(at * 1000).toLocaleDateString("en-US", n < 7 ? { weekday: "long" } : { month: "long", day: "numeric" });
   };
-  const soonNote = (x) => `Season ${x.season}, episode ${x.episode} \u00B7 ${dayWords(x.at)}`;
   // A cover with the day over it, on a line in the logo's colours. No day known: the line alone, so the covers stand level.
   B.dayCard = (it, day) => B.posterCard(it).replace(/<\/a>\s*$/, `<span class="dayo">${day ? esc(day) : "&nbsp;"}</span></a>`);
   // ---------- Airing this season, on Home and Anime ----------
@@ -152,7 +151,7 @@
   };
   B.airingRow = async (title, place) => {
     const list = await B.airing(), days = list.slice(0, 20).some((x) => x.at);
-    list.forEach((x) => { if (x.at) airNotes[x.item.Id] = soonNote(x); });
+    list.forEach((x) => { if (x.at) airNotes[x.item.Id] = B.topLine.coming(x); });
     return B.rowOf(title, list, (x) => (days ? B.dayCard(x.item, x.at ? dayWords(x.at) : "") : B.posterCard(x.item)), [place, "airing"], { days });
   };
 
@@ -163,36 +162,38 @@
     const items = nextUp.filter(B.isNewEp).sort((a, b) => String(b.DateCreated).localeCompare(String(a.DateCreated))), lines = {};
     items.forEach((it) => {
       const n = daysTo(it.DateCreated), day = n >= 0 ? "Today" : n === -1 ? "Yesterday" : new Date(it.DateCreated).toLocaleDateString("en-US", { weekday: "long" });
-      const where = `S${it.ParentIndexNumber || 1} \u00B7 E${it.IndexNumber || 1} \u00B7 `;
-      lines[it.Id] = where + day;
-      airNotes[it.Id] = `${where}arrived ${n >= -1 ? day.toLowerCase() : day}`;
+      lines[it.Id] = `S${it.ParentIndexNumber || 1} \u00B7 E${it.IndexNumber || 1} \u00B7 ${day}`;
     });
     return { items, lines };
   };
   // showNew: someone who switched New episodes for you off finds those episodes in Keep watching
-  B.tonight = ({ partWay, nextUp, newest, asked, soon, last }, showNew = true) => {
+  B.tonight = ({ partWay, nextUp, newest, asked, soon, last, after }, showNew = true) => {
     const added = (it) => (it.DateCreated ? daysTo(it.DateCreated) : -999);
     const once = (list) => { const seen = new Set(); return list.filter((it) => !seen.has(showOf(it)) && seen.add(showOf(it))); };
     const resuming = once(partWay), on = new Set(resuming.map(showOf));
     const next = once(nextUp).filter((it) => !on.has(showOf(it)));
     const fresh = B.newEpisodes(showNew ? next : []);
     next.forEach((it) => on.add(showOf(it)));
+    // The show closest to the one you just finished, in its place
+    const pick = after && !on.has(after.pick.Id) ? after.pick : null;
+    if (pick) on.add(pick.Id);
     const titles = newest.filter((it) => !on.has(showOf(it)) && !(it.UserData || {}).Played);
     const todays = titles.filter((it) => added(it) === 0), isAsked = (it) => asked.includes(it.Id);
     const today = todays.filter(isAsked).concat(todays.filter((it) => !isAsked(it))).slice(0, 10);
     const arrived = today.length ? today : titles.filter((it) => added(it) > -7).slice(0, 10);
     const here = new Set(arrived.map(showOf));
-    const keep = B.watchingOrder(resuming, next.filter((it) => !fresh.items.includes(it)), last);
+    const keep = B.watchingOrder(resuming, next.filter((it) => !fresh.items.includes(it)).concat(pick || []), pick ? Object.assign({}, last, { [pick.Id]: after.at }) : last);
     const coming = soon.filter((x) => !on.has(x.item.Id) && !here.has(x.item.Id));
     const notes = {}, days = {};
     arrived.forEach((it) => {
-      notes[it.Id] = isAsked(it) ? "You asked for this" : it.Type === "Series" ? "New show" : "New movie";
+      notes[it.Id] = isAsked(it) ? "It's here. You asked for it." : B.topLine.came(it.DateCreated);
     });
+    if (pick) notes[pick.Id] = `You finished ${after.name}. This one comes closest.`;
     coming.forEach((x) => {
       days[x.item.Id] = dayWords(x.at);
-      notes[x.item.Id] = soonNote(x);
+      notes[x.item.Id] = B.topLine.coming(x);
     });
-    return { keep, fresh, arrived, arrivedName: today.length ? "Arrived today" : "Arrived this week", coming: coming.map((x) => x.item), asked: arrived.filter(isAsked).map((it) => it.Id), notes, days };
+    return { keep, fresh, arrived, arrivedName: today.length ? "Arrived today" : "Arrived this week", coming: coming.map((x) => x.item), after: pick ? { [pick.Id]: `After ${after.name}` } : {}, asked: arrived.filter(isAsked).map((it) => it.Id), notes, days };
   };
   // The next episode on its way of each show you've started or hearted. Tower asks Sonarr (or Harbor); a Tower that
   // hasn't updated itself yet, or that can't be reached, just means there is no Coming up this time.
@@ -227,22 +228,18 @@
   // ---------- the words at the top ----------
   let notes = {};
   const airNotes = {};
+  // The big thin sentence, then the name, one line of facts with one score, and the story (Ben 2026-12-28, BigWords.kt)
   const words = (it, notes) => {
-    const ud = it.UserData || {}, ep = it.Type === "Episode", bits = [];
-    const year = ep ? (it.PremiereDate || "").slice(0, 4) : it.ProductionYear;
-    if (year) bits.push(year);
-    if (it.Type === "Series" && it.ChildCount) bits.push(`${it.ChildCount} season${it.ChildCount === 1 ? "" : "s"}`);
-    else if (it.Type !== "Series" && it.RunTimeTicks) bits.push(B.len(B.minutes(it.RunTimeTicks)));
-    if (!ep && it.Genres && it.Genres.length) bits.push(it.Genres[0]);
-    const where = ep ? `S${it.ParentIndexNumber || 0} E${it.IndexNumber || 0}` : "";
-    const left = ud.PlaybackPositionTicks && it.RunTimeTicks && ud.PlayedPercentage > 1 && ud.PlayedPercentage < 99 ? B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks) : 0;
-    const note = left > 0 ? [where, `${B.len(left)} left`, `ends at ${B.clock(new Date(Date.now() + left * 60000))}`].filter(Boolean).join(" \u00B7 ")
-      : notes[it.Id] || airNotes[it.Id] ? notes[it.Id] || airNotes[it.Id]
-        : ep ? [where, it.EpisodeName || it.Name].filter(Boolean).join(" \u00B7 ") : "";
-    const title = (ep ? it.SeriesName : it.Name) || "";
-    return `<div class="dt-name"><div class="t${title.length > 22 ? " long" : ""}">${esc(title)}</div></div>
-      <div class="hfacts"><div class="meta">${bits.map((b) => `<span>${esc(String(b))}</span>`).join("")}</div>${B.scoreIcons(it.OfficialRating, ep ? "" : B.scores(it))}</div>
-      ${note ? `<p class="hnote">${esc(note)}</p>` : ""}<div class="ov">${esc(it.Overview || "")}</div>`;
+    const ep = it.Type === "Episode", next = ep || !!it.EpisodeName, name = (ep ? it.SeriesName : it.Name) || "";
+    const own = ((it.UserData || {}).PlaybackPositionTicks || 0) > 0 ? "" : notes[it.Id] || airNotes[it.Id];
+    const line = own || B.topLine.about(it, next);
+    const facts = ep
+      ? [it.ParentIndexNumber != null && `S${it.ParentIndexNumber}`, it.IndexNumber != null && `E${it.IndexNumber}`, it.EpisodeName || it.Name]
+      : [it.Type === "Series" ? "Show" : it.Type === "Movie" ? "Movie" : "", it.ProductionYear, it.Type === "Movie" && it.RunTimeTicks ? B.len(B.minutes(it.RunTimeTicks)) : "", it.OfficialRating, (it.Genres || [])[0], B.sdLabel(B.sdInfo(it.Id)), (it.UserData || {}).Played && "Watched"];
+    const score = ep ? "" : B.oneScore(it);
+    return `${line ? `<p class="hline">${esc(line)}</p>` : ""}<div class="dt-name"><div class="t${line ? " named" : ""}${name.length > 22 ? " long" : ""}">${esc(name)}</div></div>
+      <div class="hfacts"><div class="meta">${facts.filter(Boolean).map((b) => `<span>${esc(String(b))}</span>`).join("")}${score ? `<span data-one="1">${esc(score)}</span>` : ""}</div></div>
+      <div class="ov">${esc(it.Overview || "")}</div>`;
   };
 
   // Movies, Shows and Anime say the same about their covers
@@ -291,13 +288,13 @@
       if (!on || on === document.body) card.focus({ preventScroll: true });
     };
 
-    // Glowfin Finish (B4): wide cards with the show's picture for what you're in the middle of
-    const wide = (it, note) => (it.Type === "Episode" ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), note }) : B.keepCard(it));
+    // What you're in the middle of: the cover with its words beside it (B.keepCard)
+    const wide = (it, note) => (it.Type === "Episode" ? B.keepCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), { href: B.hrefOf(it), note }) : B.keepCard(it, { note }));
     const cover = (it, opts) => (it.Type === "Episode" ? B.posterCard(Object.assign({}, it, { Name: it.SeriesName, EpisodeName: it.Name }), Object.assign({ href: B.hrefOf(it), noTick: true }, opts)) : B.posterCard(it, opts));
     const tonight = (d, last) => {
       const t = B.tonight(d, has("newepisodes"));
       notes = t.notes;
-      put("keep", B.row("Keep watching", t.keep.map((it) => wide(it))));
+      put("keep", B.row("Keep watching", t.keep.map((it) => wide(it, t.after[it.Id]))));
       put("newepisodes", B.row("New episodes for you", t.fresh.items.map((it) => wide(it, t.fresh.lines[it.Id]))));
       put("arrived", B.row(t.arrivedName, t.arrived.map((it) => cover(it, t.asked.includes(it.Id) ? { chip: "You asked" } : {}))));
       // The day stands over each cover, on a line in the logo's colours
@@ -312,7 +309,7 @@
       try {
         const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
         if (saved && Date.now() - saved.t < 86400000) {
-          [...saved.d.partWay, ...saved.d.nextUp, ...saved.d.newest, ...saved.d.soon.map((x) => x.item)].forEach((it) => { B.items[it.Id] = it; });
+          [...(saved.d.after ? [saved.d.after.pick] : []), ...saved.d.partWay, ...saved.d.nextUp, ...saved.d.newest, ...saved.d.soon.map((x) => x.item)].forEach((it) => { B.items[it.Id] = it; });
           tonight(saved.d);
         }
       } catch (e) { /* a broken saved copy is ignored */ }
@@ -337,10 +334,9 @@
         return B.row("Top 10 this week", B.top10(top.slice(0, 10)));
       }),
       later("because", async () => {
-        const b = (await B.becauseRow("Movie", () => true)) || (await B.becauseRow("Series", () => true));
-        // Nothing watched yet: something they love instead (picked in the welcome)
-        const l = b ? null : (await B.lovedRow("Movie", () => true)) || (await B.lovedRow("Series", () => true));
-        return b || l ? B.rowOf(b ? `Because you watched ${b.name}` : `Because you loved ${l.name}`, (b || l).items, (it) => B.posterCard(it), ["home", "because", (b || l).id]) : "";
+        const list = await B.picked();
+        list.forEach((x) => { airNotes[x.item.Id] = x.why; });
+        return B.rowOf("Picked for tonight", list.map((x) => x.item), (it) => B.posterCard(it), ["home", "because"]);
       }),
       later("new", async () => B.rowOf("Recently added", await newest, (it) => B.posterCard(it), ["home", "new"])),
       later("justreleased", async () => B.rowOf("Just released", B.justReleased ? await B.justReleased({ movies: true, shows: true }) : [], (card) => card, ["home", "released"])),
@@ -350,10 +346,10 @@
     ];
     if (has("keep", "newepisodes", "arrived", "coming")) {
       const [mine, fresh] = await Promise.all([watching(F), newest]);
-      const [soon0, asked0] = await Promise.all([quick(soonP, 1200), quick(askedP, 1200)]);
+      const [soon0, asked0, after] = await Promise.all([quick(soonP, 1200), quick(askedP, 1200), has("keep") ? quick(B.afterShow(mine.last).catch(() => null), 1200) : null]);
       if (!alive()) return;
       const draw = (soon, asked) => {
-        const d = { partWay: mine.partWay, nextUp: mine.nextUp, last: mine.last, newest: fresh.slice(0, 20), soon, asked };
+        const d = { partWay: mine.partWay, nextUp: mine.nextUp, last: mine.last, newest: fresh.slice(0, 20), soon, asked, after };
         try { localStorage.setItem(savedKey, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* full: not kept */ }
         tonight(d, true);
       };

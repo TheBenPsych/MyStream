@@ -126,6 +126,8 @@ fun DoorPoster(
     stripes: Boolean = false,
     /** Just released: "Today", "Yesterday" or "Nov 21" in a small chip at the bottom left of the cover */
     dateChip: String? = null,
+    /** The small tick on what you've watched. A TV's rows leave it out: the words at the top say it (Ben 2026-12-28) */
+    tick: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
     val calm = GlowfinTheme.calm
@@ -217,7 +219,7 @@ fun DoorPoster(
                 }
                 // DT4: the ticks, chips and progress line arrive together with the poster, never on an empty tile
                 if (ready) {
-                    if (item.played && progress == null) {
+                    if (tick && item.played && progress == null) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier =
@@ -331,6 +333,7 @@ fun DoorTop10Poster(
     modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null,
     stripes: Boolean = false,
+    tick: Boolean = true,
 ) {
     val nameStrip =
         com.github.damontecres.wholphin.ui.cards
@@ -353,6 +356,7 @@ fun DoorTop10Poster(
             onClick = onClick,
             onFocus = onFocus,
             stripes = stripes,
+            tick = tick,
         )
     }
 }

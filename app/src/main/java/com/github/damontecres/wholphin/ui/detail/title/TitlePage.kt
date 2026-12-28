@@ -268,6 +268,8 @@ fun TitlePage(
     chips: List<String> = emptyList(),
     /** Details pages: asks Tower for a logo when there's none or it won't load (Ben 2026-11-24) */
     findLogo: (suspend () -> String?)? = null,
+    /** Movies, shows and episodes on a TV: the words at the top stand where Home's do, with their picture ([TitleTop]) */
+    top: TitleTop? = null,
 ) {
     val extras =
         remember(logoUrl, tagline, chips, findLogo) { TitleExtras(logoUrl, tagline, chips, findLogo) }
@@ -289,9 +291,27 @@ fun TitlePage(
             rows,
             story,
             scores,
+            top,
         )
     }
 }
+
+/** What a title's own page says at the top on a TV, in the same words and places as Home (Ben 2026-12-28) */
+class TitleTop(
+    /** The big thin sentence. Null = there is none (the name is the big one then), empty = still on its way. */
+    val line: String?,
+    val facts: String,
+    /** The big name, where it isn't the page's own title (an episode's page: the show, as on Home) */
+    val name: String? = null,
+    /** Something on the page the remote is on right now (an episode): the words are about that then */
+    val lit: @Composable () -> TitleLit? = { null },
+)
+
+class TitleLit(
+    val line: String?,
+    val facts: String,
+    val story: String?,
+)
 
 /** The logo art, tagline and picture/sound tags of the title page being shown */
 internal data class TitleExtras(
@@ -321,6 +341,7 @@ private fun TitlePageBody(
     rows: Boolean,
     story: String?,
     scores: List<StripPart>,
+    top: TitleTop?,
 ) {
     if (rows) {
         // Buttons that only open a tab (Episodes) aren't needed: the rows are right under the buttons
@@ -341,6 +362,7 @@ private fun TitlePageBody(
                 statusLine = statusLine,
                 big = big,
                 modifier = modifier,
+                top = top,
             )
         } else {
             PhoneRowsTitlePage(

@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,10 +68,16 @@ import androidx.tv.material3.Text
 import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BenflixIconImage
+import com.github.damontecres.wholphin.ui.main.BigWords
+import com.github.damontecres.wholphin.ui.main.HOME_SIZE
 import com.github.damontecres.wholphin.ui.main.LightPicture
 import com.github.damontecres.wholphin.ui.main.LightSize
 import com.github.damontecres.wholphin.ui.main.PICTURE_END
+import com.github.damontecres.wholphin.ui.main.homeGrow
 import com.github.damontecres.wholphin.ui.main.homePictureTall
+import com.github.damontecres.wholphin.ui.main.homeTopTall
+import com.github.damontecres.wholphin.ui.main.homeWordsWide
+import com.github.damontecres.wholphin.ui.nav.LocalTopBarOverlap
 import com.github.damontecres.wholphin.ui.nav.ReturnSpot
 import com.github.damontecres.wholphin.ui.nav.TitleTrail
 import com.github.damontecres.wholphin.ui.nav.tabLineDown
@@ -144,6 +151,17 @@ private val CALM_LINE_UNDER_TOP = 245.dp
 private val CALM_TABS_TOP = 266.dp
 private val CALM_BODY_TOP = 312.dp
 
+/** Standing like Home: from the bottom of the header to the buttons and to the quiet line, and the height of the tab line */
+private val HOME_BUTTONS = 154.dp
+private val HOME_LINE = 211.dp
+private val HOME_TABS_TALL = 34.dp
+private val BAR_LEAST = 48.dp
+
+/** Buttons with their words inside: the gap between two, the room beside a word, and beside the main one's (its icon too) */
+private val WORD_GAP = 6.dp
+private val WORD_PAD = 10.dp
+private val MAIN_AROUND = 58.dp
+
 /**
  * Light Trails: the picture's size and where it ends (the lines swing a little below that, and the tabs start under
  * them), the least room the words and buttons beside it keep, and how small it may get on a narrow page
@@ -191,6 +209,7 @@ internal fun WideRowsTitlePage(
     statusLine: String?,
     big: Boolean,
     modifier: Modifier,
+    top: TitleTop? = null,
 ) {
     val isTv = rememberIsTv()
     val side = if (isTv) TitleTvSide else BenflixSpace.tvEdge
@@ -233,16 +252,37 @@ internal fun WideRowsTitlePage(
     val glassWash = rememberGlassWashOn()
     val light = !KidsLook.on
     val cover = picture as? TitlePicture.Cover
+    // The page stands exactly like Home, so OK on a title leaves its picture and words where they are (Ben 2026-12-28)
+    val home = top?.takeIf { light && isTv && !big && cover == null }
+    val bar = LocalTopBarOverlap.current.coerceAtLeast(BAR_LEAST)
     BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (glassWash) Modifier else Modifier.background(BenflixColors.Tray))) {
         val w = maxWidth
         // The picture (or cover) is as tall as the space above the tabs. On a page too narrow for it and the words it gets smaller.
         val wide = if (cover == null) LIGHT_WIDE else (LIGHT_TALL * cover.ratio).coerceIn(LIGHT_TALL, LIGHT_COVER_WIDE)
-        val grow = ((w - side - LIGHT_WORDS - LIGHT_GAP) / (wide + PICTURE_END).dp).coerceIn(LIGHT_LEAST, 1f)
-        val place =
-            remember(grow, wide) {
-                LightSize(wide = wide, tall = LIGHT_TALL, top = LIGHT_BOTTOM / grow - LIGHT_TALL, ownShape = cover != null)
+        val grow =
+            if (home !=
+                null
+            ) {
+                homeGrow(w)
+            } else {
+                ((w - side - LIGHT_WORDS - LIGHT_GAP) / (wide + PICTURE_END).dp).coerceIn(LIGHT_LEAST, 1f)
             }
-        val words = if (light) w - side - LIGHT_GAP - (wide + PICTURE_END).dp * grow else w * .66f
+        val place =
+            remember(grow, wide, home != null) {
+                if (home != null) {
+                    HOME_SIZE
+                } else {
+                    LightSize(wide = wide, tall = LIGHT_TALL, top = LIGHT_BOTTOM / grow - LIGHT_TALL, ownShape = cover != null)
+                }
+            }
+        val words =
+            when {
+                home != null -> homeWordsWide(w)
+                light -> w - side - LIGHT_GAP - (wide + PICTURE_END).dp * grow
+                else -> w * .66f
+            }
+        val tabsTop = if (home != null) homeTopTall(w) else CALM_TABS_TOP
+        val bodyTop = if (home != null) tabsTop + HOME_TABS_TALL else CALM_BODY_TOP
         // (under the side menu too, Ben 2026-11-23: no hard line where the menu ends)
         Box(
             Modifier
@@ -274,37 +314,42 @@ internal fun WideRowsTitlePage(
                 place = place,
                 grow = grow,
                 ask = cover?.model as? ImageRequest,
+                seen = address.takeIf { cover == null },
             )
         }
-        CompositionLocalProvider(LocalTextStyle provides headText) {
-            // The full logo (any shape) in a fixed box, or the name when there's no logo
-            TitleBox(
-                title = title,
-                wide = true,
-                height = CALM_LOGO_H,
-                width = 330.dp,
-                anyShape = true,
-                modifier = Modifier.padding(start = side, top = CALM_LOGO_TOP),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier =
-                    Modifier
-                        .padding(start = side, end = side, top = CALM_INFO_TOP)
-                        .widthIn(max = words)
-                        .height(22.dp),
-            ) {
-                InfoLine(info, null)
-                infoExtra?.let { Box { it() } }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.padding(start = side, top = CALM_SCORE_TOP).height(22.dp),
-            ) {
-                ScoreIcons(rating = rating, scores = scores)
-                QualityChips()
+        if (home != null) {
+            TopOfTitle(home, title, story, infoExtra, Modifier.padding(start = side, top = bar).width(words))
+        } else {
+            CompositionLocalProvider(LocalTextStyle provides headText) {
+                // The full logo (any shape) in a fixed box, or the name when there's no logo
+                TitleBox(
+                    title = title,
+                    wide = true,
+                    height = CALM_LOGO_H,
+                    width = 330.dp,
+                    anyShape = true,
+                    modifier = Modifier.padding(start = side, top = CALM_LOGO_TOP),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier =
+                        Modifier
+                            .padding(start = side, end = side, top = CALM_INFO_TOP)
+                            .widthIn(max = words)
+                            .height(22.dp),
+                ) {
+                    InfoLine(info, null)
+                    infoExtra?.let { Box { it() } }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(start = side, top = CALM_SCORE_TOP).height(22.dp),
+                ) {
+                    ScoreIcons(rating = rating, scores = scores)
+                    QualityChips()
+                }
             }
         }
         if (trail != null) {
@@ -322,13 +367,16 @@ internal fun WideRowsTitlePage(
         // The buttons. Jellyfin feel T1 (Ben 2026-12-16): every small button has its word under it, like Jellyfin's
         // own TV app, so you can read what each one does without moving to it. A small button no longer widens when
         // the remote lands on it, so the row never shifts. (The bigger buttons already show their words inside.)
-        val wordsUnder = !big
+        // On a page that stands like Home every button has its word inside, as long as they all fit beside the picture
+        val inWords = home != null && rememberFits(buttons, words)
+        val wordsUnder = !big && !inWords
+        val buttonsTop = if (home != null) bar + HOME_BUTTONS else CALM_BUTTONS_TOP
         Row(
             verticalAlignment = if (wordsUnder) Alignment.Top else Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (inWords) WORD_GAP else 10.dp),
             modifier =
                 Modifier
-                    .padding(start = side, top = CALM_BUTTONS_TOP)
+                    .padding(start = side, top = buttonsTop)
                     // (never onto the big picture: the main button gives way when there are too many)
                     .widthIn(max = words)
                     .then(if (wordsUnder) Modifier.padding(top = 1.dp) else Modifier.height(42.dp))
@@ -353,9 +401,11 @@ internal fun WideRowsTitlePage(
                         lit = index == 0 && (focusedButton == 0 || (!onTop && !bodyHasFocus)),
                         // Finish F5 (Ben 2026-12-15): Resume says the time left and shows how far you are inside the
                         // button, the same as on phones (it sat on a line of its own under the buttons)
-                        noteInside = index == 0 && !b.noteUnder,
+                        // (standing like Home, the big line says the time left)
+                        noteInside = index == 0 && !b.noteUnder && home == null,
                         showProgress = index == 0,
                         wordUnder = under,
+                        wordOnly = inWords && index > 0,
                         onFocus = {
                             if (it) {
                                 focusedButton = index
@@ -398,19 +448,32 @@ internal fun WideRowsTitlePage(
                 // Sub and dub D4: the voices line shows here when Resume carries its own time left
                 inside -> listOfNotNull(main?.note?.takeIf { main.noteUnder }, statusLine).joinToString(" · ")
 
+                // (the big line at the top says the time left)
+                home != null -> main?.note?.takeIf { main.noteUnder } ?: statusLine
+
                 else -> main?.note ?: statusLine
-            }
+            } ?: LocalTitleExtras.current.chips
+                .joinToString(" · ")
+                .takeIf { home != null }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier =
                 Modifier
-                    .padding(start = side, end = side, top = if (wordsUnder) CALM_LINE_UNDER_TOP else CALM_LINE_TOP)
-                    .widthIn(max = words)
+                    .padding(
+                        start = side,
+                        end = side,
+                        top =
+                            when {
+                                home != null -> bar + HOME_LINE
+                                wordsUnder -> CALM_LINE_UNDER_TOP
+                                else -> CALM_LINE_TOP
+                            },
+                    ).widthIn(max = words)
                     .height(if (wordsUnder) 18.dp else 20.dp),
         ) {
             val progress = main?.progress
-            if (progress != null && !inside && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
+            if (progress != null && !inside && home == null && (focused == null || focused === main)) CalmProgressBar(progress, 110.dp)
             if (!line.isNullOrBlank()) {
                 Text(
                     text = line,
@@ -433,7 +496,7 @@ internal fun WideRowsTitlePage(
                 selected = selectedTab,
                 modifier =
                     Modifier
-                        .padding(start = side - 14.dp, end = side, top = CALM_TABS_TOP)
+                        .padding(start = side - 14.dp, end = side, top = tabsTop)
                         .onFocusChanged { tabsHaveFocus = it.hasFocus }
                         .onPreviewKeyEvent {
                             wordsTab && it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && words.enter()
@@ -441,11 +504,11 @@ internal fun WideRowsTitlePage(
                 down = tabBody,
             )
             // E1: a tab that pins its first row may slide it up into the gap under the tab line
-            val pins = sections.getOrNull(tab)?.let { it.scrolls && it.pinFirstRow } == true
+            val pins = sections.getOrNull(tab)?.let { it.scrolls && it.pinFirstRow && home == null } == true
             val lift = if (pins) CALM_BODY_LIFT else CALM_BODY_ROOM
             Box(
                 Modifier
-                    .padding(top = CALM_BODY_TOP - lift)
+                    .padding(top = bodyTop - lift)
                     .fillMaxSize()
                     .onFocusChanged { bodyHasFocus = it.hasFocus }
                     .focusRequester(tabBody),
@@ -498,6 +561,52 @@ internal fun WideRowsTitlePage(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Home's words on a title's page: about the title, or about the episode the remote is on (only this is drawn again then) */
+@Composable
+private fun TopOfTitle(
+    top: TitleTop,
+    title: String,
+    story: String?,
+    extra: (@Composable () -> Unit)?,
+    modifier: Modifier,
+) {
+    val lit = top.lit()
+    Column(modifier) {
+        BigWords(
+            line = if (lit != null) lit.line else top.line,
+            name = top.name ?: title,
+            facts = lit?.facts ?: top.facts,
+            story = if (lit != null) lit.story else story,
+            lines = 1,
+            storyLines = if (extra != null) 1 else 2,
+        )
+        if (extra != null) Box(Modifier.padding(top = 4.dp)) { extra() }
+    }
+}
+
+/** Whether the buttons fit in [room] with their words inside */
+@Composable
+private fun rememberFits(
+    buttons: List<TitleButton>,
+    room: Dp,
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = LocalTextStyle.current
+    val labels = buttons.map { it.label }
+    return remember(labels, room, density, style) {
+        with(density) {
+            val wide =
+                labels.mapIndexed { index, label ->
+                    val size = if (index == 0) BenflixType.body else BenflixType.small
+                    val word = measurer.measure(label, style.copy(fontSize = size, fontWeight = FontWeight.Medium), maxLines = 1)
+                    word.size.width.toDp() + if (index == 0) MAIN_AROUND else WORD_PAD * 2
+                }
+            wide.fold(WORD_GAP * (labels.size - 1)) { sum, one -> sum + one } <= room
         }
     }
 }
@@ -591,6 +700,8 @@ internal fun CalmTitleButton(
     noteInside: Boolean = false,
     /** Jellyfin feel T1: the page writes this button's word under it, so it stays an icon when the remote is on it */
     wordUnder: Boolean = false,
+    /** Its word stands in place of its icon, a little smaller than the main button's */
+    wordOnly: Boolean = false,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val shape = BenflixShapes.Pill
@@ -598,7 +709,7 @@ internal fun CalmTitleButton(
     // On a TV white means the remote is on it; a phone's main button is always white
     val rest = if (primary && (lit || isTvKnown)) mainAtRest(shape) else plainAtRest()
     val content = rest.words
-    val showWords = primary || big || fill || (hasFocus && !wordUnder)
+    val showWords = primary || big || fill || wordOnly || (hasFocus && !wordUnder)
     Surface(
         onClick = { if (off != null) onOffTap(off) else button.onClick() },
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -637,16 +748,37 @@ internal fun CalmTitleButton(
                             40.dp
                         },
                     ).padding(
-                        start = if (showWords) (if (big) 20.dp else 14.dp) else 11.dp,
-                        end = if (showWords) (if (big) 22.dp else 18.dp) else 11.dp,
+                        start =
+                            if (wordOnly) {
+                                WORD_PAD
+                            } else if (showWords) {
+                                (if (big) 20.dp else 14.dp)
+                            } else {
+                                11.dp
+                            },
+                        end =
+                            if (wordOnly) {
+                                WORD_PAD
+                            } else if (showWords) {
+                                (if (big) 22.dp else 18.dp)
+                            } else {
+                                11.dp
+                            },
                     ),
         ) {
-            BenflixIconImage(button.icon, color = tint, size = if (big) 22.dp else 18.dp)
+            if (!wordOnly) BenflixIconImage(button.icon, color = tint, size = if (big) 22.dp else 18.dp)
             if (showWords) {
                 Text(
                     text = button.label,
                     color = tint,
-                    fontSize = if (big) BenflixType.lead else BenflixType.body,
+                    fontSize =
+                        if (wordOnly) {
+                            BenflixType.small
+                        } else if (big) {
+                            BenflixType.lead
+                        } else {
+                            BenflixType.body
+                        },
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -685,7 +817,7 @@ internal fun CalmTitleButton(
                             .fillMaxWidth(progress.coerceIn(.02f, 1f))
                             .fillMaxHeight()
                             // (Finish F5: on the white Resume button the line is dark, like the words, so it reads)
-                            .background(if (noteInside) tint else Glowfin.Aqua),
+                            .background(if (noteInside || hasFocus) tint else Glowfin.Aqua),
                     )
                 }
             }

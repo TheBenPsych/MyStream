@@ -48,14 +48,19 @@ import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitlePosterRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
+import com.github.damontecres.wholphin.ui.detail.title.TitleTop
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
 import com.github.damontecres.wholphin.ui.detail.title.titleLinks
+import com.github.damontecres.wholphin.ui.door.TopLine
 import com.github.damontecres.wholphin.ui.door.lengthText
+import com.github.damontecres.wholphin.ui.main.oneScore
+import com.github.damontecres.wholphin.ui.main.rememberSaidNow
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixType
+import com.github.damontecres.wholphin.ui.theme.KidsLook
 import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -212,6 +217,8 @@ fun MovieHeroContent(
             }
             add(TitleButton(label = "More", icon = BenflixIcon.MORE, onClick = { showMore = true }))
         }
+    // On a TV the page stands like Home, with the same words (Ben 2026-12-28)
+    val asHome = rememberIsTv() && !easy && !KidsLook.on
     val scores = rememberScoreParts(movie)
     val strip =
         remember(movie, state.chosenStreams) {
@@ -274,7 +281,7 @@ fun MovieHeroContent(
                         scope = scope,
                         title = movie.title.orEmpty(),
                         story = dto.overview,
-                        strip = strip,
+                        strip = if (asHome) strip + scores.drop(1) else strip,
                         details = remember(movie, isAdmin) { titleDetails(movie, isAdmin) },
                         links = if (easy) emptyMap() else remember(movie) { titleLinks(movie, show = false, open = actions.openLink) },
                     )
@@ -302,7 +309,22 @@ fun MovieHeroContent(
                 )
             }
         }
+    val line = rememberSaidNow(movie) { today, at -> TopLine.about(movie, today, at) }
     TitlePage(
+        top =
+            if (asHome) {
+                TitleTop(
+                    line = line,
+                    facts =
+                        remember(movie, subDubInfo, scores) {
+                            listOfNotNull(movieInfo(movie), dto.officialRating, scores.oneScore(), subDubInfo?.label)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                        },
+                )
+            } else {
+                null
+            },
         title = movie.title.orEmpty(),
         originalTitle = dto.originalTitle,
         accent = BenflixColors.Movies,
@@ -317,8 +339,9 @@ fun MovieHeroContent(
         // D4: "English dub · Japanese with subtitles" under the buttons
         statusLine = if (easy) null else subDubInfo?.lines(show = false)?.joinToString(" · ")?.takeIf { it.isNotBlank() },
         rating = if (easy) null else dto.officialRating,
+        // (standing like Home there is no room for its part of a collection: that is in More, and in More like this)
         infoExtra =
-            if (part != null && collection != null) {
+            if (part != null && collection != null && !asHome) {
                 { TitleTextLink("Part ${part.first} of ${part.second} · ${collection.name}", { actions.openCollection(collection) }) }
             } else {
                 null

@@ -41,12 +41,18 @@ import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
+import com.github.damontecres.wholphin.ui.detail.title.TitleTop
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
+import com.github.damontecres.wholphin.ui.door.TopLine
 import com.github.damontecres.wholphin.ui.door.lengthText
 import com.github.damontecres.wholphin.ui.formatDate
+import com.github.damontecres.wholphin.ui.main.oneScore
+import com.github.damontecres.wholphin.ui.main.rememberSaidNow
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.premiereDay
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
+import com.github.damontecres.wholphin.ui.theme.KidsLook
+import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.util.items
 import com.github.damontecres.wholphin.util.DataLoadingState
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -345,15 +351,38 @@ fun EpisodeDetailsContent(
                 },
             )
         }
+    // On a TV the page stands like Home, with the same words and the show's picture (Ben 2026-12-28)
+    val asHome = rememberIsTv() && !KidsLook.on
+    val line = rememberSaidNow(ep) { today, at -> TopLine.about(ep, today, at) }
     TitlePage(
+        top =
+            if (asHome) {
+                TitleTop(
+                    line = line,
+                    facts =
+                        remember(ep, scores) {
+                            listOfNotNull(
+                                number.takeIf { it.isNotBlank() }?.replace(" ", " · "),
+                                ep.name.takeIf { dto.seriesName != null },
+                                dto.runTimeTicks?.ticks?.let(::lengthText),
+                                dto.premiereDay?.let { formatDate(it) },
+                                dto.officialRating,
+                                scores.oneScore(),
+                            ).joinToString(" · ")
+                        },
+                    name = dto.seriesName,
+                )
+            } else {
+                null
+            },
         title = ep.name.orEmpty(),
         accent = BenflixColors.Shows,
-        picture = TitlePicture.Wide(picture),
+        picture = if (asHome) TitlePicture.Backdrop(ep) else TitlePicture.Wide(picture),
         info = info,
         rating = dto.officialRating,
         infoExtra =
             dto.seriesName?.let { show ->
-                goToShowOnClick?.let { go -> { TitleTextLink(show, go) } }
+                goToShowOnClick?.let { go -> { TitleTextLink(if (asHome) "See the whole show" else show, go) } }
             },
         buttons = buttons,
         tabs = tabs,

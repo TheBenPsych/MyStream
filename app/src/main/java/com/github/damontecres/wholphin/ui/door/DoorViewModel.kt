@@ -1071,23 +1071,16 @@ class DoorViewModel
                 }
 
                 BECAUSE -> {
-                    val found =
-                        data.because(userId, BaseItemKind.MOVIE, dislikes)
-                            ?: data.because(userId, BaseItemKind.SERIES, dislikes)
-                    // Nothing watched yet: something they love instead (picked in the welcome)
-                    val loved =
-                        if (found != null) {
-                            null
-                        } else {
-                            data.loved(userId, BaseItemKind.MOVIE, dislikes) ?: data.loved(userId, BaseItemKind.SERIES, dislikes)
-                        }
-                    if (found != null) {
-                        putOrRemove(order, likeRow(BECAUSE, "Because you watched", found))
-                    } else if (loved != null) {
-                        putOrRemove(order, likeRow(BECAUSE, "Because you loved", loved))
-                    } else {
-                        remove(BECAUSE)
-                    }
+                    val picks = data.picked(userId, dislikes)
+                    putOrRemove(
+                        order,
+                        DoorRowData(
+                            BECAUSE,
+                            "Picked for tonight",
+                            picks.map { it.item },
+                            notes = picks.associate { it.item.id.toString() to it.why },
+                        ).cut(),
+                    )
                 }
 
                 NEW -> {
@@ -1154,7 +1147,7 @@ class DoorViewModel
                 title = title,
                 items = found.map { it.show },
                 days = next.associate { it.show.id.toString() to Tonight.dayWords(it.day, today) },
-                notes = next.associate { it.show.id.toString() to Tonight.soonNote(it, today) },
+                notes = next.associate { it.show.id.toString() to TopLine.coming(it, today) },
             ).cut()
         }
 
@@ -1175,6 +1168,7 @@ class DoorViewModel
             val next = async { data.nextUp(userId) }
             val last = async { data.lastWatched(userId) }
             val fresh = async { newest(userId, libs, dislikes).take(DoorDataService.ROW) }
+            val after = async { data.afterShow(userId, last.await(), dislikes) }
             val partWay = (movies.await() + episodes.await()).sortedByDescending { it.data.userData?.lastPlayedDate }
             val newest = fresh.await()
             nextPick = pickFrom(newest)
@@ -1191,6 +1185,7 @@ class DoorViewModel
                         today = java.time.LocalDate.now(),
                         lastWatched = last.await(),
                         withNewEpisodes = NEW_EPISODES in order,
+                        after = after.await(),
                     ).forEach { putOrRemove(order, it) }
             // Tower may have to look for a while the first time: the row shows without waiting, and what's coming up
             // joins it once it's known
@@ -1413,6 +1408,7 @@ class DoorViewModel
             }
             return when (key.substringBefore(':')) {
                 BECAUSE, LOVED -> {
+                    if (door == null && key == BECAUSE) return data.picked(userId, dislikes).map { it.item }
                     val about = key.substringAfter(':').toUUIDOrNull() ?: return emptyList()
                     // (Home's row is about a movie or about a show, and is all of that kind)
                     val kinds = if (door == null) listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES) else listOf(type)
@@ -1578,7 +1574,7 @@ class DoorViewModel
 
             /** Last time's snapshot is shown for up to a week (fresh rows replace it as they load) */
             private const val SNAPSHOT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
-            private const val SNAPSHOT_FORMAT = 3
+            private const val SNAPSHOT_FORMAT = 4
 
             /** Rows that come out different every time; a refresh keeps the copy already on screen */
             private val SHUFFLED = setOf(BECAUSE, MORE_GENRE, ANIME, STAND_UP, GEMS, WATCH_AGAIN, DUBBED)
