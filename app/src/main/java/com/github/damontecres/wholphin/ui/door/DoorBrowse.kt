@@ -155,8 +155,8 @@ internal fun FindPage(
             animeIds = emptySet(),
             movies = movies,
             rememberKey = viewModel.gridKey(door, find?.let { Finds.KEY + it.key } ?: "all"),
+            // What a word finds comes best first; everything comes newest first, as it always did
             sorts =
-                // (what a word finds comes best first; everything comes newest first, as it always did)
                 listOfNotNull(
                     TitleSort.SCORE.takeIf { plain },
                     TitleSort.NEWEST_EPISODE.takeIf { !movies },
