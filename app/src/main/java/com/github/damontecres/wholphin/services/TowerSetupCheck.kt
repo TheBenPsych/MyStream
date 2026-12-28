@@ -67,7 +67,7 @@ class TowerSetupCheck
              * Bump this (and SETUP_VERSION in server/benflix-games-helper.py, and SETUP_NEEDED in web server.js)
              * whenever a change only works after the setup command runs again, and say what it is in [WAITING].
              */
-            const val SETUP_NEEDED = 24
+            const val SETUP_NEEDED = 25
 
             /** For each setup number, what starts working once Tower has it */
             val WAITING: Map<Int, List<String>> =
@@ -170,6 +170,10 @@ class TowerSetupCheck
                     24 to
                         listOf(
                             "Small problems on Tower are noted, and the repeating ones show on Server > Something's wrong > Tower is slow or off",
+                        ),
+                    25 to
+                        listOf(
+                            "About 1,480 live channels instead of 600, with new types like Music, Local news and Game shows",
                         ),
                 )
 
