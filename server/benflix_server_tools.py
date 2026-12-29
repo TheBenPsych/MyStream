@@ -1262,7 +1262,9 @@ def hand_over(kind, tmdb, how):
     profiles = [p.get("id") for p in _arr(app, "GET", "/api/v3/qualityprofile") or []]
     folders = [str(f.get("path") or "").rstrip("/") for f in _arr(app, "GET", "/api/v3/rootfolder") or []]
     profile = next((p for p in how.get("profiles") or [] if p in profiles), None) or (profiles or [None])[0]
-    folder = next((f for f in how.get("folders") or [] if f and f.rstrip("/") in folders), None) or (folders or [None])[0]
+    # No folder named: never the anime one, which can be first in the list (Ben 2026-12-29: Mystery Team in Anime movies)
+    plain = [f for f in folders if "anime" not in f.rsplit("/", 1)[-1].lower()] or folders
+    folder = next((f for f in how.get("folders") or [] if f and f.rstrip("/") in folders), None) or (plain or [None])[0]
     if not profile or not folder:
         raise ToolError(502, f"{nice} has no folder or quality rules to put it with.")
     body = {**found[0], "qualityProfileId": profile, "rootFolderPath": folder, "monitored": True, "tags": how.get("tags") or []}
