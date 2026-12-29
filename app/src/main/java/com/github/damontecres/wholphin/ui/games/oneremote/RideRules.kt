@@ -187,10 +187,19 @@ internal enum class Trick {
 
     /** Stops, goes back into the dark and comes back changed */
     BACK,
+
+    /** Right behind somebody who runs */
+    CHASE,
+
+    /** Followed the elevator down, and is at the doors when they open */
+    WAITS,
+
+    /** Looks in where the elevator is stuck between two floors */
+    GAP,
 }
 
 /** What is wrong on a floor. The panel says so before the doors open. */
-internal enum class Trouble { POWER, SMOKE, SPRINKLERS, STICKY }
+internal enum class Trouble { POWER, SMOKE, SPRINKLERS, STICKY, LAMPS }
 
 /** At [time] seconds somebody is this far away (4 = the end of the hallway, 1 = the doors) and this far off the middle */
 internal data class Spot(
@@ -211,7 +220,12 @@ internal class Walker(
     val trick: Trick? = null,
     /** Somebody human in a mask, or behind too many boxes */
     val disguised: Boolean = false,
+    /** Somebody who trips and gets up again */
+    val falls: Boolean = false,
 ) {
+    /** Whether somebody who tripped is on the floor */
+    fun down(time: Float): Boolean = falls && time >= path[1].time && time < path[2].time
+
     val appears: Float get() = path.first().time
 
     /** When it steps into the elevator, if the doors are still open */
@@ -235,7 +249,7 @@ internal class Walker(
         path: List<Spot> = this.path,
         trick: Trick? = this.trick,
         disguised: Boolean = this.disguised,
-    ) = Walker(who, monster, path, looks, side, way, trick, disguised)
+    ) = Walker(who, monster, path, looks, side, way, trick, disguised, falls)
 
     fun spot(time: Float): Spot {
         if (time <= appears) return path.first()
@@ -258,6 +272,12 @@ internal class Stop(
     val prop: Int = 0,
     /** Nobody to save: the big one holds the doors */
     val big: Boolean = false,
+    /** The one that follows the elevator down looks on from here. It never gets in. */
+    val watcher: Watcher? = null,
+    /** The elevator is stuck between two floors, and something looks in from above (-1) or from below (1) */
+    val stuck: Int = 0,
+    /** From when the doors work */
+    val works: Float = 0f,
 ) {
     val people: Int get() = walkers.count { !it.monster }
 
@@ -267,6 +287,12 @@ internal class Stop(
     /** The lights go off for a moment, exactly when the one that only moves in the dark moves */
     fun dark(time: Float): Boolean = walkers.any { it.trick == Trick.DARK && it.moves(time) }
 }
+
+/** [stage]: far away (1), a few steps closer (2), or at the glass once the doors are shut (3) */
+internal data class Watcher(
+    val who: Tenant,
+    val stage: Int,
+)
 
 /** Draws up the ride: 22 people over all the stops, easier at the top than near the ground */
 internal class RidePlan(
@@ -282,7 +308,10 @@ internal class RidePlan(
         // Some stops have nobody to save. The first one teaches: somebody walks up and gets in.
         val busy = count - 3
         val people = IntArray(count)
-        val order = (1 until count).shuffled(random)
+        // On three floors nobody is left to save, never on the first ones
+        val waits = random.nextInt(count / 2, count)
+        val empty = (CALM until waits).shuffled(random).take(2).sorted() + waits
+        val order = ((1 until count) - empty.toSet()).shuffled(random)
         people[0] = 1
         order.take(busy - 1).forEach { people[it] = 1 }
         order
@@ -293,12 +322,60 @@ internal class RidePlan(
         val floors = (2..TOP - 1).shuffled(random).take(count - 1).sortedDescending()
         val halls = halls(count)
         // Each kind of trouble once and some twice, when everybody knows how it goes
-        val wrong = Trouble.entries + Trouble.entries.shuffled(random).take(2)
-        val trouble = (CALM until count).shuffled(random).zip(wrong).toMap()
-        return List(count) { i ->
-            val walkers = walkers(people[i], i / (count - 1f), i == 0, halls[i], trouble[i], i >= CALM - 1)
-            Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers, trouble[i], if (i < CALM - 1) 0 else prop(walkers, halls[i]))
+        val wrong = Trouble.entries + Trouble.entries.shuffled(random).take(1)
+        val trouble = ((CALM until count) - setOf(empty.first(), empty.last())).shuffled(random).zip(wrong).toMap()
+        val stops =
+            MutableList(count) { i ->
+                val walkers = walkers(people[i], i / (count - 1f), i == 0, halls[i], trouble[i], i >= CALM - 1)
+                Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers, trouble[i], if (i < CALM - 1) 0 else prop(walkers, halls[i]))
+            }
+        stops[empty.first()] = stuck(stops[empty.first()], empty.first() / (count - 1f))
+        follow(stops, empty.last())
+        return stops
+    }
+
+    /** The elevator stops by itself, and the doors open between two floors. They need a few seconds before they work again. */
+    private fun stuck(
+        stop: Stop,
+        hard: Float,
+    ): Stop {
+        val works = between(2.4f, 3.6f)
+        val side = between(-.5f, .5f)
+        val at = works + SHUT + 1.5f - .4f * hard + between(0f, .3f)
+        val path = listOf(Spot(.9f, 3f, side), Spot(works, 2f, side), Spot(at, 1f, side * .4f))
+        return Stop(
+            stop.floor,
+            stop.hall,
+            listOf(Walker(cast().first(), true, path, FROM_THE_START, trick = Trick.GAP).around(stop.hall)),
+            stuck = if (random.nextBoolean()) 1 else -1,
+            works = works,
+        )
+    }
+
+    /**
+     * One of them follows the elevator down: far away, a few steps closer, at the glass, and then it is there first.
+     * [last] is the floor (without people) where it waits.
+     */
+    private fun follow(
+        stops: MutableList<Stop>,
+        last: Int,
+    ) {
+        val clear = { i: Int -> stops[i].stuck == 0 && stops[i].trouble !in setOf(Trouble.POWER, Trouble.SMOKE, Trouble.LAMPS) }
+        val before = (1 until last).filter(clear)
+        val without = { who: Tenant -> before.filter { i -> stops[i].walkers.none { it.who == who } } }
+        val who = cast().firstOrNull { without(it).size >= 3 } ?: return
+        without(who).shuffled(random).take(3).sorted().forEachIndexed { n, i ->
+            val stop = stops[i]
+            stops[i] = Stop(stop.floor, stop.hall, stop.walkers, stop.trouble, stop.prop, watcher = Watcher(who, n + 1))
         }
+        val at = SHUT + between(1.35f, 1.6f)
+        val path = listOf(Spot(0f, 1.6f, 0f), Spot(at - .45f, 1.3f, 0f), Spot(at, 1f, 0f))
+        stops[last] =
+            Stop(
+                stops[last].floor,
+                stops[last].hall,
+                listOf(Walker(who, true, path, FROM_THE_START, trick = Trick.WAITS).around(stops[last].hall)),
+            )
     }
 
     /** The next few floors of a ride that doesn't end. [done] says how many there were already. */
@@ -310,7 +387,7 @@ internal class RidePlan(
         val trouble = random.nextInt(BATCH)
         var floor = from
         val out =
-            List(BATCH) { i ->
+            MutableList(BATCH) { i ->
                 val number = done + i
                 val people = if (number == 0) 1 else listOf(0, 1, 1, 1, 1, 2, 2).random(random)
                 // Faster and faster, up to where good eyes can still keep up
@@ -320,6 +397,12 @@ internal class RidePlan(
                 if (number > 0) floor -= random.nextInt(1, 4)
                 Stop(floor, halls[i], walkers, wrong, if (number < CALM - 1) 0 else prop(walkers, halls[i]))
             }
+        val empty = out.indices.lastOrNull { done + it >= CALM && out[it].people == 0 }
+        if (empty == BATCH - 1) {
+            follow(out, empty)
+        } else if (empty != null) {
+            out[empty] = stuck(out[empty], 1f)
+        }
         return if (done / BATCH % 3 == 2) out + Stop(floor - 1, halls.last(), emptyList(), big = true) else out
     }
 
@@ -411,6 +494,10 @@ internal class RidePlan(
                     through(who, maxOf(last, .8f) + space + between(0f, .8f), space, hall)
                 }
 
+                tricks && people > 0 && random.nextInt(100) < CHASES -> {
+                    chase(who, out, space, walk)
+                }
+
                 tricks && random.nextInt(100) < TRICKS -> {
                     trick(who, out, space, start = pace(who), hall = hall, trouble = trouble)
                 }
@@ -468,6 +555,49 @@ internal class RidePlan(
         return out.map { it.around(hall) }
     }
 
+    /**
+     * Somebody runs, and it is right behind them. Some trip and get up again, and some just can't go any faster. It has
+     * to stop and snatch at them, so there is always time to shut the doors behind their last foot.
+     */
+    private fun chase(
+        who: Tenant,
+        people: MutableList<Walker>,
+        space: Float,
+        walk: Float,
+    ): Walker {
+        val before = if (people.size > 1) people[people.lastIndex - 1].arrives else 0f
+        val how = random.nextInt(3)
+        val falls = how == 1
+        val lane = between(-.4f, .4f)
+        val to = between(-.3f, .3f)
+        val half = (lane + to) / 2
+        val start = between(.2f, .5f)
+        val takes =
+            when (how) {
+                0 -> walk * .62f
+                1 -> walk * .5f + FELL + .6f
+                else -> walk * 1.15f
+            }
+        val at = maxOf(before + .7f, start + takes)
+        val fell = at - .75f - FELL
+        val middle = start + (at - start) * .5f
+        val way = if (falls) listOf(Spot(fell, 2.1f, lane), Spot(fell + FELL, 2f, lane)) else listOf(Spot(middle, 2.5f, half))
+        people[people.lastIndex] =
+            Walker(people.last().who, false, listOf(Spot(start, 4f, lane)) + way + Spot(at, 1f, to), falls = falls)
+        val near = if (falls) Spot(fell + FELL * .8f, 2.45f, lane) else Spot(middle + .1f, 2.95f, half)
+        val path =
+            listOf(
+                Spot(start + .25f, 4f, lane),
+                near,
+                Spot(at + .05f, 1.55f, to),
+                Spot(at + space - .4f, 1.4f, to),
+                Spot(at + space, 1f, to),
+            )
+        // Sometimes it looks as if two of them run
+        val looks = if (random.nextBoolean()) FROM_THE_START else turning(near.time, Look.FULL)
+        return Walker(who, true, path, looks, trick = Trick.CHASE)
+    }
+
     /** Nobody walks across a hole in the floor */
     private fun Walker.around(hall: Hall): Walker =
         if (hall.broken != Way.FLOOR || side != 0 || way != Way.WALK || trick == Trick.INSIDE) {
@@ -492,14 +622,21 @@ internal class RidePlan(
         val could =
             Trick.entries.filter {
                 when (it) {
+                    // Those have floors of their own
+                    Trick.CHASE, Trick.WAITS, Trick.GAP -> false
+
                     Trick.TWIN -> behind && !lead.disguised
+
                     Trick.LOW -> behind
-                    Trick.DARK -> trouble != Trouble.POWER
+
+                    Trick.DARK -> trouble != Trouble.POWER && trouble != Trouble.LAMPS
+
                     Trick.INSIDE -> free(people, hall).isNotEmpty()
+
                     else -> true
                 }
             }
-        val full = listOf(0f to Look.FULL)
+        val full = FROM_THE_START
         val lane = between(-.35f, .35f)
         val soon = last + space
         // The ones that look human first come by more often
@@ -574,6 +711,10 @@ internal class RidePlan(
                     turning(at - run - .4f, Look.FULL),
                     trick = trick,
                 )
+            }
+
+            Trick.CHASE, Trick.WAITS, Trick.GAP -> {
+                error("$trick has floors of its own")
             }
         }
     }
@@ -748,8 +889,19 @@ internal class RidePlan(
         /** Out of 100 monsters that don't come through something broken, this many do something nobody expects */
         private const val TRICKS = 38
 
+        /** Out of 100 on a floor with people, this many run after somebody */
+        private const val CHASES = 22
+
+        /** Seconds somebody who trips is down */
+        private const val FELL = .8f
+
+        /** When a lamp goes out, and how far away the dark begins then. The one over the doors stays on. */
+        val LAMPS = listOf(.9f to 2.95f, 1.9f to 2.06f, 2.9f to 1.5f)
+
+        private val FROM_THE_START = listOf(0f to Look.FULL)
+
         /** Out of 100 of the others, this many look wrong from the first moment */
-        private const val EARLY = 12
+        private const val EARLY = 6
 
         /** Seconds a face slips */
         private const val SLIP = .22f
@@ -763,9 +915,38 @@ internal class RidePlan(
     }
 }
 
+/** An arm between the doors. Every press pushes it out a bit, and it pushes too. */
+internal class Arm(
+    /** 1 = pushed out, 0 = the doors are open */
+    var power: Float = .45f,
+) {
+    var time = 0f
+        private set
+    private var pushedAt = -9f
+
+    val out: Boolean get() = power >= 1f
+    val inside: Boolean get() = power <= 0f
+
+    fun press() {
+        if (out || inside) return
+        power += .2f
+        pushedAt = time
+    }
+
+    fun tick(seconds: Float) {
+        if (out || inside) return
+        time += seconds
+        power -= .4f * seconds
+    }
+
+    val doors: Float
+        get() = if (out) 1f else .76f + .16f * maxOf(0f, power) + .03f * maxOf(0f, 1f - (time - pushedAt) / .15f)
+}
+
 /**
- * The big one at the bottom. It is too big to get in, so it holds the doors open. OK while its eyes are shut hits its
- * hands, and after three hits it lets go. Every wrong press lets it pull further, and so does a blink nobody used.
+ * The big one at the bottom. It is too big to get in, so it pulls at the doors the whole time. OK while all its eyes are
+ * shut hits its hands and wins some of it back. Sometimes only half of them shut: that is a trick. After three hits one
+ * last arm reaches in. Every wrong press lets it pull further, and so does a blink nobody used.
  */
 internal class BigOne(
     private val random: Random,
@@ -775,8 +956,8 @@ internal class BigOne(
     var hits = 0
         private set
 
-    /** At 3 the doors come off */
-    var reach = 0f
+    /** How much of the doors is still ours. At 0 they come off. */
+    var held = .8f
         private set
 
     /** When the doors last hit its hands, and when it last pulled at them */
@@ -784,23 +965,40 @@ internal class BigOne(
         private set
     var pulledAt = -9f
         private set
-    private var blinkAt = 2f
 
-    private val blinks: Float get() = .9f - .1f * hits
+    /** The last one, after three hits */
+    var arm: Arm? = null
+        private set
+    var tricks = 0
+        private set
+    private var trick = false
+    private var blinkAt = 2.4f
 
-    val asleep: Boolean get() = time >= blinkAt
-    val won: Boolean get() = hits >= 3
-    val lost: Boolean get() = reach >= 3f
+    private val blinks: Float get() = if (trick) .7f else .95f - .08f * hits
+    private val shut: Boolean get() = arm == null && time >= blinkAt
+
+    val asleep: Boolean get() = shut && !trick
+
+    /** Only half of its eyes are shut */
+    val winks: Boolean get() = shut && trick
+    val won: Boolean get() = arm?.out == true
+    val lost: Boolean get() = held <= 0f || arm?.inside == true
 
     fun press() {
+        if (won || lost) return
+        arm?.let {
+            it.press()
+            return
+        }
         // Nobody means to press twice within half a second
-        if (won || lost || time - maxOf(hitAt, pulledAt) < .5f) return
+        if (time - maxOf(hitAt, pulledAt) < .5f) return
         if (asleep) {
             hits++
+            held = minOf(.85f, held + .2f)
             hitAt = time
-            rest()
+            if (hits == HITS) arm = Arm(.55f) else rest()
         } else {
-            reach += 1f
+            held -= .22f
             pulledAt = time
         }
     }
@@ -808,24 +1006,37 @@ internal class BigOne(
     fun tick(seconds: Float) {
         if (won || lost) return
         time += seconds
+        arm?.let {
+            if (time - hitAt > .5f) it.tick(seconds)
+            return
+        }
+        held -= .045f * seconds
         if (time >= blinkAt + blinks) {
-            reach += .5f
-            pulledAt = time
+            if (!trick) {
+                held -= .12f
+                pulledAt = time
+            }
             rest()
         }
     }
 
     private fun rest() {
-        blinkAt = time + 1.2f + random.nextFloat() * 1.6f
+        // Never two tricks in a row, and at least one before the last hit
+        trick = !trick && hits > 0 && (random.nextFloat() < .45f || (hits == HITS - 1 && tricks == 0))
+        if (trick) tricks++
+        blinkAt = time + .8f + random.nextFloat() * 1.2f
     }
 
     /** How far the doors are shut */
     val doors: Float
         get() {
-            val held = .2f + .07f * hits - .05f * reach
             val slam = (1f - (time - hitAt) / .45f).coerceIn(0f, 1f)
-            return if (won) 1f else (held + .3f * slam).coerceIn(0f, 1f)
+            return if (won) 1f else arm?.doors ?: (.36f * held + .3f * slam).coerceIn(0f, 1f)
         }
+
+    private companion object {
+        const val HITS = 3
+    }
 }
 
 /** One player rides down, floor by floor. OK shuts the doors, and one monster inside ends it. */
@@ -836,7 +1047,16 @@ internal class RideGame(
     /** The floors of today's ride */
     given: List<Stop>? = null,
 ) {
-    enum class Step { RIDING, HALL, BIG, SHUT, OVER }
+    enum class Step {
+        RIDING,
+        HALL,
+
+        /** The doors caught an arm */
+        ARM,
+        BIG,
+        SHUT,
+        OVER,
+    }
 
     private val ahead = Building.entries.shuffled(random).toMutableList()
     private val all: MutableList<Stop> =
@@ -876,6 +1096,35 @@ internal class RideGame(
         private set
     val caught: Boolean get() = big?.lost == true
 
+    /** Between the doors at this stop, and whose it is */
+    var arm: Arm? = null
+        private set
+    var reaches: Walker? = null
+        private set
+
+    /** How many seconds the doors were ahead of a monster here, if it was really close, and whether somebody just made it */
+    var hair: Float? = null
+        private set
+    var squeezed = false
+        private set
+
+    /** Close calls on this ride, and the closest one: how many seconds, and on which floor */
+    var calls = 0
+        private set
+    var closest: Pair<Float, Int>? = null
+        private set
+
+    /** Everything slows down while it is really close */
+    val slow: Boolean
+        get() {
+            val shut = shutAt ?: return false
+            return step == Step.HALL && shut - time < .24f &&
+                stop.walkers.any {
+                    it.arrives > (if (it.monster) shut else shut - SQUEEZE) &&
+                        it.arrives <= (if (it.monster) shut + HAIR else shut)
+                }
+        }
+
     /** Everybody in the elevator who is good for something */
     private val with = linkedMapOf<Helper, Tenant>()
     val helpers: Map<Helper, Tenant> get() = with
@@ -897,7 +1146,10 @@ internal class RideGame(
     private var took = RidePlan.SHUT
 
     /** 0 = wide open, 1 = shut */
-    val doors: Float get() = big?.doors ?: shutAt?.let { (1 - (it - time) / took).coerceIn(0f, 1f) } ?: 0f
+    val doors: Float get() =
+        big?.doors ?: arm?.takeIf { monster == null }?.doors
+            ?: shutAt?.let { (1 - (it - time) / took).coerceIn(0f, 1f) }
+            ?: 0f
 
     fun open() {
         if (step != Step.RIDING) return
@@ -907,22 +1159,28 @@ internal class RideGame(
         left = 0
         joined = null
         fetched = null
+        arm = null
+        reaches = null
+        hair = null
+        squeezed = false
         big = if (stop.big) BigOne(random) else null
         step = if (stop.big) Step.BIG else Step.HALL
     }
 
-    /** OK. A second press changes nothing. */
+    /** OK. A second press changes nothing, unless there is an arm in the doors. Between two floors they don't work right away. */
     fun press() {
         if (step == Step.BIG) big?.press()
-        if (step == Step.HALL && shutAt == null) {
+        if (step == Step.ARM) arm?.press()
+        if (step == Step.HALL && shutAt == null && time >= stop.works) {
             took = shut
             shutAt = time + took
         }
     }
 
-    /** True when somebody got in or the stop is over */
+    /** True when something changed: somebody got in, the doors work again or the stop is over */
     fun tick(seconds: Float): Boolean {
         big?.takeIf { step == Step.BIG }?.let { return hold(it, seconds) }
+        arm?.takeIf { step == Step.ARM }?.let { return push(it, seconds) }
         if (step != Step.HALL) return false
         val before = time
         time += seconds
@@ -933,9 +1191,31 @@ internal class RideGame(
         saved += people.size
         people.forEach { board(it) }
         monster = inside.firstOrNull { it.monster }
+        val late = monster
+        // A moment too late: the doors catch its arm
+        if (late != null && shutAt != null) {
+            reaches = late
+            monster = null
+            arm = Arm()
+            step = Step.ARM
+            time = late.arrives
+            shutAt = time - .001f
+            return true
+        }
         val done = monster != null || shutAt?.let { time >= it } == true
         if (done) finish()
-        return done || people.isNotEmpty()
+        return done || people.isNotEmpty() || (before < stop.works && time >= stop.works)
+    }
+
+    private fun push(
+        arm: Arm,
+        seconds: Float,
+    ): Boolean {
+        time += seconds
+        arm.tick(seconds)
+        if (arm.inside) monster = reaches
+        if (arm.inside || arm.out) finish()
+        return arm.inside || arm.out
     }
 
     private fun hold(
@@ -944,13 +1224,13 @@ internal class RideGame(
     ): Boolean {
         time += seconds
         val hits = big.hits
-        val reach = big.reach
+        val held = big.pulledAt
         big.tick(seconds)
         if (big.won || big.lost) {
             if (big.won) wall += "big_$building".lowercase()
             step = Step.SHUT
         }
-        return big.won || big.lost || hits != big.hits || reach != big.reach
+        return big.won || big.lost || hits != big.hits || held != big.pulledAt
     }
 
     private fun board(who: Tenant) {
@@ -965,6 +1245,16 @@ internal class RideGame(
         left = stop.people - aboard
         step = Step.SHUT
         if (monster != null) return
+        val shut = shutAt ?: time
+        hair =
+            stop.walkers
+                .filter { it.monster && it !== reaches && it.shows <= shut }
+                .map { it.arrives - shut }
+                .filter { it <= HAIR }
+                .minOrNull()
+        hair?.let { if (it < (closest?.first ?: 9f)) closest = it to stop.floor }
+        squeezed = stop.walkers.any { !it.monster && it.arrives <= shut && it.arrives > shut - SQUEEZE }
+        if (hair != null || reaches != null || squeezed) calls++
         // Not the ones that never came close
         stop.walkers.filter { it.monster && it.shows <= time }.forEach {
             wall += if (it.trick == Trick.LOW) "crawler" else "${it.who.name}_face".lowercase()
@@ -1002,6 +1292,10 @@ internal class RideGame(
 
         /** About four minutes, and then the big one */
         const val STOPS = 20
+
+        /** Seconds: a monster this much too late was really close, and so was somebody who got in this long before the end */
+        private const val HAIR = .35f
+        private const val SQUEEZE = .25f
 
         /** How long oiled doors take, next to plain ones */
         private const val OILED = .7f

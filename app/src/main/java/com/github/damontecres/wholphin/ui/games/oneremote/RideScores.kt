@@ -50,6 +50,13 @@ internal class RideScores(
         }
     }
 
+    /** The closest call there ever was here, in seconds. True when this one is. */
+    fun close(seconds: Float): Boolean {
+        if (seconds >= prefs.getFloat(CLOSEST, 9f)) return false
+        prefs.edit { putFloat(CLOSEST, seconds) }
+        return true
+    }
+
     /** The apartments were there first, so theirs has the plain name */
     private fun key(
         kind: RideKind,
@@ -63,6 +70,7 @@ internal class RideScores(
 
     private companion object {
         const val BEST = "going_down_best"
+        const val CLOSEST = "going_down_closest"
         const val LAST = "going_down_building"
         const val WALL = "going_down_wall"
         const val DAY = "going_down_best_day"
@@ -117,6 +125,9 @@ internal object RideDays {
             from[4].jsonArray.map { walker(it.jsonArray) },
             from[2].word.takeIf { it.isNotEmpty() }?.let { Trouble.valueOf(it) },
             from[3].jsonPrimitive.int,
+            watcher = from[5].word.takeIf { it.isNotEmpty() }?.let { Watcher(Tenant.valueOf(it), from[6].jsonPrimitive.int) },
+            stuck = from[7].jsonPrimitive.int,
+            works = from[8].jsonPrimitive.float,
         )
     }
 
@@ -132,6 +143,7 @@ internal object RideDays {
             way = from[2].word.takeIf { it.isNotEmpty() }?.let { Way.valueOf(it) } ?: Way.WALK,
             trick = from[3].word.takeIf { it.isNotEmpty() }?.let { Trick.valueOf(it) },
             disguised = from[4].jsonPrimitive.int == 1,
+            falls = from[4].jsonPrimitive.int == 2,
         )
     }
 

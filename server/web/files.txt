@@ -274,6 +274,7 @@ img/games/table_five_dice.webp
 img/games/table_crazy_eights.webp
 img/games/table_go_fish.webp
 img/games/table_blackjack.webp
+img/ride/arm.webp
 img/ride/bellhop_face.webp
 img/ride/bellhop_full.webp
 img/ride/bellhop_human.webp

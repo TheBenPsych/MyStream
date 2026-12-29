@@ -266,7 +266,7 @@ enum class TableGame(
         listOf(
             "Let people walk into the elevator.",
             "Shut the doors before a monster gets there. Most look like people until the last moment.",
-            "One monster inside ends the ride.",
+            "One monster inside ends the ride. If only its arm is in the doors, press OK as fast as you can.",
             "Ride down five buildings, or take the ride that never ends.",
             "Some people help you once they're inside, and something big waits at the bottom.",
         ),
