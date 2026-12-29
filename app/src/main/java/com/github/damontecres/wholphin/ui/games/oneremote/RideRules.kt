@@ -63,6 +63,10 @@ internal enum class Hall(
     DOOR_GREEN(Way.DOOR, 1),
     FLOOR_AMBER(Way.FLOOR, -1),
     FLOOR_GREEN(Way.FLOOR, 1),
+    LAUNDRY,
+    BASEMENT,
+    PLANTS,
+    PLASTIC,
     HOSPITAL_WARD,
     HOSPITAL_NIGHT,
     HOSPITAL_ALARM,
@@ -71,6 +75,10 @@ internal enum class Hall(
     HOSPITAL_DOOR(Way.DOOR, 1),
     HOSPITAL_FLOOR(Way.FLOOR, -1),
     HOSPITAL_FLOODED,
+    HOSPITAL_MORGUE,
+    HOSPITAL_KIDS,
+    HOSPITAL_XRAY,
+    HOSPITAL_SHEETS,
     HOTEL_RED,
     HOTEL_BLUE,
     HOTEL_GREEN,
@@ -79,6 +87,10 @@ internal enum class Hall(
     HOTEL_DOOR(Way.DOOR, -1),
     HOTEL_FLOOR(Way.FLOOR, 1),
     HOTEL_BURNT,
+    HOTEL_BALLROOM,
+    HOTEL_KITCHEN,
+    HOTEL_POOL,
+    HOTEL_ATTIC,
     SCHOOL_HALL,
     SCHOOL_NIGHT,
     SCHOOL_GYM,
@@ -87,6 +99,10 @@ internal enum class Hall(
     SCHOOL_DOOR(Way.DOOR, 1),
     SCHOOL_FLOOR(Way.FLOOR, -1),
     SCHOOL_BURNT,
+    SCHOOL_LIBRARY,
+    SCHOOL_STAGE,
+    SCHOOL_SHOWERS,
+    SCHOOL_BOILER,
     SHIP_DECK,
     SHIP_NIGHT,
     SHIP_ALARM,
@@ -95,6 +111,10 @@ internal enum class Hall(
     SHIP_DOOR(Way.DOOR, -1),
     SHIP_FLOOR(Way.FLOOR, 1),
     SHIP_SINKING,
+    SHIP_CARGO,
+    SHIP_FREEZER,
+    SHIP_OFFICERS,
+    SHIP_NETS,
 }
 
 /** Where the elevator is: its hallways, and who works there. The people from the apartments turn up everywhere. */
@@ -102,11 +122,11 @@ internal enum class Building(
     looks: ClosedRange<Hall>,
     val staff: List<Tenant>,
 ) {
-    APARTMENTS(Hall.AMBER..Hall.FLOOR_GREEN, emptyList()),
-    HOSPITAL(Hall.HOSPITAL_WARD..Hall.HOSPITAL_FLOODED, listOf(Tenant.SURGEON, Tenant.PATIENT, Tenant.ORDERLY)),
-    HOTEL(Hall.HOTEL_RED..Hall.HOTEL_BURNT, listOf(Tenant.BELLHOP, Tenant.WIDOW, Tenant.PIANIST)),
-    SCHOOL(Hall.SCHOOL_HALL..Hall.SCHOOL_BURNT, listOf(Tenant.COOK, Tenant.JANITOR, Tenant.COACH)),
-    SHIP(Hall.SHIP_DECK..Hall.SHIP_SINKING, listOf(Tenant.DIVER, Tenant.CAPTAIN, Tenant.STOKER)),
+    APARTMENTS(Hall.AMBER..Hall.PLASTIC, emptyList()),
+    HOSPITAL(Hall.HOSPITAL_WARD..Hall.HOSPITAL_SHEETS, listOf(Tenant.SURGEON, Tenant.PATIENT, Tenant.ORDERLY)),
+    HOTEL(Hall.HOTEL_RED..Hall.HOTEL_ATTIC, listOf(Tenant.BELLHOP, Tenant.WIDOW, Tenant.PIANIST)),
+    SCHOOL(Hall.SCHOOL_HALL..Hall.SCHOOL_BOILER, listOf(Tenant.COOK, Tenant.JANITOR, Tenant.COACH)),
+    SHIP(Hall.SHIP_DECK..Hall.SHIP_NETS, listOf(Tenant.DIVER, Tenant.CAPTAIN, Tenant.STOKER)),
     ;
 
     val halls: List<Hall> = Hall.entries.filter { it in looks }
@@ -134,9 +154,6 @@ internal enum class Helper {
 
     /** Runs back for somebody who was left behind, once */
     BACK,
-
-    /** A dog that barks when something is close that nobody sees yet */
-    DOG,
 }
 
 internal val Tenant.helps: Helper?
@@ -145,8 +162,7 @@ internal val Tenant.helps: Helper?
             Tenant.SUPER, Tenant.ORDERLY, Tenant.BELLHOP, Tenant.JANITOR, Tenant.STOKER -> Helper.DOORS
             Tenant.HOOD, Tenant.SURGEON, Tenant.DIVER -> Helper.LIGHT
             Tenant.NURSE, Tenant.PIANIST, Tenant.COACH, Tenant.CAPTAIN -> Helper.BACK
-            Tenant.OLD, Tenant.PATIENT, Tenant.WIDOW, Tenant.COOK -> Helper.DOG
-            Tenant.WELDER, Tenant.SINGER -> null
+            else -> null
         }
 
 /** Down one building, on and on through all of them, or the ride everybody gets today */
@@ -248,23 +264,11 @@ internal class Stop(
     /** Seconds between pressing OK and the doors being shut */
     val shut: Float get() = if (trouble == Trouble.STICKY) RidePlan.STICKY else RidePlan.SHUT
 
-    /** The dog hears it a moment before anybody can see it, and all the time where it is dark or full of smoke */
-    fun barks(time: Float): Boolean =
-        walkers.any {
-            val hard = trouble == Trouble.POWER || trouble == Trouble.SMOKE
-            it.monster && time > it.shows - EARLY && time < if (hard) it.arrives else it.shows + .3f
-        }
-
     /** The lights go off for a moment, exactly when the one that only moves in the dark moves */
     fun dark(time: Float): Boolean = walkers.any { it.trick == Trick.DARK && it.moves(time) }
-
-    private companion object {
-        /** Seconds the dog is ahead of everybody else */
-        const val EARLY = .7f
-    }
 }
 
-/** Draws up the ride: 15 people over all the stops, easier at the top than near the ground */
+/** Draws up the ride: 22 people over all the stops, easier at the top than near the ground */
 internal class RidePlan(
     private val random: Random,
     private val building: Building = Building.APARTMENTS,
@@ -276,7 +280,7 @@ internal class RidePlan(
 
     fun stops(count: Int): List<Stop> {
         // Some stops have nobody to save. The first one teaches: somebody walks up and gets in.
-        val busy = minOf(13, count - 3)
+        val busy = count - 3
         val people = IntArray(count)
         val order = (1 until count).shuffled(random)
         people[0] = 1
@@ -288,8 +292,9 @@ internal class RidePlan(
             .forEach { people[it]++ }
         val floors = (2..TOP - 1).shuffled(random).take(count - 1).sortedDescending()
         val halls = halls(count)
-        // Each kind of trouble once, when everybody knows how it goes
-        val trouble = (CALM until count).shuffled(random).zip(Trouble.entries).toMap()
+        // Each kind of trouble once and some twice, when everybody knows how it goes
+        val wrong = Trouble.entries + Trouble.entries.shuffled(random).take(2)
+        val trouble = (CALM until count).shuffled(random).zip(wrong).toMap()
         return List(count) { i ->
             val walkers = walkers(people[i], i / (count - 1f), i == 0, halls[i], trouble[i], i >= CALM - 1)
             Stop(if (i == 0) TOP else floors[i - 1], halls[i], walkers, trouble[i], if (i < CALM - 1) 0 else prop(walkers, halls[i]))
@@ -375,7 +380,7 @@ internal class RidePlan(
                     // Somebody opens a side door when it already looks as if nobody comes
                     how == 9 || (how == 8 && i > 0) -> sideDoor(who, maxOf(next, between(1.4f, 2.4f) + 2f), between(1.6f, 2.3f), hall)
 
-                    how >= 6 -> hallway(who, start, maxOf(next, start + walk * between(.45f, .6f))).also { chased = true }
+                    how >= 6 -> hallway(who, start, maxOf(next, start + walk * between(.45f, .6f)), waits = false).also { chased = true }
 
                     else -> hallway(who, start, maxOf(next, start + pace(who)))
                 }
@@ -397,9 +402,12 @@ internal class RidePlan(
             }
         val space = gap()
         val how = random.nextInt(10)
+        // Most of them look like anybody else until the last moment (Ben: "they transform late too")
+        val early = random.nextInt(100) < EARLY
+        val looks = { at: Float, into: Look -> if (early) listOf(0f to into) else late(at - space, into) }
         out +=
             when {
-                broken && random.nextInt(10) < 7 -> {
+                broken && random.nextInt(100) < 45 -> {
                     through(who, maxOf(last, .8f) + space + between(0f, .8f), space, hall)
                 }
 
@@ -407,7 +415,7 @@ internal class RidePlan(
                     trick(who, out, space, start = pace(who), hall = hall, trouble = trouble)
                 }
 
-                // Right after somebody who runs for their life
+                // Right after somebody who runs for their life. It looks as if two of them run.
                 lead != null && chased && lead.side == 0 && how < 6 -> {
                     val at = lead.arrives + space
                     val from = lead.path.first()
@@ -415,20 +423,20 @@ internal class RidePlan(
                         who,
                         true,
                         listOf(Spot(from.time + .45f, 4f, from.lane), Spot(at, 1f, lead.path.last().lane)),
-                        listOf(0f to Look.FULL),
+                        looks(at, Look.FULL),
                     )
                 }
 
                 // Close behind somebody, so it looks like one person
                 lead != null && lead.side == 0 && how < 6 -> {
-                    shadow(who, lead, lead.arrives + space, shut)
+                    shadow(who, lead, lead.arrives + space, shut, if (early) Look.FACE else Look.HUMAN)
                 }
 
                 // Looks like the next person, and then it doesn't
                 how < 3 -> {
                     val start = between(.4f, 1.2f)
                     val at = maxOf(last + space + between(.1f, .9f), start + pace(who))
-                    hallway(who, start, at, turning(at - space, turned))
+                    hallway(who, start, at, late(at - space, turned))
                 }
 
                 // Stands at the far end, then sprints
@@ -440,19 +448,21 @@ internal class RidePlan(
                         who,
                         true,
                         listOf(Spot(.1f, 4f, lane), Spot(at - run, 3.7f, lane), Spot(at, 1f, between(-.3f, .3f))),
-                        listOf(0f to Look.FULL),
+                        looks(at, Look.FULL),
                     )
                 }
 
-                // Out of a side door. It looks wrong from the first moment.
+                // Out of a side door, already wrong or only once it is in the hallway
                 how < 8 -> {
-                    val at = maxOf(last, .8f) + space + between(0f, .8f)
-                    sideDoor(who, at, space, hall, listOf(0f to turned))
+                    val more = if (early) 0f else between(.45f, .8f)
+                    val at = maxOf(last, .8f) + space + more + between(0f, .8f)
+                    sideDoor(who, at, space + more, hall, looks(at, turned))
                 }
 
-                // Turned long ago, slow, and it never stops
+                // Slow, and it never stops
                 else -> {
-                    hallway(who, .1f, maxOf(last + space, pace(who)), listOf(0f to turned))
+                    val at = maxOf(last + space, pace(who))
+                    hallway(who, .1f, at, looks(at, turned))
                 }
             }
         return out.map { it.around(hall) }
@@ -492,7 +502,8 @@ internal class RidePlan(
         val full = listOf(0f to Look.FULL)
         val lane = between(-.35f, .35f)
         val soon = last + space
-        return when (val trick = could.random(random)) {
+        // The ones that look human first come by more often
+        return when (val trick = (could + could.filter { it in HUMAN_FIRST } + could.filter { it in HUMAN_FIRST }).random(random)) {
             Trick.CEILING -> {
                 hallway(who, .2f, maxOf(soon, start), full).with(trick = trick)
             }
@@ -608,22 +619,26 @@ internal class RidePlan(
         return Walker(who, true, path, listOf(0f to Look.FULL), way = hall.broken)
     }
 
-    /** Down the hallway, seldom straight down the middle (Ben: "they can vary"). Some dawdle and then hurry, some slow down. */
+    /** Down the hallway, seldom straight down the middle (Ben: "they can vary"). Some dawdle and then hurry, some slow down, and some stop for a moment. */
     private fun hallway(
         who: Tenant,
         start: Float,
         at: Float,
         looks: List<Pair<Float, Look>> = listOf(0f to Look.HUMAN),
+        waits: Boolean = true,
     ): Walker {
         val from = between(-.6f, .6f)
         val to = between(-.4f, .4f)
         val drift = if (random.nextInt(3) == 0) -from else (from + to) / 2
-        return Walker(
-            who,
-            looks.any { it.second != Look.HUMAN },
-            listOf(Spot(start, 4f, from), Spot(start + (at - start) * between(.35f, .65f), 2.5f, drift), Spot(at, 1f, to)),
-            looks,
-        )
+        val takes = at - start
+        val half =
+            if (waits && random.nextInt(4) == 0) {
+                val depth = between(1.9f, 2.6f)
+                listOf(Spot(start + takes * .45f, depth, drift), Spot(start + takes * between(.58f, .66f), depth, drift))
+            } else {
+                listOf(Spot(start + takes * between(.35f, .65f), 2.5f, drift))
+            }
+        return Walker(who, looks.any { it.second != Look.HUMAN }, listOf(Spot(start, 4f, from)) + half + Spot(at, 1f, to), looks)
     }
 
     private fun sideDoor(
@@ -664,6 +679,8 @@ internal class RidePlan(
         lead: Walker,
         at: Float,
         shut: Float,
+        /** Until the one in front is in */
+        before: Look,
     ): Walker {
         val beside = if (random.nextBoolean()) .16f else -.16f
         val path = lead.path.map { Spot(it.time + .12f, minOf(4f, it.depth + .3f), it.lane * (it.depth + .3f) / it.depth + beside) }
@@ -671,8 +688,19 @@ internal class RidePlan(
             who,
             true,
             path + Spot(at - shut - .1f, 1.22f, path.last().lane) + Spot(at, 1f, path.last().lane * .6f),
-            listOf(0f to Look.FACE, lead.arrives to Look.FULL),
+            listOf(0f to before, lead.arrives to Look.FULL),
         )
+    }
+
+    /** Turns at the last moment. Sometimes its face slips for a blink long before that. */
+    private fun late(
+        from: Float,
+        into: Look,
+    ): List<Pair<Float, Look>> {
+        val turns = turning(from, into)
+        val slip = from - between(.6f, 1.3f)
+        if (slip < .8f || random.nextInt(4) != 0) return turns
+        return listOf(0f to Look.HUMAN, slip to Look.FACE, slip + SLIP to Look.HUMAN) + turns.drop(1)
     }
 
     /** First only the face, then all of it */
@@ -718,7 +746,15 @@ internal class RidePlan(
         private const val CALM = 3
 
         /** Out of 100 monsters that don't come through something broken, this many do something nobody expects */
-        private const val TRICKS = 60
+        private const val TRICKS = 38
+
+        /** Out of 100 of the others, this many look wrong from the first moment */
+        private const val EARLY = 12
+
+        /** Seconds a face slips */
+        private const val SLIP = .22f
+
+        private val HUMAN_FIRST = setOf(Trick.TWIN, Trick.BACK)
 
         /** How much sooner the ones who work here have their turn */
         private const val STAFF = .4f
@@ -962,10 +998,10 @@ internal class RideGame(
     }
 
     companion object {
-        const val PEOPLE = 15
+        const val PEOPLE = 22
 
-        /** About three minutes, and then the big one */
-        const val STOPS = 15
+        /** About four minutes, and then the big one */
+        const val STOPS = 20
 
         /** How long oiled doors take, next to plain ones */
         private const val OILED = .7f

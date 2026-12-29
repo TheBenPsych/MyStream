@@ -9,7 +9,7 @@ class RideRulesTest {
     private val rides = List(2500) { RideGame(Random(it), Building.entries[it % Building.entries.size]) }
 
     @Test
-    fun `every ride has 15 people and every floor comes once`() {
+    fun `every ride has 22 people and every floor comes once`() {
         rides.forEach { ride ->
             assertEquals(RideGame.PEOPLE, ride.stops.sumOf { it.people })
             assertEquals(RideGame.STOPS + 1, ride.stops.size)
@@ -84,7 +84,7 @@ class RideRulesTest {
         listOf(Way.CEILING, Way.DOOR, Way.FLOOR).forEach { way ->
             val broken = stops.filter { it.hall.broken == way }
             val through = broken.count { stop -> stop.walkers.any { it.way == way } }
-            assertTrue("$through of ${broken.size}", through in broken.size * 4 / 10..broken.size * 7 / 10)
+            assertTrue("$through of ${broken.size}", through in broken.size * 3 / 10..broken.size * 6 / 10)
         }
         stops.forEach { stop ->
             stop.walkers.forEach { walker ->
@@ -128,6 +128,17 @@ class RideRulesTest {
             }
             assertTrue(stop.prop == 0 || (stop.prop != stop.hall.side && stop.walkers.none { it.side == stop.prop }))
         }
+    }
+
+    @Test
+    fun `most monsters look human first and turn close to the doors`() {
+        val monsters = rides.flatMap { it.stops }.flatMap { it.walkers }.filter { it.monster }
+        val human = monsters.filter { it.trick != Trick.LOW && it.look(it.appears) == Look.HUMAN }
+        assertTrue("${human.size} of ${monsters.size}", human.size > monsters.size * 6 / 10)
+        val near = human.count { it.spot(it.looks.first { (_, look) -> look != Look.HUMAN }.first).depth < 2.5f }
+        assertTrue("$near of ${human.size} turn near the doors", near > human.size / 2)
+        val ways = human.map { listOf(it.trick, it.side != 0, it.path.size, it.looks.size) }.distinct().size
+        assertTrue("$ways ways", ways >= 8)
     }
 
     @Test
@@ -215,7 +226,7 @@ class RideRulesTest {
     }
 
     @Test
-    fun `somebody who waits for people and shuts out monsters saves all 15`() {
+    fun `somebody who waits for people and shuts out monsters saves everybody`() {
         rides.forEach { game ->
             val done = ride(game, press = ::carefully)
             assertEquals(RideGame.PEOPLE, done.saved)
