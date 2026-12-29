@@ -757,7 +757,6 @@ fun NavDrawer(
                 go = { nav.replaceTop(it) },
             )
         }
-    val snapScope = rememberCoroutineScope()
     val openMe: () -> Unit = {
         menuViewModel.load()
         MeFocus.picks++
@@ -768,11 +767,9 @@ fun NavDrawer(
             // Report this page (R1 R2, Ben 2026-12-18): the picture and the place are kept before the Me page opens,
             // so Report this page there is about the page you came from
             val from = reportWhere(destination)
-            snapScope.launch {
-                com.github.damontecres.wholphin.util.ScreenSnap
-                    .hold(where = from)
-                if (isTv) nav.navigateToFromDrawer(Destination.MyBenflix) else nav.navigateTo(Destination.Me)
-            }
+            com.github.damontecres.wholphin.util.ScreenSnap
+                .hold(where = from)
+            if (isTv) nav.navigateToFromDrawer(Destination.MyBenflix) else nav.navigateTo(Destination.Me)
         }
     }
     val config = androidx.compose.ui.platform.LocalConfiguration.current

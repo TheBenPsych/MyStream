@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -40,7 +39,7 @@ import java.util.UUID
 
 /**
  * Ben 2026-12-28: "you have to wait to move because it will load late and throw you back to a spot". Once you have
- * pressed something on the page behind your picture, rows that arrive leave the remote where it is.
+ * opened the page behind your picture, rows that arrive leave the remote where it is.
  */
 @Config(application = Application::class, sdk = [34], qualifiers = "w960dp-h540dp-land-television-xhdpi")
 @RunWith(RobolectricTestRunner::class)
@@ -107,10 +106,13 @@ class RowsArriveLateTest {
         rule.onNodeWithTag("year").assertIsFocused()
     }
 
+    /** Ben 2026-12-28: "starts in Watch History and then after a few seconds jumps to the first card in My List" */
     @Test
-    fun `before you press anything the first poster takes the remote`() {
+    fun `before you press anything the remote stays on the buttons too`() {
         open()
         arrive("My List")
-        rule.onNodeWithTag("year").assertIsNotFocused()
+        rule.onNodeWithTag("year").assertIsFocused()
+        arrive("My List", "You liked")
+        rule.onNodeWithTag("year").assertIsFocused()
     }
 }

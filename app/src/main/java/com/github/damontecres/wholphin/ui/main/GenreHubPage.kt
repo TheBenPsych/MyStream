@@ -97,6 +97,7 @@ enum class BenflixGenre(
 }
 
 /** One row on a genre hub */
+@kotlinx.serialization.Serializable
 data class HubRow(
     val title: String,
     val items: List<BaseItem>,
@@ -231,7 +232,8 @@ fun GenreHubPage(
 }
 
 /**
- * Rows of posters, used by the genre hubs and My Benflix. The first poster takes focus.
+ * Rows of posters, used by the genre hubs and My Benflix. The first poster takes focus, unless there's a [header]:
+ * then the page starts on the header's first button and the rows never move the remote.
  */
 @Composable
 fun HubRows(
@@ -239,7 +241,7 @@ fun HubRows(
     onClickItem: (BaseItem) -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
-    // Phones: don't jump past the header to the first poster
+    // Phones: never move anything
     autoFocus: Boolean = true,
     // What stands under the header while there are no rows (still loading, or nothing yet)
     whenEmpty: (@Composable () -> Unit)? = null,
@@ -250,13 +252,14 @@ fun HubRows(
     var lostFocusAt by remember { mutableLongStateOf(0L) }
     // Ben 2026-12-28: rows arrive one at a time, and each one put the remote back on the first poster. Now that only
     // happens until you press something. After that the remote stays put, unless the poster it was on has gone.
+    // Ben 2026-12-28 again: with buttons above the rows it never happens, as the remote is on the first button already.
     val signature = rows.map { r -> r.title to r.items.map { it.id } }
     LaunchedEffect(signature) {
         if (!autoFocus || rows.isEmpty()) return@LaunchedEffect
         val changedAt = android.os.SystemClock.uptimeMillis()
         // Wait a frame so the first poster is on screen before it takes focus
         kotlinx.coroutines.delay(FOCUS_WAIT_MS)
-        val untouched = LastRemoteKey.pressAt <= openedAt
+        val untouched = header == null && LastRemoteKey.pressAt <= openedAt
         val dropped = !hasFocus && lostFocusAt >= changedAt - FOCUS_WAIT_MS && !LastRemoteKey.pressedRecently(FOCUS_WAIT_MS * 2)
         if (untouched || dropped) firstFocus.tryRequestFocus()
     }

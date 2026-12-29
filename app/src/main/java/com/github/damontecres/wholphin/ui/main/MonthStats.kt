@@ -22,6 +22,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.BenflixWatchTime
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -32,6 +33,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -46,9 +48,11 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 
 /** Benflix: this month so far, on My Benflix */
+@Serializable
 data class MonthStats(
     val month: String,
     val hours: Int,
@@ -65,21 +69,26 @@ class MonthStatsViewModel
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
         private val watchTime: BenflixWatchTime,
+        private val diskCache: DiskCache,
     ) : ViewModel() {
         private val _stats = MutableStateFlow<MonthStats?>(null)
         val stats: StateFlow<MonthStats?> = _stats
 
         init {
             viewModelScope.launch(WholphinDispatchers.IO) {
-                _stats.value =
-                    try {
-                        build()
-                    } catch (ex: CancellationException) {
-                        throw ex
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "Month stats")
-                        null
-                    }
+                val userId = serverRepository.currentUser?.id ?: return@launch
+                // Last time's numbers first (Ben 2026-12-28), so the card doesn't come late and push the rows down
+                val saved = "my-month-$userId-${YearMonth.now()}"
+                diskCache.read(saved, MonthStats.serializer(), SAVED_MAX_AGE_MS)?.let { _stats.value = it }
+                try {
+                    val fresh = build(userId)
+                    _stats.value = fresh
+                    fresh?.let { diskCache.write(saved, MonthStats.serializer(), it) }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Month stats")
+                }
             }
         }
 
@@ -89,8 +98,7 @@ class MonthStatsViewModel
          * count, rewatching does). Anything watched before Benflix started counting, or before the
          * 1st, falls back to how far into it the person got.
          */
-        private suspend fun build(): MonthStats? {
-            val userId = serverRepository.currentUser?.id ?: return null
+        private suspend fun build(userId: UUID): MonthStats? {
             val start = LocalDate.now().withDayOfMonth(1).atStartOfDay()
             val watched =
                 api.itemsApi
@@ -167,6 +175,8 @@ class MonthStatsViewModel
                 .toInstant()
                 .toEpochMilli()
     }
+
+private const val SAVED_MAX_AGE_MS = 31L * 24 * 60 * 60 * 1000
 
 /** "Your November": hours watched, top genre and most-watched show */
 @OptIn(ExperimentalLayoutApi::class)

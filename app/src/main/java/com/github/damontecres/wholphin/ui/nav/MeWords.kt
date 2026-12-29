@@ -91,16 +91,7 @@ fun MeFrame(
     val top = LocalTopBarOverlap.current
     val page = remember { FocusRequester() }
     var inPage by remember { mutableStateOf(false) }
-    LaunchedEffect(MeFocus.picks) {
-        if (ownStart) return@LaunchedEffect
-        // (a weak TV can take a moment to draw the page; once you press an arrow the remote is yours)
-        val askedAt = SystemClock.uptimeMillis()
-        repeat(START_TRIES) {
-            delay(START_STEP_MS)
-            if (inPage || LastRemoteKey.arrowAt > askedAt) return@LaunchedEffect
-            page.tryRequestFocus()
-        }
-    }
+    LaunchedEffect(MeFocus.picks) { if (!ownStart) startOn(page) { inPage } }
     Box(modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -164,3 +155,17 @@ private val WORDS_GAP = 24.dp
 private val CLOCK_ROOM = 160.dp
 private const val START_TRIES = 12
 private const val START_STEP_MS = 90L
+
+/** Puts the remote on the first button of [page], unless it is [there] already or you pressed an arrow first */
+internal suspend fun startOn(
+    page: FocusRequester,
+    there: () -> Boolean,
+) {
+    // (a weak TV can take a moment to draw the page; once you press an arrow the remote is yours)
+    val askedAt = SystemClock.uptimeMillis()
+    repeat(START_TRIES) {
+        delay(START_STEP_MS)
+        if (there() || LastRemoteKey.arrowAt > askedAt) return
+        page.tryRequestFocus()
+    }
+}
