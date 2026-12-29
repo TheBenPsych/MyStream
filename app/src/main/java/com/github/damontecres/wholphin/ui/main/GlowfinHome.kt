@@ -95,7 +95,6 @@ fun GlowfinHome(
                 PhoneDoor(
                     state,
                     easy = kids,
-                    viewModel = viewModel,
                     frame = frame,
                     onClick = onClick,
                     onSeeAll = { viewModel.seeAll(null, it) },

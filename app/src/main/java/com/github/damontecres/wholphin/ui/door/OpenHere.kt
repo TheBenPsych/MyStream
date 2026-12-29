@@ -32,12 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.music.rememberCoverGlow
 import com.github.damontecres.wholphin.ui.nav.rememberRowSpot
 import com.github.damontecres.wholphin.ui.nav.rowSpot
+import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
@@ -63,11 +66,13 @@ import com.github.damontecres.wholphin.ui.util.CoverRowMotion
 import com.github.damontecres.wholphin.ui.util.LastRemoteKey
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
+import com.github.damontecres.wholphin.util.launch
+import com.github.damontecres.wholphin.util.rememberCoroutineScope
 
 /*
- * New UI 4 (Ben 2026-12-21): albums, mixes, books and games open right where they are, the same way movies and shows do
- * (TitleOpen.kt): on phones and tablets a tap opens a panel under the row. On a TV they open their own page, as movies do
- * (Light Trails part 3, Ben 2026-12-26).
+ * New UI 4 (Ben 2026-12-21): albums, mixes, books and games open right where they are: on phones and tablets a tap opens
+ * a panel under the row. On a TV they open their own page (Light Trails part 3, Ben 2026-12-26). Movies and shows open
+ * their details page everywhere (Ben 2026-12-29).
  */
 
 /** A card that can open: its [row], its own [key], and whether it has a [line] of songs or chapters under its buttons */
@@ -425,3 +430,40 @@ private val PANEL_BUTTONS = 360.dp
 private const val HERE_WAITING = 6
 
 private val TIME_SHADE = Brush.verticalGradient(.45f to Color.Transparent, 1f to Color.Black.copy(alpha = .7f))
+
+/** Pressing a greyed-out button says why it is grey */
+@Composable
+internal fun rememberOffTap(): (String) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { why -> scope.launch { showToast(context, why) } }
+}
+
+@Composable
+internal fun CloseButton(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClose,
+        shape = ClickableSurfaceDefaults.shape(BenflixShapes.Round),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = BenflixColors.Tray.copy(alpha = .7f),
+                contentColor = BenflixColors.Text,
+                focusedContainerColor = BenflixColors.Tray.copy(alpha = .7f),
+                focusedContentColor = BenflixColors.Text,
+                pressedContainerColor = BenflixColors.Raised,
+                pressedContentColor = BenflixColors.Text,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        modifier = modifier.size(44.dp).clip(BenflixShapes.Round),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            BenflixIconImage(BenflixIcon.CLOSE, color = BenflixColors.Text, size = 20.dp)
+        }
+    }
+}
+
+/** New UI 3: how strong the cover's shade is behind the panel */
+private const val SHADE = .4f

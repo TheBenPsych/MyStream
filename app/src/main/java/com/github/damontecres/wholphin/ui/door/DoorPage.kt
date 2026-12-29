@@ -1,11 +1,5 @@
 package com.github.damontecres.wholphin.ui.door
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,7 +48,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -71,7 +64,6 @@ import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.components.EmptyPage
 import com.github.damontecres.wholphin.ui.components.SectionArt
 import com.github.damontecres.wholphin.ui.components.rankedLead
-import com.github.damontecres.wholphin.ui.detail.series.StoryViewModel
 import com.github.damontecres.wholphin.ui.main.DoorWipe
 import com.github.damontecres.wholphin.ui.main.LightHome
 import com.github.damontecres.wholphin.ui.music.MusicButton
@@ -85,7 +77,6 @@ import com.github.damontecres.wholphin.ui.nav.rowSpot
 import com.github.damontecres.wholphin.ui.nav.sectionArt
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixDoor
-import com.github.damontecres.wholphin.ui.theme.BenflixMotion
 import com.github.damontecres.wholphin.ui.theme.BenflixShapes
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -199,7 +190,7 @@ fun DoorPage(
             }
 
             else -> {
-                PhoneDoor(state, easy, viewModel, frame, onClick, onSeeAll, { viewModel.navigationManager.navigateTo(it) }, inner)
+                PhoneDoor(state, easy, frame, onClick, onSeeAll, { viewModel.navigationManager.navigateTo(it) }, inner)
             }
         }
     }
@@ -287,7 +278,7 @@ private fun DoorPartPage(
     if (rememberIsTv()) {
         LightHome(state, viewModel, frame, onClick, modifier, onSeeAll = onSeeAll)
     } else {
-        PhoneDoor(state, false, viewModel, frame, onClick, onSeeAll, { viewModel.navigationManager.navigateTo(it) }, modifier)
+        PhoneDoor(state, false, frame, onClick, onSeeAll, { viewModel.navigationManager.navigateTo(it) }, modifier)
     }
 }
 
@@ -1092,7 +1083,6 @@ fun lengthText(length: Duration): String {
 internal fun PhoneDoor(
     state: DoorPageState,
     easy: Boolean,
-    viewModel: DoorViewModel,
     frame: DoorFrameState,
     onClick: (BaseItem) -> Unit,
     onSeeAll: (DoorRowData) -> Unit,
@@ -1110,20 +1100,9 @@ internal fun PhoneDoor(
         if (!touched && topKey != null) columnState.scrollToItem(0)
     }
     val scope = rememberCoroutineScope()
-    // New UI 1 (Ben 2026-12-21): a tap opens the title right under its row. Another tap on it, Close or Back shuts it.
-    var opened by viewModel.opened
-    BackHandler(enabled = opened != null) { opened = null }
-    val density = LocalDensity.current
     // Phones held upright: Keep watching is cards under each other with their own Play (Ben 2026-12-28)
     val config = LocalConfiguration.current
     val stacked = !easy && !KidsLook.on && greeting == null && config.screenWidthDp < STACKED_UP_TO
-    val openAt = opened?.let { at -> state.entries().indexOfFirst { it.key == at.row } } ?: -1
-    LaunchedEffect(opened) {
-        // The row goes to the top, so the panel under it has the screen (of cards under each other, the one you tapped)
-        val row = opened?.row?.takeIf { stacked && it in WIDE_ROWS }?.let { key -> state.rows.firstOrNull { it.key == key } }
-        val card = row?.items?.indexOfFirst { it.id == opened?.id }?.coerceAtLeast(0) ?: 0
-        if (openAt >= 0) columnState.animateScrollToItem(openAt, with(density) { stackedAbove(card).roundToPx() })
-    }
     LaunchedEffect(Unit) { snapshotFlow { columnState.firstVisibleItemIndex == 0 }.collect { frame.atTop = it } }
     frame.toTop = { scope.launch { columnState.animateScrollToItem(0) } }
     BoxWithConstraints(modifier = modifier.fillMaxSize().onFirstUserMove { touched = true }) {
@@ -1163,77 +1142,30 @@ internal fun PhoneDoor(
                         if (stacked && row.key in WIDE_ROWS) {
                             PhoneStack(
                                 row = row,
-                                opened = opened?.takeIf { it.row == row.key }?.id,
-                                onTap = { item ->
-                                    val at = OpenedCard(row.key, item.id)
-                                    if (item.opensInPlace()) opened = if (opened == at) null else at else onClick(item)
-                                },
+                                onTap = onClick,
                                 onPlay = { onOpen(Destination.Playback(it)) },
-                                under = { card -> OpenedUnder(card, row.key, viewModel) { opened = null } },
                             )
                             return@item
                         }
-                        Column {
-                            DoorRow(
-                                row = row,
-                                posterWidth = posterWidth,
-                                // Cover art only, no names under the posters (Ben 2026-11-22)
-                                showName = greeting != null,
-                                onOpen = onOpen,
-                                startIndex = 0,
-                                focusRequester = null,
-                                focusIndex = 0,
-                                onClick = { item ->
-                                    val at = OpenedCard(row.key, item.id)
-                                    if (easy || KidsLook.on || !item.opensInPlace()) {
-                                        onClick(item)
-                                    } else {
-                                        opened = if (opened == at) null else at
-                                    }
-                                },
-                                onSeeAll = { onSeeAll(row) },
-                                onFocus = { _, _ -> },
-                                side = PHONE_SIDE,
-                                wideWidth = wideWidth,
-                            )
-                            val card = opened?.takeIf { it.row == row.key }?.let { at -> row.items.firstOrNull { it.id == at.id } }
-                            OpenedUnder(card, row.key, viewModel) { opened = null }
-                        }
+                        DoorRow(
+                            row = row,
+                            posterWidth = posterWidth,
+                            // Cover art only, no names under the posters (Ben 2026-11-22)
+                            showName = greeting != null,
+                            onOpen = onOpen,
+                            startIndex = 0,
+                            focusRequester = null,
+                            focusIndex = 0,
+                            onClick = onClick,
+                            onSeeAll = { onSeeAll(row) },
+                            onFocus = { _, _ -> },
+                            side = PHONE_SIDE,
+                            wideWidth = wideWidth,
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-/** The title you tapped, open right under its row or card */
-@Composable
-private fun OpenedUnder(
-    card: BaseItem?,
-    row: String,
-    viewModel: DoorViewModel,
-    onClose: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = card != null,
-        enter = expandVertically(BenflixMotion.enter()) + fadeIn(BenflixMotion.enter()),
-        exit = shrinkVertically(BenflixMotion.exit()) + fadeOut(BenflixMotion.exit()),
-    ) {
-        // (the last title keeps showing while the panel closes)
-        val last = remember { mutableStateOf(card) }
-        if (card != null) last.value = card
-        val showing = last.value ?: return@AnimatedVisibility
-        val model: TitleOpenViewModel = hiltViewModel(key = "open-${viewModel.pageKey}")
-        val story: StoryViewModel = hiltViewModel(key = "open-story-${viewModel.pageKey}")
-        OpenTitlePanel(
-            card = showing,
-            pinned = row == DoorViewModel.HOLIDAY && showing.type == BaseItemKind.EPISODE,
-            model = model,
-            story = story,
-            side = PHONE_SIDE,
-            onClose = onClose,
-            modifier = Modifier.padding(top = 14.dp),
-        )
     }
 }
 
