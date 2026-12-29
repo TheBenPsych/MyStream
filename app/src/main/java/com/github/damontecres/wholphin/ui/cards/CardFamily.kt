@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -257,6 +258,8 @@ fun CardNameUnder(
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
             modifier
+                // (over the lit card's shadow, which hid the top half of the name)
+                .zIndex(OVER_LIT_CARD)
                 .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
                 .padding(top = if (strip) 4.dp else 6.dp)
                 .then(
@@ -291,6 +294,9 @@ fun CardNameUnder(
         )
     }
 }
+
+/** Words under a card are drawn after the card, also while the remote lifts it */
+internal const val OVER_LIT_CARD = 2f
 
 /** How tall [CardNameUnder] is, so rows (and Top 10 numbers) can line up with it */
 @Composable

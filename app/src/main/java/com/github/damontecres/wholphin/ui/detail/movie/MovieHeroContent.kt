@@ -42,10 +42,12 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleCastRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleMoreItem
 import com.github.damontecres.wholphin.ui.detail.title.TitleMorePanel
+import com.github.damontecres.wholphin.ui.detail.title.TitleNamedRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitlePosterRow
+import com.github.damontecres.wholphin.ui.detail.title.TitleReviewsRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
 import com.github.damontecres.wholphin.ui.detail.title.TitleTop
@@ -262,17 +264,15 @@ fun MovieHeroContent(
                             )
                         }
                         if (askSimilar) {
-                            com.github.damontecres.wholphin.ui.detail.title.TitleRowName(
-                                askForSimilarName(state.askKind, show = false) + " · not on Glowfin yet",
-                                scope,
-                            )
-                            AskForSimilarRow(
-                                best = state.discovered,
-                                more = state.discoveredMore,
-                                side = scope.side,
-                                showName = !scope.wide,
-                                onClick = actions.openAsk,
-                            )
+                            TitleNamedRow(askForSimilarName(state.askKind, show = false) + " · not on Glowfin yet", scope) {
+                                AskForSimilarRow(
+                                    best = state.discovered,
+                                    more = state.discoveredMore,
+                                    side = scope.side,
+                                    showName = !scope.wide,
+                                    onClick = actions.openAsk,
+                                )
+                            }
                         }
                     },
                 )
@@ -288,15 +288,10 @@ fun MovieHeroContent(
                         links = if (easy) emptyMap() else remember(movie) { titleLinks(movie, show = false, open = actions.openLink) },
                     )
                     if (!easy && state.people.isNotEmpty()) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleRowName("Cast and crew", scope, top = true)
-                        TitleCastRow(scope, state.people, actions.openPerson)
+                        TitleNamedRow("Cast and crew", scope, top = true) { TitleCastRow(scope, state.people, actions.openPerson) }
                     }
                     if (!easy && reviews.isNotEmpty()) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleRowName("What people said", scope, top = true)
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleReviewsRow(scope, reviews)
+                        TitleNamedRow("What people said", scope, top = true) { TitleReviewsRow(scope, reviews) }
                     }
                 },
             )

@@ -39,7 +39,7 @@ fun AskForSimilarRow(
             itemsIndexed(items, key = { _, it -> "${it.type}-${it.id}" }) { _, item ->
                 RequestPoster(
                     item = item,
-                    width = if (showName) 104.dp else 100.dp,
+                    width = if (showName) 104.dp else 92.dp,
                     showName = showName,
                     subtitle = item.releaseDate?.year?.toString(),
                     cornerNote = "Ask",

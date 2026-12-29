@@ -101,6 +101,7 @@ import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
+import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.model.api.ImageType
@@ -180,6 +181,10 @@ class TitleTabScope(
     val wide: Boolean,
     /** How wide a row of covers has them: a little smaller where they stand lower on the page */
     val cover: Dp = 120.dp,
+    /** The same in a row with its name over it */
+    val namedCover: Dp = cover,
+    /** The round faces of the cast */
+    val face: Dp = 100.dp,
 )
 
 /** What fills the picture area */
@@ -1778,8 +1783,7 @@ fun TitlePosterRow(
     val list = remember(items) { items.distinctBy { it.id } }
     if (list.isEmpty()) return
     val others = remember(list, current) { list.filter { it.id != current?.id } }
-    Column(Modifier.fillMaxWidth().padding(bottom = if (scope.wide) 16.dp else 20.dp)) {
-        if (name != null) TitleRowName(name, scope)
+    TitleNamedRow(name, scope, Modifier.padding(bottom = if (scope.wide) 16.dp else 20.dp)) {
         if (scope.wide) {
             CoverRowMotion(scope.side) {
                 LazyRow(
@@ -1788,21 +1792,39 @@ fun TitlePosterRow(
                 ) {
                     itemsIndexed(list, key = { _, it -> it.id.toString() }) { _, item ->
                         val here = current != null && item.id == current.id
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box {
                             // Finish F4: the same 120 wide as every other row of covers on TV (these were 96)
-                            DoorPoster(item = item, width = scope.cover, showName = false, onClick = {
-                                if (!here) {
-                                    TitleTrail.from(others, item)
-                                    onClick(item)
-                                }
-                            })
+                            DoorPoster(
+                                item = item,
+                                width =
+                                    if (name !=
+                                        null
+                                    ) {
+                                        scope.namedCover
+                                    } else {
+                                        scope.cover
+                                    },
+                                showName = false,
+                                onClick = {
+                                    if (!here) {
+                                        TitleTrail.from(others, item)
+                                        onClick(item)
+                                    }
+                                },
+                            )
                             if (here) {
                                 Text(
                                     "You are here",
                                     color = BenflixColors.Text,
-                                    fontSize = BenflixType.tag,
+                                    fontSize = BenflixType.badge,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(top = 4.dp),
+                                    // (on its cover: under it there is no room above the bottom of the screen)
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(5.dp)
+                                            .background(BenflixColors.Tray, BenflixShapes.Small)
+                                            .padding(horizontal = 5.dp, vertical = 1.dp),
                                 )
                             }
                         }
@@ -1818,21 +1840,31 @@ fun TitlePosterRow(
     }
 }
 
-/** A small row name inside a tab */
+/**
+ * A row inside a tab with its small [name] over it (null = no name). The two always move as one, so going to the row
+ * never leaves its name half under the tab line (Ben 2026-12-28). There is no way to draw the name on its own on purpose.
+ */
 @Composable
-fun TitleRowName(
-    name: String,
+fun TitleNamedRow(
+    name: String?,
     scope: TitleTabScope,
+    modifier: Modifier = Modifier,
     /** A little space above, when it follows other words in the same tab */
     top: Boolean = false,
+    row: @Composable () -> Unit,
 ) {
-    Text(
-        text = name,
-        color = BenflixColors.Text,
-        fontSize = BenflixType.body,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(start = scope.side, end = scope.side, top = if (top) 16.dp else 0.dp, bottom = 8.dp),
-    )
+    Column(modifier.fillMaxWidth().padding(top = if (top) 16.dp else 0.dp).scrollAsOneBlock()) {
+        if (name != null) {
+            Text(
+                text = name,
+                color = BenflixColors.Text,
+                fontSize = BenflixType.body,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = scope.side, end = scope.side, bottom = 8.dp),
+            )
+        }
+        row()
+    }
 }
 
 /** Phones: [count] things 3 across, each [width] wide */

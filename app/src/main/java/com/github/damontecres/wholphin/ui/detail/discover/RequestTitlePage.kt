@@ -27,10 +27,10 @@ import com.github.damontecres.wholphin.ui.cards.PersonCard
 import com.github.damontecres.wholphin.ui.components.BenflixIcon
 import com.github.damontecres.wholphin.ui.detail.title.StripPart
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
+import com.github.damontecres.wholphin.ui.detail.title.TitleNamedRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
-import com.github.damontecres.wholphin.ui.detail.title.TitleRowName
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTextLink
 import com.github.damontecres.wholphin.ui.discover.RequestPoster
@@ -385,8 +385,7 @@ fun RequestTitlePage(
                                 // Ben 2026-12-09 ("the rows were cut off"): the big Requests cards were taller than the
                                 // room a tab has on TV. The same small posters as every other title page fit whole, and
                                 // each row scrolls into view as one block (its name included).
-                                Column(Modifier.fillMaxWidth().scrollAsOneBlock().padding(top = 2.dp, bottom = 14.dp)) {
-                                    if (both) TitleRowName(name, scope)
+                                TitleNamedRow(name.takeIf { both }, scope, Modifier.padding(bottom = 16.dp)) {
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = scope.side),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),

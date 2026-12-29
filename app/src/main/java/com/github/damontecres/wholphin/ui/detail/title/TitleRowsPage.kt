@@ -101,6 +101,7 @@ import com.github.damontecres.wholphin.ui.util.FirstRowPinBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.RemoteScrollColumn
 import com.github.damontecres.wholphin.ui.util.Surface
+import com.github.damontecres.wholphin.ui.util.TabRowsBringIntoViewSpec
 import com.github.damontecres.wholphin.ui.util.itemsIndexed
 import com.github.damontecres.wholphin.ui.util.rememberRemoteScroll
 import kotlinx.coroutines.delay
@@ -161,6 +162,13 @@ private val HOME_TRAIL = 27.dp
 
 /** Covers under the tabs of such a page: the lit one's lift still fits on the screen */
 private val HOME_TITLE_COVER = 104.dp
+
+/** The same where every row has its name over it: name and covers fit whole */
+private val HOME_NAMED_COVER = 92.dp
+private val HOME_FACE = 72.dp
+
+/** Under About's last row, so it can stand at the top with its name */
+private val ABOUT_TAIL = 72.dp
 
 /** The quiet line stands a little lower when the buttons have their words under them */
 private val LINE_LOWER = 6.dp
@@ -542,14 +550,14 @@ internal fun WideRowsTitlePage(
                             if (home !=
                                 null
                             ) {
-                                TitleTabScope(side, wide = true, cover = HOME_TITLE_COVER)
+                                TitleTabScope(side, wide = true, cover = HOME_TITLE_COVER, namedCover = HOME_NAMED_COVER, face = HOME_FACE)
                             } else {
                                 TitleTabScope(side = side, wide = true)
                             }
                         if (wordsTab) {
                             // About is mostly words (Ben 2026-12-27): Down and Up scroll through all of them
                             LaunchedEffect(onTop) { if (onTop) words.toTop() }
-                            RemoteScrollColumn(state = words, modifier = Modifier.fillMaxSize(), up = selectedTab) {
+                            RemoteScrollColumn(state = words, modifier = Modifier.fillMaxSize(), up = selectedTab, tail = ABOUT_TAIL) {
                                 Column(Modifier.padding(top = lift, bottom = 24.dp)) { section.content(scope) }
                             }
                         } else if (section.scrolls) {
@@ -569,6 +577,14 @@ internal fun WideRowsTitlePage(
                                                 spacePx = PIN_SPACE.toPx(),
                                             )
                                         }
+                                    }
+                                } else if (isTv) {
+                                    remember(scroll, usual, density) {
+                                        TabRowsBringIntoViewSpec(
+                                            scrolled = { scroll.value },
+                                            usual = usual,
+                                            spacePx = with(density) { lift.toPx() },
+                                        )
                                     }
                                 } else {
                                     usual
