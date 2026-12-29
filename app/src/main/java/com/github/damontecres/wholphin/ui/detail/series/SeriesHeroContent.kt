@@ -38,6 +38,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -48,6 +49,7 @@ import com.github.damontecres.wholphin.data.model.Trailer
 import com.github.damontecres.wholphin.services.ShowProgress
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.cards.EpisodeStandIn
+import com.github.damontecres.wholphin.ui.cards.OVER_LIT_CARD
 import com.github.damontecres.wholphin.ui.cards.hasOwnPicture
 import com.github.damontecres.wholphin.ui.components.BenflixChoice
 import com.github.damontecres.wholphin.ui.components.BenflixChoiceDialog
@@ -65,10 +67,12 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleCastRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleLit
 import com.github.damontecres.wholphin.ui.detail.title.TitleMoreItem
 import com.github.damontecres.wholphin.ui.detail.title.TitleMorePanel
+import com.github.damontecres.wholphin.ui.detail.title.TitleNamedRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleOverview
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitlePosterRow
+import com.github.damontecres.wholphin.ui.detail.title.TitleReviewsRow
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
 import com.github.damontecres.wholphin.ui.detail.title.TitleTop
 import com.github.damontecres.wholphin.ui.detail.title.endsAtWords
@@ -300,17 +304,15 @@ fun SeriesHeroContent(
                         val both = state.similar.isNotEmpty() && askSimilar
                         TitlePosterRow(scope, state.similar, actions.openItem, name = if (both) "More like this" else null)
                         if (askSimilar) {
-                            com.github.damontecres.wholphin.ui.detail.title.TitleRowName(
-                                askForSimilarName(state.askKind, show = true) + " · not on Glowfin yet",
-                                scope,
-                            )
-                            AskForSimilarRow(
-                                best = state.discovered,
-                                more = state.discoveredMore,
-                                side = scope.side,
-                                showName = !scope.wide,
-                                onClick = actions.openAsk,
-                            )
+                            TitleNamedRow(askForSimilarName(state.askKind, show = true) + " · not on Glowfin yet", scope) {
+                                AskForSimilarRow(
+                                    best = state.discovered,
+                                    more = state.discoveredMore,
+                                    side = scope.side,
+                                    showName = !scope.wide,
+                                    onClick = actions.openAsk,
+                                )
+                            }
                         }
                     },
                 )
@@ -328,18 +330,13 @@ fun SeriesHeroContent(
                         links = if (easy) emptyMap() else remember(series) { titleLinks(series, show = true, open = actions.openLink) },
                     )
                     if (!easy && state.people.isNotEmpty()) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleRowName("Cast and crew", scope, top = true)
-                        TitleCastRow(scope, state.people, actions.openPerson)
+                        TitleNamedRow("Cast and crew", scope, top = true) { TitleCastRow(scope, state.people, actions.openPerson) }
                     }
                     if (anime && !easy) {
                         AnimeRows(series, Modifier.padding(start = scope.side, top = 14.dp), withMovies = franchise == null)
                     }
                     if (!easy && reviews.isNotEmpty()) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleRowName("What people said", scope, top = true)
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleReviewsRow(scope, reviews)
+                        TitleNamedRow("What people said", scope, top = true) { TitleReviewsRow(scope, reviews) }
                     }
                 },
             )
@@ -555,7 +552,7 @@ private fun EpisodesSection(
         if (big) {
             260.dp
         } else if (asHome) {
-            HOME_EPISODE
+            if (seasons.size > 1) HOME_EPISODE_UNDER_SEASONS else HOME_EPISODE
         } else {
             WIDE_CARD_WIDTH
         }
@@ -706,6 +703,7 @@ private fun litWords(episode: BaseItem): TitleLit {
 
 /** An episode's picture on a page that stands like Home: they fit whole under its picture, names and all */
 private val HOME_EPISODE = 214.dp
+private val HOME_EPISODE_UNDER_SEASONS = 190.dp
 
 /** A screen at least this tall (dp) has room for a third line of the lit episode's story */
 private const val TALL_SCREEN = 600
@@ -893,7 +891,7 @@ internal fun EpisodeCard(
             overflow = TextOverflow.Ellipsis,
             // (stays true once found: the short "E3" always fits)
             onTextLayout = { if (it.hasVisualOverflow) cut = true },
-            modifier = Modifier.padding(top = 7.dp),
+            modifier = Modifier.zIndex(OVER_LIT_CARD).padding(top = 7.dp),
         )
         if (upcoming) {
             episode.data.premiereDay?.let {

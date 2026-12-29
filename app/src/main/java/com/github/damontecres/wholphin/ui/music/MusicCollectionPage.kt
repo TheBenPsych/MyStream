@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.ui.touch.rememberIsTv
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.LazyColumn
 import com.github.damontecres.wholphin.ui.util.items
+import com.github.damontecres.wholphin.ui.util.scrollAsOneBlock
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.LocalDateTime
@@ -1109,7 +1110,7 @@ fun AlbumRow(
     size: Dp,
     onClick: (BaseItem) -> Unit,
 ) {
-    Column(Modifier.padding(top = 28.dp)) {
+    Column(Modifier.padding(top = 28.dp).scrollAsOneBlock()) {
         MusicRowName(title, Modifier.padding(start = side, bottom = 8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(albums, key = { it.id.toString() }) { album ->

@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -7,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,10 @@ import com.github.damontecres.wholphin.ui.theme.BenflixColors
 import com.github.damontecres.wholphin.ui.theme.BenflixType
 import com.github.damontecres.wholphin.ui.theme.BenflixWeight
 import com.github.damontecres.wholphin.ui.util.LocalClock
+import com.github.damontecres.wholphin.ui.util.NameFit
+import com.github.damontecres.wholphin.ui.util.factsThatFit
+import com.github.damontecres.wholphin.ui.util.fitName
+import com.github.damontecres.wholphin.ui.util.wholeWords
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.extensions.ticks
 import java.time.LocalDate
@@ -42,35 +48,81 @@ internal fun BigWords(
     lines: Int = 2,
     storyLines: Int = if (line == null) STORY_ALONE else STORY_LINES,
 ) {
-    Column(modifier) {
+    BoxWithConstraints(modifier) {
+        val wide = constraints.maxWidth
+        val measurer = rememberTextMeasurer()
+        // (two lines of about the same length, never one word alone)
+        val style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading)
+        val said =
+            remember(line, wide, style, lines) {
+                val ways = listOf(NameFit(BenflixType.titleLong, lines), NameFit(BenflixType.rowName, lines))
+                measurer.fitName(line.orEmpty(), style.copy(fontWeight = FontWeight.Light), wide, ways)
+            }
+        // A long name gets smaller first and then a second line, so it always shows whole (Ben 2026-12-28)
+        val fit =
+            remember(name, wide, style, lines, line == null) {
+                val first = if (line == null) BenflixType.title else BenflixType.titleLong
+                val ways =
+                    if (lines == 1) {
+                        listOf(NameFit(first, 1), NameFit(BenflixType.titleLong, 1), NameFit(BenflixType.rowName, 1))
+                    } else {
+                        listOf(NameFit(first, 1), NameFit(BenflixType.titleLong, 2))
+                    } + NameFit(BenflixType.rowName, 2) + NameFit(BenflixType.body, 2)
+                measurer.fitName(name, style.copy(fontWeight = BenflixWeight.Name), wide, ways)
+            }
+        val plain = LocalTextStyle.current
+        // (on a title's own page a name of two lines takes one from the story, so nothing comes near the buttons)
+        val storyRoom = if (lines == 1 && line != null) storyLines - (fit.lines - 1) else storyLines
+        val told =
+            remember(story, storyRoom, wide, plain) {
+                story?.takeIf { it.isNotBlank() }?.let {
+                    measurer.wholeWords(
+                        it,
+                        plain.copy(fontSize = BenflixType.body, lineHeight = BenflixType.body * STORY_TALL),
+                        wide,
+                        storyRoom,
+                    )
+                }
+            }
+        val known =
+            remember(facts, wide, plain) { measurer.factsThatFit(facts, plain.copy(fontSize = BenflixType.small), wide) }
+        TheWords(line, said, name, fit, known, told, storyRoom)
+    }
+}
+
+@Composable
+private fun TheWords(
+    line: String?,
+    said: NameFit,
+    name: String,
+    fit: NameFit,
+    facts: String,
+    story: String?,
+    storyLines: Int,
+) {
+    Column {
         if (line != null) {
             Text(
                 text = line,
                 color = BenflixColors.Text,
-                fontSize = BenflixType.titleLong,
-                lineHeight = BenflixType.titleLong * LINE_TALL,
+                fontSize = said.size,
+                lineHeight = said.size * LINE_TALL,
                 fontWeight = FontWeight.Light,
-                maxLines = lines,
+                maxLines = said.lines,
                 overflow = TextOverflow.Ellipsis,
-                // (two lines of about the same length, never one word alone)
                 style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
                 modifier = Modifier.padding(bottom = 6.dp),
             )
         }
-        val size =
-            when {
-                line == null && name.length <= LONG_NAME -> BenflixType.title
-                lines == 1 && name.length > LONG_NAME -> BenflixType.rowName
-                else -> BenflixType.titleLong
-            }
         Text(
             text = name,
             color = BenflixColors.Text,
-            fontSize = size,
-            lineHeight = size * NAME_TALL,
+            fontSize = fit.size,
+            lineHeight = fit.size * NAME_TALL,
             fontWeight = BenflixWeight.Name,
-            maxLines = lines,
+            maxLines = fit.lines,
             overflow = TextOverflow.Ellipsis,
+            style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
         )
         Text(
             text = facts,
@@ -144,7 +196,6 @@ internal fun rememberSaidNow(
 }
 
 private val HALF_DAY = Regex("[\\s\\u202F\\u00A0]?[AaPp]\\.?[Mm]\\.?$")
-private const val LONG_NAME = 30
 private const val LINE_TALL = 1.2f
 private const val NAME_TALL = 1.12f
 private const val STORY_TALL = 1.35f

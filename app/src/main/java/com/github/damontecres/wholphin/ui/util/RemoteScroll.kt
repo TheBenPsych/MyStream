@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,10 @@ class RemoteScroll internal constructor(
     private val now get() = goal ?: scroll.value
     private val end get() = if (view > 0) scroll.maxValue else 0
 
+    /** Empty room under the last words, so a row of things there can still go to the top. Pressing on never shows it. */
+    internal var tail = 0
+    private val wordsEnd get() = (end - tail).coerceAtLeast(0)
+
     /** Into the words: the first thing to press, or their top when there's nothing to press */
     fun enter(): Boolean {
         byArrow = true
@@ -96,7 +102,7 @@ class RemoteScroll internal constructor(
 
     /** To the very top, with nothing lit. False when everything already fits. */
     fun enterTop(): Boolean {
-        if (end <= 0) return false
+        if (wordsEnd <= 0) return false
         topOpen = true
         return top.takeFocus().also { if (!it) topOpen = false }
     }
@@ -143,7 +149,7 @@ class RemoteScroll internal constructor(
         focus: FocusManager,
     ): Boolean {
         val down = direction == FocusDirection.Down
-        val onward = if (down) now + step() else now - step()
+        val onward = if (down) minOf(now + step(), maxOf(now, wordsEnd)) else now - step()
         if (wordsOnly) return go(onward)
         // The lit thing is still further on: keep going towards it
         lit?.invoke()?.let {
@@ -168,10 +174,12 @@ class RemoteScroll internal constructor(
         step: Int,
     ): Int {
         // Room above and below it, so the name over a row of covers comes along
-        val room = (view * ROOM).roundToInt()
+        // (a row that brings its own name needs less: only the gap over it, so no words above it show cut in half)
+        val named = rect.height > view * ROW_LEAST
+        val room = minOf(view * if (named) ROW_ROOM else ROOM, (view - rect.height) / 2).roundToInt().coerceAtLeast(0)
         val top = (rect.top.roundToInt() - room).coerceAtLeast(0)
         val bottom = (rect.bottom.roundToInt() + room / 2).coerceAtMost(end + view)
-        return scrollTowards(top, bottom, now, view, step)
+        return scrollTowards(top, bottom, now, view, step, toTop = named)
     }
 
     private fun go(to: Int): Boolean {
@@ -193,12 +201,15 @@ class RemoteScroll internal constructor(
     private companion object {
         const val STEP = .75f
         const val ROOM = .12f
+        const val ROW_ROOM = .05f
+        const val ROW_LEAST = .5f
     }
 }
 
 /**
  * Where to scroll so the thing between [top] and [bottom] shows, from [now] in a window [view] tall. When that would
- * jump past words nobody has seen yet, it's only one [step] that way.
+ * jump past words nobody has seen yet, it's only one [step] that way. [toTop]: a row with its name goes to the top of the
+ * window and not only just into it, so what was above it doesn't stay there cut in half.
  */
 internal fun scrollTowards(
     top: Int,
@@ -206,6 +217,7 @@ internal fun scrollTowards(
     now: Int,
     view: Int,
     step: Int,
+    toTop: Boolean = false,
 ): Int =
     when {
         view <= 0 -> {
@@ -213,11 +225,11 @@ internal fun scrollTowards(
         }
 
         bottom > now + view && top > now -> {
-            val all = minOf(bottom - view, top)
+            val all = if (toTop) top else minOf(bottom - view, top)
             if (step == Int.MAX_VALUE || all <= now + view) all else now + step
         }
 
-        top < now && bottom < now + view -> {
+        top < now && (bottom < now + view || bottom - top > view) -> {
             if (step == Int.MAX_VALUE || now - top <= view) top.coerceAtLeast(0) else now - step
         }
 
@@ -254,8 +266,11 @@ fun RemoteScrollColumn(
     spacing: Dp = 0.dp,
     /** Where Up goes from the first line, like the tab line this is under */
     up: FocusRequester? = null,
+    /** Empty room at the end, for a last row that is shorter than the page (see [RemoteScroll.tail]) */
+    tail: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    state.tail = with(LocalDensity.current) { tail.roundToPx() }
     val focus = LocalFocusManager.current
     val usual = LocalBringIntoViewSpec.current
     val responder =
@@ -297,7 +312,10 @@ fun RemoteScrollColumn(
                     .focusable(),
             )
             CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing), modifier = Modifier.fillMaxWidth()) { content() }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = tail),
+                ) { content() }
             }
         }
     }

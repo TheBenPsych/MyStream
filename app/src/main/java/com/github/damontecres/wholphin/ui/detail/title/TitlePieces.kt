@@ -56,7 +56,7 @@ fun TitleCastRow(
                     person = p,
                     onClick = { onClick(p) },
                     onLongClick = {},
-                    modifier = Modifier.width(if (scope.wide) 100.dp else 88.dp),
+                    modifier = Modifier.width(if (scope.wide) scope.face else 88.dp),
                 )
             }
         }

@@ -37,6 +37,7 @@ import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
 import com.github.damontecres.wholphin.ui.detail.series.EpisodeCard
 import com.github.damontecres.wholphin.ui.detail.title.TitleButton
 import com.github.damontecres.wholphin.ui.detail.title.TitleCastRow
+import com.github.damontecres.wholphin.ui.detail.title.TitleNamedRow
 import com.github.damontecres.wholphin.ui.detail.title.TitlePage
 import com.github.damontecres.wholphin.ui.detail.title.TitlePicture
 import com.github.damontecres.wholphin.ui.detail.title.TitleTab
@@ -344,9 +345,7 @@ fun EpisodeDetailsContent(
                         strip = emptyList(),
                     )
                     if (people.isNotEmpty()) {
-                        com.github.damontecres.wholphin.ui.detail.title
-                            .TitleRowName("Cast and crew", scope, top = true)
-                        TitleCastRow(scope, people, openPerson)
+                        TitleNamedRow("Cast and crew", scope, top = true) { TitleCastRow(scope, people, openPerson) }
                     }
                 },
             )
