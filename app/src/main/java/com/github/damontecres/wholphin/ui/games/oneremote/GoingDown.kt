@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.games.oneremote
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -42,11 +43,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -77,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -916,6 +921,39 @@ private fun DrawScope.hall(
     pictures: Map<String, ImageBitmap>,
 ) = put(pictures[stop.hall.picture], HALL_LEFT, 0f, HALL_WIDTH, HIGH)
 
+/**
+ * Whoever looks out of the elevator never stands quite still, so what is far away moves behind what is near. How far the
+ * end of the hallway is off its place: at the doors nothing moves.
+ */
+private fun sway(time: Float) = Offset(14f * sin(time * .62f), 4f * sin(time * .93f))
+
+private const val MESH_WIDE = 10
+private const val MESH_HIGH = 15
+private val mesh = FloatArray((MESH_WIDE + 1) * (MESH_HIGH + 1) * 2)
+
+/** The same picture pulled out of its place the more the further down the hallway it shows, in one go */
+private fun DrawScope.hall(
+    stop: Stop,
+    pictures: Map<String, ImageBitmap>,
+    sway: Offset,
+) {
+    val image = pictures[stop.hall.picture] ?: return
+    var i = 0
+    for (row in 0..MESH_HIGH) {
+        for (column in 0..MESH_WIDE) {
+            val x = HALL_LEFT + HALL_WIDTH * column / MESH_WIDE
+            val y = HIGH * row / MESH_HIGH
+            val high = if (y > 220f) (y - 220f) / 320f else (220f - y) / 220f
+            val near = max(abs(x - WIDE / 2) / (HALL_WIDTH / 2), high)
+            mesh[i++] = x + sway.x * (1f - near)
+            mesh[i++] = y + sway.y * (1f - near)
+        }
+    }
+    drawIntoCanvas { it.nativeCanvas.drawBitmapMesh(image.asAndroidBitmap(), MESH_WIDE, MESH_HIGH, mesh, 0, null, 0, Smooth) }
+}
+
+private val Smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+
 /** One floor: the hallway and whoever is in it. Whoever came too late stands at the doors and looks in. */
 private fun DrawScope.storey(
     stop: Stop,
@@ -926,12 +964,15 @@ private fun DrawScope.storey(
     /** Somebody in the elevator has a good light */
     light: Boolean = false,
 ) {
-    hall(stop, pictures)
+    val sway = sway(time)
+    hall(stop, pictures, sway)
     if (stop.big) {
         waiting(stop.hall.building, big, time, pictures)
         return
     }
-    stop.walkers.forEach { if (it.side != 0 && time > it.appears - .15f) sideDoor(it.side) }
+    translate(sway.x * .43f, sway.y * .43f) {
+        stop.walkers.forEach { if (it.side != 0 && time > it.appears - .15f) sideDoor(it.side) }
+    }
     val late = stop.walkers.filter { shutAt != null && it.arrives > shutAt }
     // In front of a window, each at their own
     val first =
@@ -999,7 +1040,7 @@ private fun DrawScope.waiting(
     val near = if (big == null) 1f else 1f + .03f * big.reach + .12f * max(0f, 1f - (big.time - big.pulledAt) / .4f)
     clipRect(HALL_LEFT, 0f, HALL_LEFT + HALL_WIDTH, HIGH) {
         withTransform({
-            translate(WIDE / 2, HIGH + sin(time * 2f) * 4f)
+            translate(WIDE / 2 + sway(time).x * .3f, HIGH + sin(time * 2f) * 4f)
             scale(near, near, Offset.Zero)
             translate(-WIDE / 2, -HIGH)
         }) { body(pictures[building.big], Strip.BIG, if (big != null && big.asleep && !big.won && !big.lost) 1 else 0) }
@@ -1034,8 +1075,9 @@ private fun DrawScope.prop(
     val wait = stop.walkers.firstOrNull { it.trick == Trick.INSIDE }?.let { it.appears - time } ?: 9f
     val z = 1f / RidePlan.PROP
     val shakes = if (wait > 0f && wait < 1.1f) sin(time * 60f) * 3f else 0f
+    val sway = sway(time) * (1f - z)
     withTransform({
-        translate(WIDE / 2 + stop.prop * RidePlan.PROP_LANE * 250f * z + shakes, 220f + 320f * z)
+        translate(WIDE / 2 + stop.prop * RidePlan.PROP_LANE * 250f * z + shakes + sway.x, 220f + 320f * z + sway.y)
         scale(z, z, Offset.Zero)
     }) {
         drawOval(Color.Black, Offset(-Strip.PROP.shadow, -14f), Size(Strip.PROP.shadow * 2, 28f), alpha = .5f)
@@ -1114,7 +1156,7 @@ private fun DrawScope.dark(
                 else -> 220f - 120f * z
             }
         listOf(-14f, 14f).forEach { beside ->
-            val eye = Offset(WIDE / 2 + (spot.lane * 250f + beside) * z, y)
+            val eye = Offset(WIDE / 2 + (spot.lane * 250f + beside) * z, y) + sway(time) * (1f - z)
             drawCircle(Color(0xFFFFD45E), 20f * z, eye, alpha = .12f)
             drawCircle(Color(0xFFFFD45E), 10f * z, eye, alpha = .3f)
             drawCircle(Color(0xFFFFF0B0), 5f * z, eye)
@@ -1242,13 +1284,17 @@ private fun DrawScope.walker(
             walker.way == Way.FLOOR && out < 1f -> FLOOR_EDGE
             else -> HIGH * 2
         }
-    clipRect(0f, top, WIDE, bottom) {
+    val sway = sway(time) * (1f - z)
+    clipRect(0f, top + sway.y, WIDE, bottom + sway.y) {
         withTransform({
-            translate(WIDE / 2 + lane * 250f * z, if (over) 220f - 250f * z else 220f + 320f * z)
+            translate(WIDE / 2 + lane * 250f * z + sway.x, (if (over) 220f - 250f * z else 220f + 320f * z) + sway.y)
             scale(z, if (over) -z else z, Offset.Zero)
         }) {
             if (out == 1f && !over) {
                 drawOval(Color.Black, Offset(-strip.shadow, -12f), Size(strip.shadow * 2, 24f), alpha = .5f * max(0f, alpha))
+                // The lamps behind them throw a longer one towards the doors
+                val long = strip.shadow * 1.25f
+                drawOval(Color.Black, Offset(-long, -14f), Size(long * 2, 68f), alpha = .25f * max(0f, alpha))
             }
             // A step lifts the body a little
             withTransform({
