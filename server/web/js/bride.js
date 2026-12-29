@@ -312,12 +312,18 @@
     else { const x = 480 + Math.sin(time * 1.5) * 150, far = light ? 420 : 270, g = c.createRadialGradient(x, 270, far / 3, x, 270, far); g.addColorStop(0, `rgba(2,3,4,${light ? 0 : 0.1})`); g.addColorStop(1, `rgba(2,3,4,${light ? 0.75 : 0.95})`); c.fillStyle = g; }
     c.fillRect(214, 0, 532, 540);
     // Their eyes always show
+    const [sx, sy] = sway(time);
     stop.walkers.forEach((w) => {
       if (!w.monster || time < w.shows || time > w.arrives || w.out(time) < 1) return;
       const [depth, lane] = w.spot(time), z = 1 / depth, up = w.trick === "ceiling" ? 220 - 250 * z + 440 * z : 220 + 320 * z - (w.trick === "low" ? 94 : 440) * z;
-      [-1, 1].forEach((s) => glow(c, 480 + lane * 250 * z + s * 14 * z, up, 5 * z));
+      [-1, 1].forEach((s) => glow(c, 480 + sx * (1 - z) + lane * 250 * z + s * 14 * z, up + sy * (1 - z), 5 * z));
     });
   };
+
+  /** Whoever looks out of the elevator never stands quite still, so what is far away moves behind what is near. How far
+      the end of the hallway is off its place: at the doors nothing moves. */
+  const sway = (time) => [14 * Math.sin(time * 0.62), 4 * Math.sin(time * 0.93)];
+  const RINGS = 12;
 
   /** Draws the elevator on a 960 by 540 picture. show: {doors 0..1, floor, shake, lunge 0..1, after: seconds since the
       doors shut, ride: {from: the stop above, its time and shutAt, floors, gone: how many floors are behind us}} */
@@ -329,18 +335,21 @@
     const storey = (stop, time, shutAt, hall) => {
       put(`hall_${stop.hall}`, 214, 0, 532, 540);
       if (!hall) return;
+      const [sx, sy] = sway(time), view = picture(`hall_${stop.hall}`), W = view.naturalWidth, H = view.naturalHeight;
+      // Each piece further down the hallway goes on top, a little more out of its place
+      if (view.complete && W) for (let i = RINGS - 1; i > 0; i--) { const z = i / RINGS, off = 1 - z; c.drawImage(view, W * off / 2, H * 220 / 540 * off, W * z, H * z, 480 - 266 * z + sx * off, 220 * off + sy * off, 532 * z, 540 * z); }
       if (stop.big) {
         const b = game.big;
         c.fillStyle = "rgba(2,3,4,.55)"; c.fillRect(214, 0, 532, 540);
         // It breathes, and comes closer when it pulls
         const near = b ? 1 + 0.03 * b.reach + 0.12 * Math.max(0, 1 - (b.time - b.pulledAt) / 0.4) : 1;
-        c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip(); c.translate(480, 540 + Math.sin(time * 2) * 4); c.scale(near, near); c.translate(-480, -540);
+        c.save(); c.beginPath(); c.rect(214, 0, 532, 540); c.clip(); c.translate(480 + sx * 0.3, 540 + Math.sin(time * 2) * 4); c.scale(near, near); c.translate(-480, -540);
         strip(`big_${game.building}`, "big", b && b.asleep && !b.won && !b.lost ? 1 : 0); c.restore();
         return;
       }
       stop.walkers.forEach((w) => {
         if (!w.side || time < w.appears - 0.15) return;
-        const X = (k) => (w.side < 0 ? 214 + 200 * k : 746 - 200 * k), Y = (k, f) => 540 - 240 * k + (412 * k - 540) * f;
+        const X = (k) => (w.side < 0 ? 214 + 200 * k : 746 - 200 * k) + sx * 0.43, Y = (k, f) => 540 - 240 * k + (412 * k - 540) * f + sy * 0.43;
         c.fillStyle = "#050505"; c.beginPath(); c.moveTo(X(0.5), Y(0.5, 0)); c.lineTo(X(0.5), Y(0.5, 0.74)); c.lineTo(X(0.63), Y(0.63, 0.74)); c.lineTo(X(0.63), Y(0.63, 0)); c.fill();
       });
       const late = stop.walkers.filter((w) => shutAt !== null && w.arrives > shutAt), smoky = stop.trouble === "smoke";
@@ -348,7 +357,7 @@
       const prop = () => {
         hidden = true;
         const who = stop.walkers.find((w) => w.trick === "inside"), wait = who ? who.appears - time : 9, z = 1 / PROP;
-        c.save(); c.translate(480 + stop.prop * PROP_LANE * 250 * z + (wait > 0 && wait < 1.1 ? Math.sin(time * 60) * 3 : 0), 220 + 320 * z); c.scale(z, z);
+        c.save(); c.translate(480 + sx * (1 - z) + stop.prop * PROP_LANE * 250 * z + (wait > 0 && wait < 1.1 ? Math.sin(time * 60) * 3 : 0), 220 + 320 * z + sy * (1 - z)); c.scale(z, z);
         c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(0, 0, 120, 14, 0, 0, 7); c.fill();
         strip(propOf(stop), "prop", wait <= 0 ? 1 : 0); c.restore();
       }, tall = propOf(stop) === "prop_school";
@@ -368,12 +377,14 @@
         const free = w.out(time), landed = time - w.appears - OUT, low = w.way === "ceiling" && landed >= 0 && landed < 0.25 ? 1 - 0.22 * Math.sin(landed / 0.25 * Math.PI) : 1;
         const inside = w.trick === "inside" && free < 1, over = w.trick === "ceiling", [name, box] = stripOf(w, look);
         const lift = inside ? (tall ? 0 : 420 * (1 - free)) : w.way === "ceiling" ? -600 * (1 - free * free) : w.way === "floor" ? 620 * (1 - free) ** 2 : 0;
-        c.save();
+        c.save(); c.translate(sx * (1 - z), sy * (1 - z));
         // The near edge of the hole hides the rest of it
         if (inside && !tall) { c.beginPath(); c.rect(0, -540, 960, 760 + 260 * z); c.clip(); } else if (free < 1 && w.way && w.way !== "door") { c.beginPath(); if (w.way === "ceiling") c.rect(0, 57, 960, 1000); else c.rect(0, -540, 960, 985); c.clip(); }
         c.globalAlpha = Math.max(0, Math.min(1, w.way && w.way !== "door" ? 1 : (time - w.appears) * 4, 1.35 - depth * 0.16, gone > 0 && !waits ? 1 - gone / 0.3 : 1));
         c.translate(480 + lane * 250 * z, over ? 220 - 250 * z : 220 + 320 * z);
         c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); if (free === 1 && !over) c.ellipse(0, 0, (w.trick === "low" ? 170 : look === "full" ? 120 : 70) * z, 12 * z, 0, 0, 7); c.fill();
+        // The lamps behind them throw a longer one towards the doors
+        if (free === 1 && !over) { c.globalAlpha *= 0.5; c.beginPath(); c.ellipse(0, 20 * z, (w.trick === "low" ? 190 : look === "full" ? 150 : 88) * z, 34 * z, 0, 0, 7); c.fill(); c.globalAlpha *= 2; }
         // A step lifts the body a little, turning shakes it, and what stands outside bangs on the glass
         const shakes = turned !== null && turned < 0.45 ? Math.sin(time * 70) * 5 * z : waits && w.monster ? Math.sin(time * 26) * 6 * Math.max(0, Math.sin(time * 5)) : 0;
         c.translate(shakes, lift * z + (frame === 1 || frame === 2 ? -7 * z : 0)); c.scale(z * (w.way === "floor" || inside ? 0.6 + 0.4 * free : 1), z * low * (over ? -1 : 1));
