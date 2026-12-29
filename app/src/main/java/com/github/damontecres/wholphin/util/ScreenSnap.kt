@@ -12,6 +12,8 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.withContext
@@ -188,28 +190,16 @@ object ScreenSnap {
             root.draw(canvas)
             return Shot(out, null, IntArray(2), null)
         }
-        val handler = Handler(Looper.getMainLooper())
         // The video first (its own layer), at its place on the screen
         val at = IntArray(2)
         val video =
             findSurface(root)?.takeIf { it.width > 0 && it.height > 0 && it.holder.surface?.isValid == true }?.let { sv ->
                 sv.getLocationInWindow(at)
-                copy(sv.width, sv.height) { part, done -> PixelCopy.request(sv, part, done, handler) }
+                ScreenCopy.of(sv)
             }
         // Then the page over it
-        val page = copy(root.width, root.height) { part, done -> PixelCopy.request(window, part, done, handler) }
+        val page = ScreenCopy.of(window, root.width, root.height)
         return Shot(out, video, at, page)
-    }
-
-    private fun copy(
-        width: Int,
-        height: Int,
-        request: (Bitmap, PixelCopy.OnPixelCopyFinishedListener) -> Unit,
-    ): Deferred<Bitmap?> {
-        val part = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val ready = CompletableDeferred<Bitmap?>()
-        request(part) { ready.complete(part.takeIf { _ -> it == PixelCopy.SUCCESS }) }
-        return ready
     }
 
     private suspend fun take(): Bitmap? {
@@ -230,5 +220,31 @@ object ScreenSnap {
             for (i in 0 until view.childCount) findSurface(view.getChildAt(i))?.let { return it }
         }
         return null
+    }
+}
+
+/** The copying itself, kept apart because Android 6 doesn't have PixelCopy and must never load it */
+@RequiresApi(Build.VERSION_CODES.O)
+private object ScreenCopy {
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun of(video: SurfaceView): Deferred<Bitmap?> =
+        copy(video.width, video.height) { part, done -> PixelCopy.request(video, part, done, handler) }
+
+    fun of(
+        window: Window,
+        width: Int,
+        height: Int,
+    ): Deferred<Bitmap?> = copy(width, height) { part, done -> PixelCopy.request(window, part, done, handler) }
+
+    private fun copy(
+        width: Int,
+        height: Int,
+        request: (Bitmap, PixelCopy.OnPixelCopyFinishedListener) -> Unit,
+    ): Deferred<Bitmap?> {
+        val part = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val ready = CompletableDeferred<Bitmap?>()
+        request(part) { result -> ready.complete(part.takeIf { result == PixelCopy.SUCCESS }) }
+        return ready
     }
 }
