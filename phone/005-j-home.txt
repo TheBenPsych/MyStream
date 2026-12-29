@@ -1,0 +1,29 @@
+  [73,185][204,225] For you
+  [277,185][554,225] What fits tonight
+  [627,185][915,225] Choose your rows
+  [39,271][875,326] New episodes for you
+  [875,240][1041,346] Show all
+  [64,371][181,547] The Quiet Exorcist
+  [215,411][586,460] The Quiet Exorcist
+  [215,467][606,507] S1 · E1 · Yesterday · 24m
+  [64,617][181,793] Clockwork Garden
+  [215,657][589,706] Clockwork Garden
+  [215,713][606,753] S1 · E1 · Yesterday · 24m
+  [64,863][181,1039] Last Train to Aoi
+  [215,903][548,952] Last Train to Aoi
+  [215,959][606,999] S1 · E1 · Yesterday · 24m
+  [39,1108][1041,1163] Top 10 this week
+  [258,1183][530,1591] Slow Thunder
+  [783,1183][1055,1591] Field Notes
+  [39,1635][1041,1690] Picked for tonight
+  [39,1710][311,2118] Dry Country
+  [340,1710][612,2118] Cold Orbit: Burn
+  [641,1710][913,2118] Little Giants of Elm Street
+  [942,1710][1080,2118] Cold Orbit: Home
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

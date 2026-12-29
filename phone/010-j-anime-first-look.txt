@@ -1,0 +1,34 @@
+  [39,159][214,226] Anime
+  [973,168][1022,217] Search
+  [73,283][204,323] For you
+  [277,283][437,323] This week
+  [510,283][743,323] Find an anime
+  [816,283][935,323] My List
+  [39,369][875,424] Keep watching
+  [875,338][1041,444] Show all
+  [64,469][181,645] The Quiet Exorcist
+  [215,509][586,558] The Quiet Exorcist
+  [215,565][659,605] S1 · E1 · Next episode · 24m
+  [64,715][181,891] Clockwork Garden
+  [215,755][589,804] Clockwork Garden
+  [215,811][659,851] S1 · E1 · Next episode · 24m
+  [64,961][181,1137] Last Train to Aoi
+  [215,1001][548,1050] Last Train to Aoi
+  [215,1057][659,1097] S1 · E1 · Next episode · 24m
+  [39,1206][1041,1261] Start something new
+  [39,1281][311,1689] The Baker's Familiar
+  [340,1281][612,1689] Rooftop Signal
+  [367,1636][436,1672] DUB
+  [641,1281][913,1689] The Quiet Exorcist
+  [668,1636][737,1672] DUB
+  [942,1281][1080,1689] Second Semester Wizard
+  [39,1733][1041,1788] Top 10 anime this week
+  [258,1808][530,2175] Paper Fox
+  [783,1808][1055,2175] Moonlit Courier
+  [810,2163][879,2175] DUB
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [580,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

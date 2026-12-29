@@ -1,0 +1,31 @@
+  [39,159][215,226] Shows
+  [973,168][1022,217] Search
+  [73,283][204,300] For you
+  [277,283][472,300] Find a show
+  [545,283][664,300] My List
+  [64,359][181,368] Room for One More
+  [39,437][1041,492] Start something new
+  [39,512][311,920] Field Notes
+  [340,512][612,920] Small Town Judge
+  [641,512][913,920] Iron Lake
+  [942,512][1080,920] The Long Shore
+  [39,964][1041,1019] Top 10 shows this week
+  [258,1039][530,1447] Field Notes
+  [783,1039][1055,1447] Room for One More
+  [39,1491][902,1546] Recently added
+  [902,1460][1041,1566] See all
+  [39,1566][311,1974] Iron Lake
+  [340,1566][612,1974] Field Notes
+  [641,1566][913,1974] Room for One More
+  [942,1566][1080,1974] The Long Shore
+  [39,2018][1041,2073] Top rated you haven't seen
+  [39,2093][311,2175] Field Notes
+  [340,2093][612,2175] Small Town Judge
+  [641,2093][913,2175] Iron Lake
+  [942,2093][1080,2175] The Long Shore
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [400,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

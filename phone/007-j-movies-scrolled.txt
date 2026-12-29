@@ -1,0 +1,31 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][204,300] For you
+  [277,283][489,323] Find a movie
+  [562,283][736,323] Movie sets
+  [809,283][928,323] My List
+  [39,359][311,516] Little Giants of Elm Street
+  [340,359][612,516] Cold Orbit: Home
+  [641,359][913,516] The Tall Summer
+  [942,359][1080,516] The Wrong House
+  [39,560][1041,615] Top 10 movies this week
+  [258,635][530,1043] Slow Thunder
+  [783,635][1055,1043] Night Ferry
+  [39,1087][902,1142] Recently added
+  [902,1056][1041,1162] See all
+  [39,1162][311,1570] The Tall Summer
+  [340,1162][612,1570] Hollow Pines
+  [641,1162][913,1570] Slow Thunder
+  [942,1162][1080,1570] The Understudy
+  [39,1614][902,1669] Top rated you haven't seen
+  [902,1583][1041,1689] See all
+  [39,1689][311,2097] Hollow Pines
+  [340,1689][612,2097] Paper Lanterns
+  [641,1689][913,2097] Little Giants of Elm Street
+  [942,1689][1080,2097] Surround Test
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

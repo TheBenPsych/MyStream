@@ -1,0 +1,36 @@
+  [39,159][214,226] Anime
+  [973,168][1022,217] Search
+  [73,283][204,323] For you
+  [277,283][437,323] This week
+  [510,283][743,323] Find an anime
+  [816,283][935,323] My List
+  [39,359][1041,402] Start something new
+  [39,422][311,830] The Baker's Familiar
+  [340,422][612,830] Rooftop Signal
+  [367,777][436,813] DUB
+  [641,422][913,830] The Quiet Exorcist
+  [668,777][737,813] DUB
+  [942,422][1080,830] Second Semester Wizard
+  [39,874][1041,929] Top 10 anime this week
+  [258,949][530,1357] Paper Fox
+  [783,949][1055,1357] Moonlit Courier
+  [810,1304][879,1340] DUB
+  [39,1401][1041,1456] Hidden gem anime
+  [39,1476][311,1884] The Quiet Exorcist
+  [66,1831][135,1867] DUB
+  [340,1476][612,1884] Ember Academy
+  [641,1476][913,1884] Clockwork Garden
+  [942,1476][1080,1884] Glass Samurai
+  [969,1831][1038,1867] DUB
+  [39,1928][902,1983] Dubbed anime
+  [902,1897][1041,2003] See all
+  [39,2003][311,2175] Tea with the Dragon
+  [340,2003][612,2175] Glass Samurai
+  [641,2003][913,2175] Last Train to Aoi
+  [942,2003][1080,2175] Rooftop Signal
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [580,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

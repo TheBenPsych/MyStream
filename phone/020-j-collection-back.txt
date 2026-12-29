@@ -1,0 +1,24 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][198,323] For you
+  [271,283][483,323] Find a movie
+  [556,283][732,323] Movie sets
+  [805,283][924,323] My List
+  [39,369][1041,424] Sets you've started
+  [39,444][311,852] Night Ferry Collection
+  [340,444][612,852] The Copper Road Collection
+  [39,896][1041,951] More sets
+  [39,971][311,1379] The Marsh Files Collection
+  [340,971][612,1379] Little Giants Collection
+  [641,971][913,1379] Cold Orbit Collection
+  [39,1423][1041,1478] Every set, A to Z
+  [39,1498][311,1906] Cold Orbit Collection
+  [340,1498][612,1906] The Copper Road Collection
+  [641,1498][913,1906] Little Giants Collection
+  [942,1498][1080,1906] The Marsh Files Collection
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More
