@@ -12,13 +12,13 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
-import kotlin.coroutines.resume
 
 /**
  * Batch list 2 (I1): a picture of the screen as it is, sent with Report a problem so Ben sees what they saw.
@@ -78,28 +78,34 @@ object ScreenSnap {
     @Volatile
     private var held: Held? = null
 
-    /** Takes the picture now (waiting [waitMs] at most for the screen), then shrinks it in the background */
-    suspend fun hold(
-        where: String,
-        waitMs: Long = 600L,
-    ) {
+    /**
+     * Takes the picture now, without waiting for it (Ben 2026-12-28: your page was slow to open). Android copies the
+     * screen in the order it's asked, so a page opened right after this isn't in the picture. Call it on the main thread.
+     */
+    fun hold(where: String) {
         val at = System.currentTimeMillis()
         held = Held(at, where, null)
-        val bitmap =
+        val shot =
             try {
-                withTimeoutOrNull(waitMs) { withContext(WholphinDispatchers.Main) { take() } }
+                ask() ?: return
+            } catch (ex: Exception) {
+                Timber.w(ex, "Couldn't take a picture of the screen")
+                return
+            } catch (ex: OutOfMemoryError) {
+                Timber.w(ex, "No memory left for a picture of the screen")
+                return
+            }
+        kotlinx.coroutines.CoroutineScope(WholphinDispatchers.IO).launch {
+            try {
+                val bitmap = withTimeoutOrNull(3_000L) { shot.finish() } ?: return@launch
+                val pic = shrink(bitmap)
+                if (held?.at == at) held = Held(at, where, pic)
             } catch (ex: kotlinx.coroutines.CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 Timber.w(ex, "Couldn't take a picture of the screen")
-                null
             } catch (ex: OutOfMemoryError) {
                 Timber.w(ex, "No memory left for a picture of the screen")
-                null
-            } ?: return
-        kotlinx.coroutines.CoroutineScope(WholphinDispatchers.IO).launch {
-            runCatching { shrink(bitmap) }.getOrNull()?.let { pic ->
-                if (held?.at == at) held = Held(at, where, pic)
             }
         }
     }
@@ -150,43 +156,72 @@ object ScreenSnap {
             null
         }
 
-    private suspend fun take(): Bitmap? {
+    /** A picture that was asked for: the video and the page over it, each still being copied */
+    private class Shot(
+        val out: Bitmap,
+        val video: Deferred<Bitmap?>?,
+        val videoAt: IntArray,
+        /** Null = this Android can't copy the page, so it's drawn on [out] already */
+        val page: Deferred<Bitmap?>?,
+    ) {
+        /** Puts the parts together, or null when the page couldn't be copied */
+        suspend fun finish(): Bitmap? {
+            if (page == null) return out
+            val canvas = Canvas(out)
+            canvas.drawColor(android.graphics.Color.BLACK)
+            video?.await()?.let { canvas.drawBitmap(it, videoAt[0].toFloat(), videoAt[1].toFloat(), null) }
+            canvas.drawBitmap(page.await() ?: return null, 0f, 0f, null)
+            return out
+        }
+    }
+
+    /** Asks for the picture of the screen as it is this moment */
+    private fun ask(): Shot? {
         val activity = current?.get() ?: return null
         val window = activity.window ?: return null
         val root = window.decorView
         if (root.width <= 0 || root.height <= 0) return null
         val out = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawColor(android.graphics.Color.BLACK)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            val canvas = Canvas(out)
+            canvas.drawColor(android.graphics.Color.BLACK)
+            root.draw(canvas)
+            return Shot(out, null, IntArray(2), null)
+        }
+        val handler = Handler(Looper.getMainLooper())
         // The video first (its own layer), at its place on the screen
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        val at = IntArray(2)
+        val video =
             findSurface(root)?.takeIf { it.width > 0 && it.height > 0 && it.holder.surface?.isValid == true }?.let { sv ->
-                val part = Bitmap.createBitmap(sv.width, sv.height, Bitmap.Config.ARGB_8888)
-                val ok =
-                    suspendCancellableCoroutine { cont ->
-                        PixelCopy.request(sv, part, { cont.resume(it == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
-                    }
-                if (ok) {
-                    val at = IntArray(2)
-                    sv.getLocationInWindow(at)
-                    canvas.drawBitmap(part, at[0].toFloat(), at[1].toFloat(), null)
-                }
+                sv.getLocationInWindow(at)
+                copy(sv.width, sv.height) { part, done -> PixelCopy.request(sv, part, done, handler) }
             }
-        }
         // Then the page over it
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val page = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-            val ok =
-                suspendCancellableCoroutine { cont ->
-                    PixelCopy.request(window, page, { cont.resume(it == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
-                }
-            if (ok) {
-                canvas.drawBitmap(page, 0f, 0f, null)
-                return out
-            }
+        val page = copy(root.width, root.height) { part, done -> PixelCopy.request(window, part, done, handler) }
+        return Shot(out, video, at, page)
+    }
+
+    private fun copy(
+        width: Int,
+        height: Int,
+        request: (Bitmap, PixelCopy.OnPixelCopyFinishedListener) -> Unit,
+    ): Deferred<Bitmap?> {
+        val part = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val ready = CompletableDeferred<Bitmap?>()
+        request(part) { ready.complete(part.takeIf { _ -> it == PixelCopy.SUCCESS }) }
+        return ready
+    }
+
+    private suspend fun take(): Bitmap? {
+        val shot = ask() ?: return null
+        shot.finish()?.let { return it }
+        // The copy didn't work: draw the page by hand
+        val root = current?.get()?.window?.decorView ?: return null
+        Canvas(shot.out).let {
+            it.drawColor(android.graphics.Color.BLACK)
+            root.draw(it)
         }
-        root.draw(canvas)
-        return out
+        return shot.out
     }
 
     private fun findSurface(view: View): SurfaceView? {

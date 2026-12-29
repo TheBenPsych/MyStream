@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +32,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.HomeItemFields
@@ -35,6 +40,7 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.MeFrame
 import com.github.damontecres.wholphin.ui.nav.MeSpot
+import com.github.damontecres.wholphin.ui.nav.startOn
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.theme.BenflixSpace
 import com.github.damontecres.wholphin.ui.theme.BenflixType
@@ -47,6 +53,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -66,6 +73,7 @@ class MyBenflixViewModel
         val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
         private val requestReady: RequestReadyService,
+        private val diskCache: DiskCache,
     ) : ViewModel() {
         /** The profile picture, the same one the top bar shows */
         fun userImageUrl(userId: java.util.UUID): String = api.imageApi.getUserImageUrl(userId)
@@ -79,6 +87,10 @@ class MyBenflixViewModel
             // Continue watching lives on Home, so it isn't repeated here
             private val ROW_TITLES = listOf("My List", REQUESTS_ROW, "You liked", "Watched lately")
 
+            private const val SAVED = "my-watching-"
+            private const val SAVED_MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000
+            private val SAVED_ROWS = ListSerializer(HubRow.serializer())
+
             /** Benflix: things you asked for in Requests that are now on Benflix, newest first */
             const val REQUESTS_ROW = "Your requests are here"
         }
@@ -86,19 +98,29 @@ class MyBenflixViewModel
         val rows: StateFlow<List<HubRow>?> = _rows
 
         fun load() {
+            val userId = serverRepository.currentUser?.id ?: return
+            // Kids each keep their own saved rows, so no grown-up lists flash up
+            val rowsKey = "$userId-${KidsMode.level}-false"
+            // Last time's rows are there from the very first picture of the page
+            lastRows[rowsKey]?.let { _rows.value = it }
             viewModelScope.launch(WholphinDispatchers.IO) {
-                val userId = serverRepository.currentUser?.id ?: return@launch
-                // Kids each keep their own saved rows, so no grown-up lists flash up
-                val rowsKey = "$userId-${KidsMode.level}-false"
+                // The first time after the app started they come from the TV's own storage (Ben 2026-12-28: slow to load)
+                if (lastRows[rowsKey] == null) {
+                    diskCache.read(SAVED + rowsKey, SAVED_ROWS, SAVED_MAX_AGE_MS)?.takeIf { it.isNotEmpty() }?.let {
+                        lastRows[rowsKey] = it
+                        _rows.value = it
+                    }
+                }
 
-                suspend fun safe(block: suspend () -> List<BaseItem>): List<BaseItem> =
+                // Null = the server didn't answer, so last time's row stays
+                suspend fun safe(block: suspend () -> List<BaseItem>): List<BaseItem>? =
                     try {
                         block()
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
                         Timber.w(ex, "My Benflix row failed")
-                        emptyList()
+                        null
                     }
 
                 fun request(
@@ -119,72 +141,59 @@ class MyBenflixViewModel
                     // Counting everything makes Jellyfin much slower and the page doesn't need it
                     enableTotalRecordCount = false,
                 )
-                // Benflix: show what was there last time straight away, then each row as soon as it's ready
-                lastRows[rowsKey]?.let { _rows.value = it }
-                val loaders: List<suspend () -> HubRow> =
+                // Each row as soon as it's ready
+                val loaders: List<suspend () -> List<BaseItem>?> =
                     listOf(
                         suspend {
-                            HubRow(
-                                "My List",
-                                safe {
-                                    api.itemsApi
-                                        .getItems(request(filters = listOf(ItemFilter.IS_FAVORITE), sortBy = ItemSortBy.DATE_CREATED))
-                                        .content.items
-                                        .map { BaseItem(it) }
-                                },
-                            )
+                            safe {
+                                api.itemsApi
+                                    .getItems(request(filters = listOf(ItemFilter.IS_FAVORITE), sortBy = ItemSortBy.DATE_CREATED))
+                                    .content.items
+                                    .map { BaseItem(it) }
+                            }
                         },
                         suspend {
-                            HubRow(
-                                REQUESTS_ROW,
-                                safe {
-                                    if (KidsMode.isActive) return@safe emptyList()
-                                    // Look again (at most once a minute), then the red number goes since you're here
-                                    requestReady.refresh()
-                                    requestReady.markAllSeen()
-                                    val order = requestReady.ready.value.mapNotNull { it.jellyfinId }
-                                    if (order.isEmpty()) return@safe emptyList()
-                                    val found =
-                                        api.itemsApi
-                                            .getItems(
-                                                GetItemsRequest(
-                                                    userId = userId,
-                                                    ids = order,
-                                                    fields = HomeItemFields,
-                                                    enableTotalRecordCount = false,
-                                                ),
-                                            ).content.items
-                                            .associateBy { it.id }
-                                    order.mapNotNull { id -> found[id]?.let { BaseItem(it) } }
-                                },
-                            )
-                        },
-                        suspend {
-                            HubRow(
-                                "You liked",
-                                safe {
-                                    api.itemsApi
-                                        .getItems(request(filters = listOf(ItemFilter.LIKES), sortBy = ItemSortBy.DATE_PLAYED))
-                                        .content.items
-                                        .map { BaseItem(it) }
-                                },
-                            )
-                        },
-                        suspend {
-                            HubRow(
-                                "Watched lately",
-                                safe {
+                            safe {
+                                if (KidsMode.isActive) return@safe emptyList()
+                                // Look again (at most once a minute), then the red number goes since you're here
+                                requestReady.refresh()
+                                requestReady.markAllSeen()
+                                val order = requestReady.ready.value.mapNotNull { it.jellyfinId }
+                                if (order.isEmpty()) return@safe emptyList()
+                                val found =
                                     api.itemsApi
                                         .getItems(
-                                            request(
-                                                sortBy = ItemSortBy.DATE_PLAYED,
-                                                isPlayed = true,
-                                                types = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                                            GetItemsRequest(
+                                                userId = userId,
+                                                ids = order,
+                                                fields = HomeItemFields,
+                                                enableTotalRecordCount = false,
                                             ),
                                         ).content.items
-                                        .map { BaseItem(it, true) }
-                                },
-                            )
+                                        .associateBy { it.id }
+                                order.mapNotNull { id -> found[id]?.let { BaseItem(it) } }
+                            }
+                        },
+                        suspend {
+                            safe {
+                                api.itemsApi
+                                    .getItems(request(filters = listOf(ItemFilter.LIKES), sortBy = ItemSortBy.DATE_PLAYED))
+                                    .content.items
+                                    .map { BaseItem(it) }
+                            }
+                        },
+                        suspend {
+                            safe {
+                                api.itemsApi
+                                    .getItems(
+                                        request(
+                                            sortBy = ItemSortBy.DATE_PLAYED,
+                                            isPlayed = true,
+                                            types = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                                        ),
+                                    ).content.items
+                                    .map { BaseItem(it, true) }
+                            }
                         },
                     )
                 val slots = arrayOfNulls<HubRow>(loaders.size)
@@ -192,11 +201,16 @@ class MyBenflixViewModel
                 coroutineScope {
                     loaders.forEachIndexed { index, loader ->
                         launch {
-                            val row = loader()
+                            val items = loader()
                             lock.withLock {
-                                slots[index] = row
                                 // Keep last time's row in its place until the new one arrives
                                 val previous = lastRows[rowsKey].orEmpty()
+                                slots[index] =
+                                    if (items != null) {
+                                        HubRow(ROW_TITLES[index], items)
+                                    } else {
+                                        previous.firstOrNull { it.title == ROW_TITLES[index] }
+                                    }
                                 val shown =
                                     slots.mapIndexed { i, r -> r ?: previous.firstOrNull { it.title == ROW_TITLES[i] } }
                                 val visible = shown.filterNotNull().filter { it.items.isNotEmpty() }
@@ -208,6 +222,7 @@ class MyBenflixViewModel
                 val done = slots.filterNotNull().filter { it.items.isNotEmpty() }
                 lastRows[rowsKey] = done
                 _rows.value = done
+                diskCache.write(SAVED + rowsKey, SAVED_ROWS, done)
             }
         }
     }
@@ -366,7 +381,12 @@ fun MyBenflixPage(
     }
     if (kids) {
         // (Kids have no Settings, Help or Server to go to, so no words along the top)
-        TvRows(rows, top, modifier) { viewModel.navigationManager.navigateTo(it.destination()) }
+        // They have no words along the top to share a start with, so the page puts the remote on Watch history itself
+        val page = remember { FocusRequester() }
+        var inPage by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { startOn(page) { inPage } }
+        val start = Modifier.onFocusChanged { inPage = it.hasFocus }.focusRequester(page).focusGroup()
+        TvRows(rows, top, modifier.then(start)) { viewModel.navigationManager.navigateTo(it.destination()) }
         return
     }
     // Light Trails (Ben approved 2026-12-23): the pages behind your picture have their words along the top

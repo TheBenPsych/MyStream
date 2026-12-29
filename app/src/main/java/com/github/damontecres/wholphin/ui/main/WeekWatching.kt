@@ -31,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.BenflixWatchTime
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.KidsMode
 import com.github.damontecres.wholphin.services.weekStart
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -43,6 +44,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import timber.log.Timber
 import java.io.File
 import java.time.LocalDate
@@ -62,6 +65,7 @@ class WeekWatchingViewModel
         @param:ApplicationContext private val context: Context,
         private val serverRepository: ServerRepository,
         private val watchTime: BenflixWatchTime,
+        private val diskCache: DiskCache,
     ) : ViewModel() {
         private val _doors = MutableStateFlow<List<DoorTime>?>(null)
 
@@ -71,16 +75,21 @@ class WeekWatchingViewModel
         init {
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val userId = serverRepository.currentUser?.id ?: return@launch
+                // Last time's numbers first (Ben 2026-12-28), so the card doesn't come late and push the rows down
+                val saved = "my-week-$userId-${weekStart()}"
+                diskCache.read(saved, SECONDS, SAVED_MAX_AGE_MS)?.takeIf { it.size == 5 }?.let { _doors.value = doors(it) }
                 try {
                     val week = watchTime.read(userId).week()
-                    _doors.value =
+                    val seconds =
                         listOf(
-                            DoorTime("Movies", BenflixColors.Movies, week["movies"] ?: 0L),
-                            DoorTime("Shows", BenflixColors.Shows, week["shows"] ?: 0L),
-                            DoorTime("Live TV", BenflixColors.LiveTv, week["livetv"] ?: 0L),
-                            DoorTime("Games", BenflixColors.Games, gamesThisWeekMs() / 1000L),
-                            DoorTime("Music", BenflixColors.Music, week["music"] ?: 0L),
+                            week["movies"] ?: 0L,
+                            week["shows"] ?: 0L,
+                            week["livetv"] ?: 0L,
+                            gamesThisWeekMs() / 1000L,
+                            week["music"] ?: 0L,
                         )
+                    _doors.value = doors(seconds)
+                    diskCache.write(saved, SECONDS, seconds)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -88,6 +97,15 @@ class WeekWatchingViewModel
                 }
             }
         }
+
+        private fun doors(seconds: List<Long>) =
+            listOf(
+                DoorTime("Movies", BenflixColors.Movies, seconds[0]),
+                DoorTime("Shows", BenflixColors.Shows, seconds[1]),
+                DoorTime("Live TV", BenflixColors.LiveTv, seconds[2]),
+                DoorTime("Games", BenflixColors.Games, seconds[3]),
+                DoorTime("Music", BenflixColors.Music, seconds[4]),
+            )
 
         /**
          * Games run in their own part of the app, which keeps "played today" per game in its own saved
@@ -105,6 +123,9 @@ class WeekWatchingViewModel
                 }
         }
     }
+
+private val SECONDS = ListSerializer(Long.serializer())
+private const val SAVED_MAX_AGE_MS = 8L * 24 * 60 * 60 * 1000
 
 private val PLAYED = Regex("""name="played_(\d{4}-\d{2}-\d{2})_[^"]*" value="(\d+)"""")
 

@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.services.BenflixWatchTime
+import com.github.damontecres.wholphin.services.DiskCache
 import com.github.damontecres.wholphin.services.MusicLibrary
 import com.github.damontecres.wholphin.services.weekStart
 import com.github.damontecres.wholphin.ui.theme.BenflixColors
@@ -37,19 +38,23 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 import timber.log.Timber
-import java.time.LocalDate
 import javax.inject.Inject
 
 /** Your music on My watching: minutes per week (last 8 weeks, oldest first), top artists and top songs */
+@Serializable
 data class MusicStats(
-    val weeks: List<Pair<LocalDate, Long>>,
+    /** Seconds */
+    val weeks: List<Long>,
     val topArtists: List<String>,
     val topSongs: List<Pair<String, String?>>,
 ) {
-    val thisWeekMinutes: Long get() = (weeks.lastOrNull()?.second ?: 0L) / 60L
-    val empty: Boolean get() = weeks.all { it.second < 60 } && topSongs.isEmpty()
+    val thisWeekMinutes: Long get() = (weeks.lastOrNull() ?: 0L) / 60L
+    val empty: Boolean get() = weeks.all { it < 60 } && topSongs.isEmpty()
 }
+
+private const val SAVED_MAX_AGE_MS = 8L * 24 * 60 * 60 * 1000
 
 @HiltViewModel
 class MusicStatsViewModel
@@ -58,6 +63,7 @@ class MusicStatsViewModel
         private val serverRepository: ServerRepository,
         private val watchTime: BenflixWatchTime,
         private val library: MusicLibrary,
+        private val diskCache: DiskCache,
     ) : ViewModel() {
         private val _stats = MutableStateFlow<MusicStats?>(null)
         val stats: StateFlow<MusicStats?> = _stats
@@ -65,10 +71,13 @@ class MusicStatsViewModel
         init {
             viewModelScope.launch(WholphinDispatchers.IO) {
                 val userId = serverRepository.currentUser?.id ?: return@launch
+                // Last time's numbers first (Ben 2026-12-28), so the card doesn't come late and push the rows down
+                val saved = "my-music-$userId-${weekStart()}"
+                diskCache.read(saved, MusicStats.serializer(), SAVED_MAX_AGE_MS)?.let { _stats.value = it }
                 try {
                     val time = watchTime.read(userId)
                     val start = weekStart()
-                    val weeks = (7 downTo 0).map { back -> start.minusWeeks(back.toLong()).let { it to (time.week(it)["music"] ?: 0L) } }
+                    val weeks = (7 downTo 0).map { back -> start.minusWeeks(back.toLong()).let { time.week(it)["music"] ?: 0L } }
                     val songs = library.mostPlayedSongs(200)
                     val artists =
                         songs
@@ -80,7 +89,9 @@ class MusicStatsViewModel
                             .take(5)
                             .mapNotNull { it.key }
                     val top = songs.take(5).map { (it.title ?: it.name.orEmpty()) to it.data.artists?.joinToString(", ") }
-                    _stats.value = MusicStats(weeks, artists, top)
+                    val fresh = MusicStats(weeks, artists, top)
+                    _stats.value = fresh
+                    diskCache.write(saved, MusicStats.serializer(), fresh)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -124,13 +135,13 @@ fun MusicStatsCard(
                 Text("this week", fontSize = BenflixType.small, color = BenflixColors.Muted)
             }
             // Minutes per week, oldest on the left, this week brightest
-            val most = (s.weeks.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+            val most = (s.weeks.maxOrNull() ?: 0L).coerceAtLeast(1L)
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.height(56.dp),
             ) {
-                s.weeks.forEachIndexed { i, (_, secs) ->
+                s.weeks.forEachIndexed { i, secs ->
                     Box(
                         Modifier
                             .size(width = 12.dp, height = (6f + 50f * secs / most).dp)
