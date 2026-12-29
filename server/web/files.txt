@@ -26,6 +26,7 @@ js/nav.js
 js/pad.js
 js/offline.js
 js/open.js
+js/trail.js
 js/extras.js
 js/fix.js
 js/games.js

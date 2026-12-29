@@ -299,12 +299,10 @@ internal fun DoorInfo(
     gap: Dp = 6.dp,
     storyLines: Int = 2,
     storyWidth: Dp = 500.dp,
-    /** An opened title on a phone writes its own name, in the phone's size */
-    showName: Boolean = true,
 ) {
     val edge = if (brightArt) WORD_EDGE else SOFT_EDGE
     Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = modifier) {
-        if (showName) DoorName(name, easy = easy, edge = edge)
+        DoorName(name, easy = easy, edge = edge)
         val facts = remember(item, com.github.damontecres.wholphin.services.AnimeSubDub.items) { doorFacts(item) }
         if (facts.isNotEmpty()) {
             Text(

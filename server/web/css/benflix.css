@@ -3504,14 +3504,15 @@ html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
   html.calm:not(.th-glass):not(.kids) #glassWash::after { content: none; }
 }
 
-/* ---------- New UI 1 (Ben 2026-12-21, "Yes to all"): titles open in place, a bigger picture, a clean menu ----------
-   Home, Movies, Shows and Anime (#doorTop[data-open], js/open.js), the same as the TV. The words start at the same
+/* ---------- New UI 1 (Ben 2026-12-21, "Yes to all"): a bigger picture, a clean menu ----------
+   Home, Movies, Shows and Anime (#doorTop[data-open]), the same as the TV. The words start at the same
    height on all four, the picture is bigger and stays clear further left and down, and nothing of it runs into the
-   side menu. An open title: the picture grows out of its corner, its buttons and one line of episodes sit under the
-   story, and the rows slide down by --opdrop. Only finished layers move (transform and opacity), so it is light work. */
+   side menu. A click on a cover goes to its details page (Ben 2026-12-29, js/trail.js). Only a console game on Games
+   still opens in place (#gTop, js/open.js): its buttons sit under the story and the rows slide down. Only finished
+   layers move (transform and opacity), so it is light work. */
 @media (min-width: 761px) {
   html:not(.kids):not(.touch) #page #doorTop[data-open] {
-    --opsay: min(560px, 44vw); --opw: min(74vw, 121.8vh); --opdrop: 196px;
+    --opsay: min(560px, 44vw); --opw: min(74vw, 121.8vh);
     height: min(calc(100vh - var(--poster-w) * 1.5 - 120px), calc(54vh - 37px)); min-height: 300px; padding-top: calc(var(--bar) + 14px); padding-bottom: 0;
   }
   /* Home has no tabs, so its words start where the other pages' words do */
@@ -3531,14 +3532,13 @@ html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
     transform-origin: 100% 0; transition: opacity var(--t-in) linear, scale var(--t-slow) ease-out, translate var(--t-in) ease-out;
   }
   html:not(.kids):not(.touch) #page #doorTop[data-open] .art::after { background: radial-gradient(420px 130px at 100% 0, rgba(0,0,0,.45), rgba(0,0,0,0)); }
-  html:not(.touch) body.title-open #page #doorTop[data-open] .art { scale: 1.15; }
   /* The rows slide down for an open title, and its own row is the bright one */
   html:not(.touch) body.title-open.locked-top #page { overflow: clip; }
-  :is(#doorTop, .optop)[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
-  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
-  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard) { transition: opacity var(--t-in) linear; }
-  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows :is(.poster, .mcard):not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
-  html:not(.touch) body.title-open :is(#doorTop, .optop)[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
+  #gTop[data-open] ~ .rows { transition: transform var(--t-slow) cubic-bezier(.2,.8,.25,1); }
+  html:not(.touch) body.title-open #gTop[data-open] ~ .rows { transform: translateY(196px); scroll-snap-type: none; }
+  html:not(.touch) body.title-open #gTop[data-open] ~ .rows :is(.poster, .mcard) { transition: opacity var(--t-in) linear; }
+  html:not(.touch) body.title-open #gTop[data-open] ~ .rows :is(.poster, .mcard):not(.opened):not(:hover):not(:focus-visible) { opacity: .42; }
+  html:not(.touch) body.title-open #gTop[data-open] ~ .rows .rowx:not(.openrow) { opacity: .5; }
   /* The open side menu pushes the page over: the picture and the row's right arrow stay where they are, so nothing
      hangs off the right side */
   body.nav-on.rail-push #page #doorTop[data-open] .art { translate: calc(var(--nrail) - var(--nopen)) 0; }
@@ -3553,10 +3553,9 @@ html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
     -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.75) 38%, rgba(0,0,0,0) 72%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.75) 38%, rgba(0,0,0,0) 72%), linear-gradient(90deg, transparent 80px, #000 420px);
     -webkit-mask-composite: source-in; mask-composite: intersect;
   }
-  html.calm:not(.th-glass):not(.kids) body.title-open:has(#doorTop.washed) #glassWash .pic.on { opacity: .52; }
 }
 /* The open title's own pieces. The dock takes no room itself: it stands where the rows were. */
-:is(#doorTop, .optop)[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
+#gTop[data-open] ~ #opdock { position: relative; z-index: 3; height: 0; }
 #opdock .opin { position: absolute; left: 0; right: 0; top: -8px; opacity: 0; visibility: hidden; transition: opacity var(--t-in) linear, visibility var(--t-in); }
 #opdock.on .opin { opacity: 1; visibility: visible; transition: opacity var(--t-in) linear; }
 .opbtns { display: flex; align-items: flex-start; gap: 12px; padding: 0 var(--gutter); }
@@ -3586,29 +3585,16 @@ html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
 .opep .seen svg { width: 13px; height: 13px; }
 .opep .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .opep.on .nm { color: #fff; font-weight: 500; }
-.opep.soon { opacity: .5; }
-.opseason { display: grid; align-content: center; justify-items: start; gap: 1px; height: 84px; padding: 0 16px; border-radius: var(--r-s); background: var(--raise, var(--pg3)); color: var(--ink); cursor: pointer; }
-.opseason:disabled { cursor: default; }
-.opseason b { font-size: var(--fs-3); font-weight: 500; }
-.opseason small { font-size: var(--fs-1); color: var(--ink2); }
-:is(a, button).opep:not(.opseason):focus-visible { outline: 0; color: #fff; }
-:is(a, button).opep:not(.opseason):focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
-.opseason:focus-visible { outline: 0; background: #fff; color: #000; }
-.opseason:focus-visible small { color: #444; }
+:is(a, button).opep:focus-visible { outline: 0; color: #fff; }
+:is(a, button).opep:focus-visible .th { transform: scale(1.06); box-shadow: 0 0 0 2px #fff; }
 @media (hover: hover) {
-  :is(a, button).opep:not(.opseason):hover { color: #fff; }
-  :is(a, button).opep:not(.opseason):hover .th { transform: scale(1.06); }
-  .opseason:not(:disabled):hover { background: #fff; color: #000; }
-  .opseason:not(:disabled):hover small { color: #444; }
+  :is(a, button).opep:hover { color: #fff; }
+  :is(a, button).opep:hover .th { transform: scale(1.06); }
 }
 /* Phones and tablets: the panel right under the row you tapped */
 .oppanel { position: relative; margin: -8px 0 26px; }
-.oppic { aspect-ratio: 16/9; overflow: hidden; -webkit-mask-image: linear-gradient(0deg, transparent, #000 46%); mask-image: linear-gradient(0deg, transparent, #000 46%); }
-.oppic:empty { aspect-ratio: auto; height: 20px; }
-.oppic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .opclose { position: absolute; right: 8px; top: 8px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; }
-.opwords { position: relative; margin-top: -34px; padding: 0 var(--gutter); }
-.oppic:empty ~ .opwords { margin-top: 0; }
+.opwords { position: relative; margin-top: 20px; padding: 0 var(--gutter); }
 .oppanel .info { display: flex; flex-direction: column; gap: 7px; }
 .oppanel .dt-name .t { font-size: var(--fs-5); font-weight: 500; line-height: 1.2; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
 .oppanel .meta { display: flex; flex-wrap: wrap; color: var(--ink2); font-size: var(--fs-2); }
@@ -3626,12 +3612,9 @@ html:not(.touch) .poster.kw:focus-visible .kwbar i { background: #1f8f92; }
 .oppanel .opplay > i { height: 50px; }
 .oppanel .opeps { margin-top: 14px; }
 .oppanel .opep { width: 168px; font-size: var(--fs-2); }
-.oppanel .opseason { height: 95px; }
 body.title-open .rows:has(.oppanel) { scroll-snap-type: none; }
 body.title-open .rows:has(.oppanel) .openrow :is(.poster, .mcard):not(.opened) { opacity: .45; }
 @media (min-width: 700px) {
-  /* a tablet has room for the picture beside the words */
-  .oppic { position: absolute; right: 0; top: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 50%), linear-gradient(0deg, transparent, #000 40%); -webkit-mask-composite: source-in; mask-composite: intersect; }
   .oppanel .opwords { margin-top: 0; padding-top: 22px; max-width: 480px; min-height: min(30vw, 330px); }
 }
 
@@ -4170,14 +4153,8 @@ html.calm:not(.kids) :is(.empty-page .tile, .empty.gather) { color: var(--ink2);
 html.calm:not(.kids) .me-tile.admin:not(:hover):not(:focus-visible) :is(b, .me-ic) { color: var(--ink); }
 html.calm:not(.kids) :is(.poster, .mcard, .wide, .epcard):is(:hover, :focus-visible) .im { box-shadow: 0 0 0 3px #fff; }
 html.calm:not(.kids) .item .bar i:not(.warn):not(.bad) { background: var(--aqua); }
-/* The shade of the cover you opened: a phone or tablet shows it right behind the title that opened under its row, a
-   computer lets it reach down past the rows */
+/* The shade of the cover you opened: a phone or tablet shows it right behind what opened under its row */
 html.calm:not(.kids) .oppanel { background: linear-gradient(180deg, transparent 0, var(--shade, transparent) 90px, var(--shade, transparent) 70%, transparent 100%); }
-@media (min-width: 901px) and (hover: hover) {
-  html.calm:not(.th-glass):not(.kids):not(.touch):not(.lite) body.title-open:has(#doorTop[data-open]) #glassWash {
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.8) 45%, rgba(0,0,0,.25) 100%), linear-gradient(90deg, transparent 80px, #000 420px);
-  }
-}
 
 /* ---------- New UI 4 (Ben 2026-12-21): one layout everywhere ---------- */
 /* Movies, Shows, Anime, Music, Books and Games: the tabs For you | All | My List, and inside All one line of filters
@@ -4209,7 +4186,7 @@ button.opep { cursor: pointer; }
 .opep .th:not(.no) small { padding: 1px 6px; border-radius: var(--r-s); background: rgba(0,0,0,.65); color: #fff; }
 .opep.on .th.no { box-shadow: inset 0 0 0 1px var(--ink3); }
 /* A book or a game with no line of chapters under its buttons: the rows slide down less */
-@media (min-width: 761px) { html:not(.touch) body.title-open.no-line :is(#doorTop, .optop)[data-open] ~ .rows { transform: translateY(92px); } }
+@media (min-width: 761px) { html:not(.touch) body.title-open.no-line #gTop[data-open] ~ .rows { transform: translateY(92px); } }
 .mpage .oppanel { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
 /* The tabs that slid up under the page's name don't show through it */
 body.title-open.scrolled #page:has(.oppanel) > .top { background: var(--tray); }
@@ -4327,7 +4304,6 @@ html.calm:not(.kids):not(.th-glass) .ptabs a.on:focus-visible { color: #000; }
     clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 0) calc(100% - var(--u) * 11.55), calc(100% - var(--u) * 24) calc(100% - var(--u) * 9.68), calc(100% - var(--u) * 54) calc(100% - var(--u) * 7.88), calc(100% - var(--u) * 84) calc(100% - var(--u) * 6.82), calc(100% - var(--u) * 114) calc(100% - var(--u) * 6.38), calc(100% - var(--u) * 144) calc(100% - var(--u) * 6.51), calc(100% - var(--u) * 174) calc(100% - var(--u) * 7.18), calc(100% - var(--u) * 204) calc(100% - var(--u) * 8.33), calc(100% - var(--u) * 234) calc(100% - var(--u) * 9.77), calc(100% - var(--u) * 264) calc(100% - var(--u) * 11.16), calc(100% - var(--u) * 294) calc(100% - var(--u) * 12.09), calc(100% - var(--u) * 324) calc(100% - var(--u) * 12.50), calc(100% - var(--u) * 354) calc(100% - var(--u) * 12.28), calc(100% - var(--u) * 384) calc(100% - var(--u) * 11.36), calc(100% - var(--u) * 414) calc(100% - var(--u) * 9.81), calc(100% - var(--u) * 444) calc(100% - var(--u) * 7.88), calc(100% - var(--u) * 484) calc(100% - var(--u) * 4.87));
   }
   html:not(.kids):not(.touch) #page .ghome #doorTop[data-open] .art::after { content: none; }
-  html:not(.touch) body.title-open #page .ghome #doorTop[data-open] .art { scale: 1; }
   :is(.ghome, .tp-light) .hlines { position: fixed; z-index: 0; right: 0; top: calc(var(--u) * 258); width: calc(var(--u) * 660); height: calc(var(--u) * 32); fill: none; stroke-width: 1.05; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%); mask-image: linear-gradient(90deg, transparent, #000 20%); }
   .hlines path { transition: stroke var(--t-slow) linear; }
   .hlines path:nth-child(1) { stroke: var(--hl0, #4FE3E0); } .hlines path:nth-child(2) { stroke: var(--hl1, #3FC0EA); } .hlines path:nth-child(3) { stroke: var(--hl2, #4A96EE); } .hlines path:nth-child(4) { stroke: var(--hl3, #6F78EC); } .hlines path:nth-child(5) { stroke: var(--hl4, #9D5EE6); }
@@ -4555,17 +4531,24 @@ body.nav-on .oneup { padding-left: calc(var(--nrail) + 32px); }
   html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) .main { gap: 0; padding-top: calc(var(--htop) + 64px); }
   html:not(.kids):not(.touch) .tp-home .tp-hero:has(.tp-light) .main > :not(.tp-tabs) { max-width: calc(100% - (var(--u) * 276 - var(--htop)) * 1.8 - var(--u) * 16 - 20px); }
   .tp-big { display: flex; flex-direction: column; gap: calc(var(--u) * 5); }
-  .tp-home h1.t { margin: 0; font-size: max(28px, calc(var(--u) * 34)); font-weight: 600; line-height: 1.12; letter-spacing: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tp-home h1.t { margin: 0 0 -.14em; padding-bottom: .14em; font-size: max(28px, calc(var(--u) * 34)); font-weight: 600; line-height: 1.12; letter-spacing: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .tp-home .tp-big .meta { display: block; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tp-home .tp-big .meta span + span::before { content: "\00B7"; margin: 0 9px; }
+  .tp-home .tp-big [hidden] { display: none; }
+  .tp-home .tp-big .meta .partline { display: inline; margin: 0; font-size: inherit; font-weight: 500; }
+  .tp-home .tp-big .meta :is(span + span, .partline)::before { display: inline-block; text-decoration: none; content: "\00B7"; margin: 0 9px; }
   html:not(.touch) .tp-home .tp-hero:has(.tp-light) .tp-say { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 2; padding: 0; color: rgba(255,255,255,.82); margin: 0; font-size: clamp(14px, calc(var(--u) * 13), 20px); line-height: 1.4; }
   html:not(.touch) .tp-home.tp-nosay .tp-hero:has(.tp-light) .tp-say { display: none; }
+  /* "‹ Dracula" and "Next: Sahara ›", where the other pages have their words along the top (js/trail.js) */
+  .tp-home .tp-trail { position: absolute; top: calc(var(--htop) + 22px); display: flex; gap: 8px; margin-left: -10px; max-width: none; font-size: var(--fs-3); font-weight: 500; white-space: nowrap; }
+  .tp-trail a { display: flex; align-items: center; padding: 4px 10px; border-radius: var(--r-pill); color: var(--ink2); text-decoration: none; }
+  .tp-trail a:focus-visible { outline: 0; background: #fff; color: #000; }
   .tp-home .btns { margin-top: calc(var(--u) * 14); }
   .tp-home.tp-words .btns { gap: 8px; margin-bottom: 8px; }
   .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) { min-width: 0; padding: 0 15px; border-radius: var(--r-c); }
   .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) > svg { display: none; }
   .tp-home.tp-words .btns .btn.big:not([data-tpb="0"]) > span:not(.tp-left) { position: static; transform: none; color: inherit; font-size: var(--fs-3); }
 }
+@media (hover: hover) { .tp-trail a:hover { color: #fff; } }
 /* A tall window has room for the story beside a title's picture (it is always under About too) */
 .tp-say { display: none; }
 @media (min-width: 761px) and (min-height: 860px) {

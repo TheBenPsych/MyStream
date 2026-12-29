@@ -59,7 +59,9 @@
     const [setId, name, part, total] = hit;
     // "Part 1 of 3 · The Dark Knight Collection" at the end of the info line
     const meta = $(".details .meta");
-    if (meta) meta.insertAdjacentHTML("beforeend", `<a class="partline" href="#/collection/${esc(setId)}">Part ${part} of ${total} · ${esc(name)}</a>`);
+    // (a page that stands like Home has one line of facts: the short words, the set's name is on its row below)
+    const home = !!(meta && meta.closest(".tp-home"));
+    if (meta) meta.insertAdjacentHTML("beforeend", `<a class="partline" href="#/collection/${esc(setId)}" title="${esc(name)}">Part ${part} of ${total}${home ? "" : ` · ${esc(name)}`}</a>`);
     const kids = await B.get(`/Items?userId=${B.uid()}&ParentId=${setId}&IncludeItemTypes=Movie&SortBy=ProductionYear,SortName&Fields=${B.FIELDS}`).then((r) => B.keep(r.Items)).catch(() => []);
     if (!B.alive(nav)) return;
     add(box || $("#below"), B.row(`In this collection`, kids.map((k) => B.posterCard(k)), { id: "inColl" }));
@@ -123,7 +125,7 @@
       const when = new Date(next + "T12:00:00");
       const days = Math.round((when - new Date(today + "T12:00:00")) / 86400000);
       const word = days === 0 ? "today" : days === 1 ? "tomorrow" : days < 7 ? when.toLocaleDateString([], { weekday: "long" }) : B.day(next);
-      $(".details .meta") && $(".details .meta").insertAdjacentHTML("beforeend", `<span>New episode ${esc(word)}</span>`);
+      $(".details .meta") && $(".details .meta").insertAdjacentHTML("beforeend", `<span class="stay">New episode ${esc(word)}</span>`);
     }
     // Only once everything on Benflix has been watched
     if (((it.UserData || {}).UnplayedItemCount || 0) > 0) return;

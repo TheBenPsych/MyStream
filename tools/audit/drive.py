@@ -1001,8 +1001,8 @@ def shelf():
     check_crash("end")
 
 
-def open_in_place():
-    """New UI 1: a title on Home opens without leaving the page. Pictures of it open, then Back closes it."""
+def open_first_title():
+    """The first title on Home opens its details page (Ben 2026-12-29: on phones too). Pictures of it, then Back."""
     if MODE == "tv":
         key("DPAD_CENTER", wait=5)
         shot("home-opened")
@@ -1060,7 +1060,7 @@ def main():
         REPORT["problems"].append({"type": "robot could not sign in"})
         return
     save_report()
-    open_in_place()
+    open_first_title()
     monkey()
     save_report()
     home = dump()
