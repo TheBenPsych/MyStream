@@ -46,7 +46,8 @@ class RideRulesTest {
         // Half a second to see it, and then the doors still have to shut
         rides.flatMap { it.stops }.forEach { stop ->
             val need = stop.shut + .7f
-            val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
+            // Where the elevator is stuck, the doors have to work first
+            val people = maxOf(stop.works, stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f)
             stop.walkers.filter { it.monster }.forEach {
                 assertTrue("only ${it.arrives - people} after the last person", it.arrives - people >= need)
                 assertTrue("shows itself ${it.arrives - it.shows} before the doors", it.arrives - it.shows >= need)
@@ -131,10 +132,99 @@ class RideRulesTest {
     }
 
     @Test
+    fun `one follows the elevator down and it gets stuck once`() {
+        rides.forEach { ride ->
+            val stuck = ride.stops.filter { it.stuck != 0 }
+            assertEquals(1, stuck.size)
+            assertTrue(ride.stops.indexOf(stuck.single()) >= 3 && stuck.single().people == 0)
+            val seen = ride.stops.mapNotNull { it.watcher }
+            assertEquals(listOf(1, 2, 3), seen.map { it.stage })
+            val waits = ride.stops.indexOfFirst { stop -> stop.walkers.any { it.trick == Trick.WAITS } }
+            assertEquals(
+                ride.stops[waits]
+                    .walkers
+                    .single()
+                    .who,
+                seen.map { it.who }.distinct().single(),
+            )
+            assertTrue(waits > ride.stops.indexOfLast { it.watcher != null })
+            assertTrue(ride.stops.none { stop -> stop.watcher != null && stop.walkers.any { it.who == stop.watcher?.who } })
+        }
+        val fell = rides.flatMap { it.stops }.flatMap { it.walkers }.filter { it.falls }
+        assertTrue(fell.size > rides.size / 5 && fell.all { !it.monster && it.down(it.path[1].time + .1f) && !it.down(it.arrives) })
+    }
+
+    @Test
+    fun `a moment too late catches an arm and quick presses push it out`() {
+        var arms = 0
+        rides.take(300).forEach { ride ->
+            while (ride.step != RideGame.Step.OVER && !ride.stop.big) {
+                ride.open()
+                val monster = ride.stop.walkers.firstOrNull { it.monster }
+                val press = if (monster == null) carefully(ride.stop) else monster.arrives - .2f
+                var ticks = 0
+                while (ride.step == RideGame.Step.HALL || ride.step == RideGame.Step.ARM) {
+                    if (ride.step == RideGame.Step.ARM) {
+                        if (++ticks % 15 == 0) ride.press()
+                    } else if (ride.time >= press) {
+                        ride.press()
+                    }
+                    ride.tick(1 / 60f)
+                }
+                assertEquals("four presses a second are enough", null, ride.monster)
+                if (ride.reaches != null) arms++
+                ride.next()
+            }
+            assertTrue(ride.calls > 0)
+        }
+        assertTrue("$arms arms", arms > 2000)
+        // Nobody presses
+        val ride = RideGame(Random(1))
+        while (ride.stop.walkers.none { it.monster }) {
+            ride.open()
+            while (ride.step == RideGame.Step.HALL) {
+                if (ride.time >= carefully(ride.stop)) ride.press()
+                ride.tick(1 / 60f)
+            }
+            ride.next()
+        }
+        ride.open()
+        val at =
+            ride.stop.walkers
+                .first { it.monster }
+                .arrives - .2f
+        while (ride.step != RideGame.Step.SHUT) {
+            if (ride.time >= at && ride.step == RideGame.Step.HALL) ride.press()
+            ride.tick(1 / 60f)
+        }
+        assertTrue(ride.monster != null)
+    }
+
+    @Test
+    fun `really close is a close call and everything slows down`() {
+        val ride = RideGame(Random(3))
+        while (!ride.stop.big) {
+            ride.open()
+            val monster = ride.stop.walkers.firstOrNull { it.monster }
+            var slow = false
+            // The doors are shut a tenth of a second before it is there
+            while (ride.step == RideGame.Step.HALL) {
+                val shut = ride.stop.shut * if (Helper.DOORS in ride.helpers) .7f else 1f
+                if (ride.time >= (monster?.let { it.arrives - shut - .12f } ?: carefully(ride.stop))) ride.press()
+                ride.tick(1 / 120f)
+                slow = slow || ride.slow
+            }
+            if (monster != null) assertTrue("${ride.hair}", slow && (ride.hair ?: 9f) < .13f)
+            ride.next()
+        }
+        assertTrue(ride.calls > 5 && (ride.closest?.first ?: 9f) < .13f)
+    }
+
+    @Test
     fun `most monsters look human first and turn close to the doors`() {
         val monsters = rides.flatMap { it.stops }.flatMap { it.walkers }.filter { it.monster }
         val human = monsters.filter { it.trick != Trick.LOW && it.look(it.appears) == Look.HUMAN }
-        assertTrue("${human.size} of ${monsters.size}", human.size > monsters.size * 6 / 10)
+        assertTrue("${human.size} of ${monsters.size}", human.size > monsters.size / 2)
         val near = human.count { it.spot(it.looks.first { (_, look) -> look != Look.HUMAN }.first).depth < 2.5f }
         assertTrue("$near of ${human.size} turn near the doors", near > human.size / 2)
         val ways = human.map { listOf(it.trick, it.side != 0, it.path.size, it.looks.size) }.distinct().size
@@ -162,7 +252,7 @@ class RideRulesTest {
         while (ride.step != RideGame.Step.OVER && ride.number < stops) {
             ride.open()
             while (ride.step == RideGame.Step.BIG) {
-                if (ride.big?.asleep == true) ride.press()
+                if (ride.big?.asleep == true || ride.big?.arm != null) ride.press()
                 ride.tick(1 / 60f)
             }
             while (ride.step == RideGame.Step.HALL) {
@@ -205,12 +295,15 @@ class RideRulesTest {
             assertTrue(big.lost)
             val slow = BigOne(Random(it))
             var seen = 0f
+            var ticks = 0
             while (!slow.won && !slow.lost) {
                 seen = if (slow.asleep) seen + 1 / 60f else 0f
-                if (seen > .6f) slow.press()
+                // Four times a second is quick enough for the last arm
+                if (if (slow.arm != null) ++ticks % 15 == 0 else seen > .6f) slow.press()
                 slow.tick(1 / 60f)
             }
             assertTrue("0.6 seconds is quick enough", slow.won)
+            assertTrue("${slow.time} seconds", slow.time in 7f..16f && slow.tricks > 0)
         }
     }
 

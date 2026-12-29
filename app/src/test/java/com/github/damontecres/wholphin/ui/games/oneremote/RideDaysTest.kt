@@ -16,6 +16,8 @@ class RideDaysTest {
             assertEquals(RideGame.STOPS + 1, stops.size)
             assertTrue(stops.last().big)
             assertEquals(1, stops.map { stop -> Building.entries.first { stop.hall in it.halls } }.distinct().size)
+            assertEquals(listOf(1, 2, 3), stops.mapNotNull { it.watcher?.stage })
+            assertEquals(1, stops.count { it.stuck != 0 && it.works > 2f })
             stops.forEach { stop ->
                 val people = stop.walkers.filter { !it.monster }.maxOfOrNull { it.arrives } ?: 0f
                 stop.walkers.filter { it.monster }.forEach {
