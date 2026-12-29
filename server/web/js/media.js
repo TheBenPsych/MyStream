@@ -93,6 +93,39 @@ B.fitDoorLogo = (box) => {
   };
   if (logo.complete && logo.naturalWidth) fit(); else { logo.addEventListener("load", fit); logo.addEventListener("error", () => logo.remove()); }
 };
+// Words are never cut (Ben 2026-12-28, the app's WholeWords.kt). A long name gets smaller, and then a third line
+B.fitName = (el) => {
+  if (!el) return;
+  el.style.fontSize = ""; el.style.webkitLineClamp = "";
+  const over = () => el.scrollHeight > el.clientHeight + 2, big = parseFloat(getComputedStyle(el).fontSize);
+  for (const [size, lines] of [[0.85, 2], [0.72, 2], [0.72, 3], [0.6, 4]]) {
+    if (!over()) return;
+    el.style.fontSize = big * size + "px"; el.style.webkitLineClamp = lines;
+  }
+};
+// A story ends after a whole word: "family and his…", never "family and his girlfr…"
+B.wholeWords = (el, story) => {
+  if (!el || !story) return;
+  el.textContent = story;
+  const over = () => el.scrollHeight > el.clientHeight + 2;
+  if (!el.clientHeight || !over()) return;
+  const ends = [...story.matchAll(/\S(?=\s)/g)].map((m) => m.index + 1);
+  let low = 0, high = ends.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    el.textContent = story.slice(0, ends[mid]) + "\u2026";
+    if (over()) high = mid - 1; else low = mid;
+  }
+  if (ends.length) el.textContent = story.slice(0, ends[low]).replace(/[\s,;:.-]+$/, "") + "\u2026";
+};
+// One line of facts: when they don't all fit, the ones in the middle go (the first two, the score and the set stay)
+B.fitFacts = (line) => {
+  if (!line) return;
+  const facts = [...line.children];
+  facts.forEach((x) => { x.hidden = false; });
+  const spare = facts.filter((x, i) => i > 1 && !x.dataset.one && !x.matches(".partline, .stay"));
+  while (spare.length && line.scrollWidth > line.clientWidth + 1) spare.pop().hidden = true;
+};
 // (Requests passes its own describe and art, for Seerr titles that aren't on Glowfin yet)
 B.wireDescribe = (first, opts) => {
   opts = opts || {};
@@ -103,12 +136,21 @@ B.wireDescribe = (first, opts) => {
   const top = $("#doorTop");
   if (!top) return;
   let timer, shown = null, said = "";
+  // (a long sentence over a long name: the story has a line or two less, so it stays off the wavy lines)
+  const fitWords = () => {
+    const ov = $(".info .ov", top), waves = $(".hlines", top), story = ov && ov.textContent;
+    B.fitName($(".info .dt-name .t", top));
+    if (!ov) return;
+    for (let n = 2; waves && n > 0 && ov.getBoundingClientRect().bottom > waves.getBoundingClientRect().top; n--) ov.style.setProperty("-webkit-line-clamp", n, "important");
+    B.wholeWords(ov, story);
+  };
   const show = (it, say) => {
     if (!it || (it === shown && (say || "") === said)) return;
     shown = it;
     said = say || "";
     $(".info", top).innerHTML = opts.words ? describe(it, said) : describe(it);
     B.fitDoorLogo($(".info", top));
+    if (top.closest(".ghome")) fitWords();
     // Ben 2026-11-23: an episode shows its whole show's scores (shows and anime alike)
     if (it.Type === "Episode" && it.SeriesId && !(B.me && B.me.kids)) {
       B.cached(`series:${it.SeriesId}`, 600000, () => B.get(`/Users/${B.uid()}/Items/${it.SeriesId}`)).then((show) => {
@@ -171,8 +213,6 @@ B.wireDescribe = (first, opts) => {
   const pointAt = (e) => {
     const card = e.target.closest("[data-id]");
     if (!card || !B.items[card.dataset.id]) return;
-    // New UI 1: a title is open on this page, so the top stays on it (open.js)
-    if (!opts.describe && B.openHolds(e, card)) { clearTimeout(timer); return; }
     clearTimeout(timer);
     const it = B.items[card.dataset.id];
     // Calm H7 (Ben 2026-12-02): the name changes at once; the facts, story and picture change together once you stop
@@ -191,7 +231,7 @@ B.wireDescribe = (first, opts) => {
   if (rows) B.lockTop(top, rows);
   B.onLeave(() => { B.page().removeEventListener("mouseover", pointAt); B.page().removeEventListener("focusin", pointAt); });
   show(first);
-  if (!opts.describe) B.wireOpen(top, rows, (it) => { clearTimeout(timer); show(it, it === shown ? said : ""); });
+  B.comeBack(rows);
 };
 // The top area stays and only the rows under it scroll (Home, Movies, Shows, Anime; New UI 4: Music, Books and Games too)
 B.lockTop = (top, rows) => {
@@ -1248,7 +1288,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
       { name: "Reviews", id: "tpReviews", under: "tpOverview", load: (pane) => B.reviewsRow(pane, it, "movie", nav) },
       { name: "More like this", id: "below", load: async (pane) => {
         const similar = await q(`/Items/${it.Id}/Similar?userId=${B.uid()}&Limit=20&Fields=${B.FIELDS}`).catch(() => []);
-        if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row("More like this", similar.map((x) => B.posterCard(x))));
+        if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row(B.calmLayout() ? "" : "More like this", similar.map((x) => B.posterCard(x))));
       } },
       { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids, under: "below" },
     ],
@@ -1378,9 +1418,9 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
   const playedAt = (e) => String(((e && e.UserData) || {}).LastPlayedDate || "");
   const target = picked && landed ? landed : partWay(landed) && !(partWay(nextUp) && nextUp.Id !== landed.Id && playedAt(nextUp) > playedAt(landed)) ? landed : nextUp || landed;
   const focus = landed || target;
-  if (wantEp && !landed && B.alive(nav)) history.replaceState(null, "", `#/show/${m[1]}${wantSeason ? `?season=${wantSeason}` : ""}`);
+  if (wantEp && !landed && B.alive(nav)) history.replaceState(history.state, "", `#/show/${m[1]}${wantSeason ? `?season=${wantSeason}` : ""}`);
   // The pick counts once: coming back or refreshing follows where you really are in the show again
-  else if (picked && B.alive(nav)) history.replaceState(null, "", `#/show/${m[1]}?ep=${wantEp}`);
+  else if (picked && B.alive(nav)) history.replaceState(history.state, "", `#/show/${m[1]}?ep=${wantEp}`);
   const seasonId = wantSeason || (focus && focus.SeasonId) || (seasons.find((s) => s.IndexNumber > 0) || seasons[0] || {}).Id;
   const resuming = partWay(target);
   const resumeLabel = target ? `${resuming ? "Resume" : "Play"} ${target.ParentIndexNumber === 0 ? String(target.Name || "the movie").slice(0, 28) : `S${target.ParentIndexNumber} E${target.IndexNumber}`}` : "Play";
@@ -1444,7 +1484,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       { name: "Reviews", id: "tpReviews", under: "tpOverview", load: (pane) => B.reviewsRow(pane, it, "tv", nav) },
       { name: "More like this", id: "below2", load: async (pane) => {
         const similar = await q(`/Items/${it.Id}/Similar?userId=${u}&Limit=20&Fields=${B.FIELDS}`).catch(() => []);
-        if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row("More like this", similar.map((x) => B.posterCard(x))));
+        if (B.alive(nav)) pane.insertAdjacentHTML("afterbegin", B.row(calm ? "" : "More like this", similar.map((x) => B.posterCard(x))));
       } },
       { name: "Ask for similar", id: "tpAsk", skip: !!B.me.kids, under: "below2" },
       { name: "Characters and voices", id: "tpChars", skip: calm },
@@ -1522,6 +1562,28 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
       });
     });
   });
+  // While you're on an episode the words at the top are about that one, like on the TV (SeriesHeroContent.kt)
+  // (not for a mouse that only happens to rest there because the cover you clicked was in that place)
+  let lit = null, litTimer = 0, rested = null;
+  const onEp = (e) => {
+    if (e.type !== "focusin") {
+      rested = rested || [e.clientX, e.clientY];
+      if (Math.hypot(e.clientX - rested[0], e.clientY - rested[1]) < 6) return;
+    }
+    const c = e.target.closest && e.target.closest("#eps .wide[data-id]"), ep = c && B.items[c.dataset.id];
+    if ((ep || null) === lit) return clearTimeout(litTimer);
+    clearTimeout(litTimer);
+    litTimer = setTimeout(() => {
+      lit = ep || null;
+      tp.say(ep ? {
+        line: B.topLine.about(ep),
+        facts: [ep.ParentIndexNumber > 0 && `S${ep.ParentIndexNumber}`, ep.IndexNumber != null && `E${ep.IndexNumber}`, ep.Name, ep.PremiereDate && new Date(ep.PremiereDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })],
+        story: ep.Overview || "",
+      } : null);
+    }, 250);
+  };
+  tp.root.addEventListener("mousemove", onEp);
+  tp.root.addEventListener("focusin", onEp);
   if (seasonId) await loadSeason(seasonId); else $("#eps").innerHTML = "";
   // Bonus row: deleted scenes, behind the scenes, interviews... (Jellyfin's extras folders, filled by Tower)
   q(`/Users/${u}/Items/${it.Id}/SpecialFeatures`).then((list) => {

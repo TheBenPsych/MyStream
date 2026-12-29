@@ -1203,6 +1203,10 @@ B.q = (k) => new URLSearchParams((location.hash.split("?")[1] || "")).get(k);
 // Click any part to jump back to it. The trail lives for this tab only.
 const TRAIL_KEY = "benflix.trail";
 B.placeName = "";
+// Next and Previous on a details page swap the page (trail.js), so the one you leave doesn't stay in the line
+B.whereSwap = () => {
+  try { sessionStorage.setItem(TRAIL_KEY, JSON.stringify(JSON.parse(sessionStorage.getItem(TRAIL_KEY) || "[]").filter((t) => t.h !== location.hash))); } catch (e) { /* private window: the line just grows */ }
+};
 B.where = (hash) => {
   let trail = [];
   try { trail = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || "[]"); } catch (e) {}

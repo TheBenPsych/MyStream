@@ -355,8 +355,8 @@
         tonight(d, true);
       };
       draw(soon0 || [], asked0 || []);
-      // Tower had to look for a while: what's coming up joins once it's known (not while a title is open)
-      if (!soon0 || !asked0) Promise.all([soonP, askedP]).then(([soon, asked]) => { if (alive() && !document.body.classList.contains("title-open")) draw(soon, asked); });
+      // Tower had to look for a while: what's coming up joins once it's known
+      if (!soon0 || !asked0) Promise.all([soonP, askedP]).then(([soon, asked]) => { if (alive()) draw(soon, asked); });
     }
     // Speed batch 6 (F6): the first Home of this visit says how long the browser took to open, for Server > Health > Speed
     if (!B.openSent) { B.openSent = true; B.call("POST", "api/speed/report", { kind: "open", ms: Math.round(performance.now() - (B.whoAt && B.pickedAt > B.whoAt ? B.pickedAt - B.whoAt : 0)), device: /Mobi/.test(navigator.userAgent) ? "Phone browser" : "Browser" }).catch(() => {}); }

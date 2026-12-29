@@ -104,15 +104,41 @@
     </div>`;
     B.wireTop();
     const root = $(".details.tp");
+    let said = opts.story || "";
+    // The words at the top about something else on the page (the episode you're on); nothing = the title's own again.
+    // The buttons under them stay where they are.
+    const sayTop = (x) => {
+      if (!home || !root.isConnected) return;
+      const box = root.querySelector(".tp-big"), story = box.querySelector(".tp-say");
+      if (!box.style.minHeight) box.style.minHeight = box.offsetHeight + "px";
+      box.querySelectorAll(".lit").forEach((el) => el.remove());
+      box.querySelectorAll(".hline, .meta").forEach((el) => { el.hidden = !!x; });
+      if (x) {
+        const line = box.querySelector(".hline"), meta = box.querySelector(".meta");
+        if (line) line.insertAdjacentHTML("afterend", `<p class="hline lit">${esc(x.line || "") || "&nbsp;"}</p>`);
+        meta.insertAdjacentHTML("afterend", `<div class="meta lit">${x.facts.filter(Boolean).map((f) => `<span>${esc(String(f))}</span>`).join("")}</div>`);
+        B.fitFacts(box.querySelector(".meta.lit"));
+      }
+      said = x ? x.story : opts.story || "";
+      if (story) { story.textContent = said; B.wholeWords(story, said); }
+    };
     // Every button has its word inside while they all fit beside the picture, else the words stand under the icons
     if (home) {
       const line = root.querySelector(".btns"), lines = root.querySelector(".hlines"), fit = () => {
+        B.fitName(root.querySelector("h1.t")); B.fitFacts(root.querySelector(".tp-big .meta"));
         root.classList.add("tp-words"); root.classList.remove("tp-nosay");
         if (line.scrollWidth > line.clientWidth + 1) root.classList.remove("tp-words");
         // (a long name in a low window: the story makes room, it is under About too)
         if (lines && line.getBoundingClientRect().bottom > lines.getBoundingClientRect().top) root.classList.add("tp-nosay");
+        const name = root.querySelector("h1.t");
+        if (lines && line.getBoundingClientRect().bottom > lines.getBoundingClientRect().top) name.style.fontSize = parseFloat(getComputedStyle(name).fontSize) * 0.8 + "px";
+        B.wholeWords(root.querySelector(".tp-say"), said);
       };
       fit();
+      // (a score, the set it is in or the next episode's day joins the facts later)
+      const facts = new MutationObserver(() => B.fitFacts(root.querySelector(".tp-big .meta")));
+      facts.observe(root.querySelector(".tp-big .meta"), { childList: true });
+      B.onLeave(() => facts.disconnect());
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (root.isConnected) fit(); });
       addEventListener("resize", fit);
       B.onLeave(() => removeEventListener("resize", fit));
@@ -284,11 +310,13 @@
       show(opening);
     }
     B.startOn(first);
+    if (home) B.trailWords(root);
     return {
       root,
       pane: (id) => $("#" + id),
       open: (name) => show(tabs.find((t) => t.name === name || t.id === name)),
       refresh,
+      say: sayTop,
       // More facts (studio, release date, the file) shown beside the whole story in Overview
       setStoryExtra: (html) => { const box = $("#tpOvDetails"); if (box) box.innerHTML = html || ""; },
     };

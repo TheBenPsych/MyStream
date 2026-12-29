@@ -155,7 +155,9 @@ async function trip(browser, vp, size, isPhone) {
     const name = await poster.getAttribute("title");
     await poster.click().catch(() => {});
     await settle(page, 8000);
-    await step(page, vp, `${door[0]}-title-page`, isPhone, { opened: name });
+    const opened = await step(page, vp, `${door[0]}-title-page`, isPhone, { opened: name });
+    // Ben 2026-12-29: a click on a cover opens its details page (no panel that slides open in the row)
+    if (!/^#\/(movie|show|collection)\//.test(opened.hash)) problem(vp, "a cover didn't open its details page", `${door[0]}: ${name} stayed on ${opened.hash}`);
     await page.mouse.wheel(0, size.height * 0.7); await page.waitForTimeout(800);
     await step(page, vp, `${door[0]}-title-page-scrolled`, isPhone);
     await page.evaluate(() => scrollTo(0, 0));
