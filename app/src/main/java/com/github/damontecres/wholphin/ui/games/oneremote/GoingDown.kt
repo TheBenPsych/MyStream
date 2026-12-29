@@ -159,9 +159,6 @@ internal enum class Strip(
     /** The big one with its eyes open and shut, on the whole hallway */
     BIG(HALL_LEFT, 0f, HALL_WIDTH, HIGH, 0, 0f, still = 2),
     HAND(-150f, -130f, 320f, 560f, 0, 0f, still = 1),
-
-    /** Sitting, and barking */
-    DOG(-150f, -262f, 300f, 280f, 0, 0f, still = 2),
     ;
 
     val frames: Int get() = still + turning
@@ -225,7 +222,7 @@ private val Building.hand: String get() = "hand_$name".lowercase()
 
 internal val Hall.picture: String get() = "hall_$name".lowercase()
 
-private val Elevator = listOf("door", "slab", "side", "panel", "dog")
+private val Elevator = listOf("door", "slab", "side", "panel")
 
 /** What one stop needs, and nothing else, so an old TV never holds the whole building in memory */
 private fun picturesFor(stop: Stop): Set<String> =
@@ -486,7 +483,7 @@ private fun Ride(
         val saved = remember(version) { game.saved }
         val with =
             remember(version) {
-                game.helpers.entries.joinToString { (help, who) -> if (help == Helper.DOG) "the dog" else who.called }
+                game.helpers.values.joinToString { it.called }
             }
         val unit = if (wide) min(maxWidth.value / WIDE, maxHeight.value / HIGH) else maxWidth.value / TALL_WIDTH
         val score = @Composable { modifier: Modifier ->
@@ -710,7 +707,6 @@ private fun joins(who: Tenant): String? {
         Helper.DOORS -> "$name oils the doors. They shut faster now."
         Helper.LIGHT -> "$name has a light for the dark floors."
         Helper.BACK -> "$name will run back for somebody, once."
-        Helper.DOG -> "$name has a dog. It barks when something is close."
         null -> null
     }
 }
@@ -903,13 +899,6 @@ private fun DrawScope.elevator(
                 body(pictures[monster.picture(Look.FULL)], monster.strip(Look.FULL), Steps[(scene.age / 130f).toInt() % Steps.size])
             }
         }
-    }
-    if (Helper.DOG in game.helpers && scene.lunge == 0f) {
-        val loud = game.step == RideGame.Step.HALL && game.stop.barks(game.time) && (game.time * 6).toInt() % 2 == 0
-        withTransform({
-            translate(278f, 534f)
-            scale(.62f, .62f, Offset.Zero)
-        }) { body(pictures["dog"], Strip.DOG, if (loud) 1 else 0) }
     }
     val side = pictures["side"]
     put(side, 0f, 0f, HALL_LEFT, HIGH)
