@@ -42,6 +42,13 @@ say() { printf '\n== %s ==\n' "$1"; }
 stop() { echo "  STOPPED  $1"; [ -n "$2" ] && echo "           $2"; exit 1; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 
+# Unraid's drives first (2027-01-01): a folder made under /mnt/user before Unraid has mounted it lands in memory,
+# Unraid then can't put the real one there, and Docker starts empty. So not before it is there.
+if ! mountpoint -q /mnt/user 2>/dev/null; then
+  [ "$MODE" = boot ] && exit 0
+  stop "Tower's drives aren't started yet." "Start them in Unraid > Main, then run this again."
+fi
+
 # The boxes the streaming app starts: a game (Glowfin-123_...) and its sound (WolfPulseAudio...), never the app itself
 game_boxes() { docker ps -a --format '{{.Names}}' | grep -E '^(Glowfin-[0-9]+_|WolfPulseAudio)'; }
 game_open() { docker ps --format '{{.Names}}' | grep -qE '^Glowfin-[0-9]+_'; }

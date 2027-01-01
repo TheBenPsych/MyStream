@@ -21,6 +21,9 @@ TMP=/tmp/benflix-autosetup
 # Only one at a time
 exec 9>/tmp/benflix-autosetup.lock
 flock -n 9 || exit 0
+# Unraid's drives first (2027-01-01): a folder made under /mnt/user before Unraid has mounted it lands in memory,
+# Unraid then can't put the real one there, and Docker starts empty. So wait for it.
+mountpoint -q /mnt/user 2>/dev/null || exit 0
 # The very first setup has to be done by hand (it asks for the RomM login)
 [ -f "$APP/helper.env" ] || exit 0
 
@@ -43,6 +46,15 @@ if [ -z "$BENFLIX_AUTOSETUP_FRESH" ] && curl -fsSL -m 60 "$RAW/benflix-autosetup
     exec 9>&-
     BENFLIX_AUTOSETUP_FRESH=1 exec /bin/bash "$0"
   fi
+fi
+
+# Tdarr's small helper on the USB stick (2027-01-01): it updates itself too, but only while Tdarr is running, and a
+# fix to it mustn't wait for that.
+WATCH=/boot/config/benflix/tdarr-watch.sh
+if [ -f "$WATCH" ] && curl -fsSL -m 60 "$RAW/tdarr/tdarr-watch.sh" -o "$TMP/tdarr-watch.sh" &&
+  grep -q "small helper for Tdarr on Tower" "$TMP/tdarr-watch.sh" && bash -n "$TMP/tdarr-watch.sh" &&
+  ! cmp -s "$TMP/tdarr-watch.sh" "$WATCH"; then
+  cp "$TMP/tdarr-watch.sh" "$WATCH.new" && mv "$WATCH.new" "$WATCH" && note "Tdarr's helper on the USB stick updated"
 fi
 
 # Recyclarr (Sonarr and Radarr scoring, Ben 2026-11-16): new settings on GitHub are synced straight away.
@@ -156,6 +168,8 @@ elif curl -fs -m 10 http://127.0.0.1:8097/health >/dev/null 2>&1; then
 fi
 rm -f "$WAITED"
 
+# The drives may have been stopped while this was looking
+mountpoint -q /mnt/user 2>/dev/null || exit 0
 note "Updating Tower's helper ($why)"
 if bash "$TMP/setup.sh" </dev/null >"$APP/autosetup-last.txt" 2>&1; then
   note "  ok  done"

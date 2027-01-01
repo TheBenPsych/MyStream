@@ -24,6 +24,13 @@ FLAG=$APP/benflix-paused-for-watching   # holds why this watcher paused Tdarr
 HARBOR=$APP/harbor                       # what Harbor writes (it runs as "nobody", 99:100)
 SKIP=$HARBOR/skip-night                 # "start end" (seconds): Harbor's Skip tonight
 
+# Unraid's drives first (2027-01-01): a folder made under /mnt/user before Unraid has mounted it lands in memory,
+# Unraid then can't put the real one there, and Docker starts empty. So nothing at all happens until it is a real
+# mount. (Only when the folders are there: the tests use others.) Below, folders are made one level at a time, never
+# with -p, so drives that stop halfway through can't cause it either.
+case "$APP $BACKUP $MEDIA" in */mnt/user/*) mountpoint -q /mnt/user 2>/dev/null || exit 0 ;; esac
+folder() { [ -d "$1" ] || mkdir "$1" 2>/dev/null; }
+
 note() {
   echo "$(date '+%Y-%m-%d %H:%M') $1" >>"$LOG"
   tail -n 300 "$LOG" >"$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
@@ -137,7 +144,7 @@ if [ "$1" = "harbor" ]; then
   # 1. New settings saved in Harbor? Use them.
   if [ -f "$HARBOR/settings.env" ] || [ -f "$APP/benflix-installed/settings.env" ]; then
     if ! cmp -s "$HARBOR/settings.env" "$APP/benflix-installed/settings.env"; then
-      mkdir -p "$APP/benflix-installed"
+      folder "$APP/benflix-installed"
       if [ -f "$HARBOR/settings.env" ]; then cp "$HARBOR/settings.env" "$APP/benflix-installed/settings.env"
       else rm -f "${APP:?}/benflix-installed/settings.env"; fi
       run_setup "new settings from Angler"
@@ -208,8 +215,7 @@ if [ "$1" = "harbor" ]; then
   } >"$APP/benflix-status.json.tmp" && mv "$APP/benflix-status.json.tmp" "$APP/benflix-status.json"
   if [ ! -f "$APP/benflix-counts.json" ] && [ "$RUNNING" = true ]; then save_counts; fi
   # Harbor runs as "nobody" and writes the actions, the settings and Skip tonight in its own folder
-  mkdir -p "$HARBOR"
-  chown 99:100 "$HARBOR" && chmod 775 "$HARBOR"
+  folder "$HARBOR" && chown 99:100 "$HARBOR" && chmod 775 "$HARBOR"
   chmod 644 "$APP/benflix-status.json" "$APP/benflix-counts.json" "$APP/benflix-setup.json" 2>/dev/null
   exit 0
 fi
@@ -263,6 +269,6 @@ if [ "$1" = "hourly" ]; then
   else
     note "  PROBLEM  the Tdarr setup didn't finish, see benflix-setup-last.txt"
     # Remember it anyway so a broken update isn't retried every hour
-    mkdir -p "$APP/benflix-installed" && cp "$TMP/setup-tdarr.sh" "$APP/benflix-installed/setup-tdarr.sh"
+    folder "$APP/benflix-installed" && cp "$TMP/setup-tdarr.sh" "$APP/benflix-installed/setup-tdarr.sh"
   fi
 fi
