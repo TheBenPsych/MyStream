@@ -622,7 +622,7 @@ install() {
   hook="[ -f $SELF ] && /bin/bash $SELF stop # Glowfin Tower health"
   [ -f /boot/config/stop ] || printf '#!/bin/bash\n' >/boot/config/stop
   grep -qF "$SELF stop" /boot/config/stop || echo "$hook" >>/boot/config/stop
-  mkdir -p "$BB" 2>/dev/null
+  mountpoint -q /mnt/user 2>/dev/null && mkdir -p "$BB" 2>/dev/null
   echo "  ok  Tower health: black box every 10 seconds, crash check, freeze timer ($(setting watchdog on))"
 }
 

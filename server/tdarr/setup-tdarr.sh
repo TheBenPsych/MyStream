@@ -47,6 +47,12 @@ IMAGE=haveagitgat/tdarr:latest
 TRIM_LANGUAGES=true # keep only English + the original language for sound, English subtitles
 FOLDERS_OFF=""      # folders Ben switched off in Harbor, separated by |
 
+# Unraid's drives first (2027-01-01): a folder made under /mnt/user before Unraid has mounted it lands in memory,
+# Unraid then can't put the real one there, and Docker starts empty. The hourly check runs this too.
+case "$APP $BACKUP $CACHE $MEDIA" in */mnt/user/*)
+  mountpoint -q /mnt/user 2>/dev/null || { echo "  PROBLEM  Tower's drives aren't started yet. Start them in Unraid > Main, then run this again."; exit 1; } ;;
+esac
+
 # Harbor's Shrinker page saves Ben's changes here; they win over the defaults above (2026-11-22).
 # Read line by line and checked, never run, so a bad line can't do anything.
 SETTINGS_FILE="$APP/harbor/settings.env"
@@ -331,7 +337,8 @@ echo "  ok  $(curl -fs -m 10 "$API/get-nodes" | grep -o '"workerLimits":{[^}]*}'
 if [ -z "${TDARR_TEST:-}" ]; then
   say "Watcher: pauses while someone watches, clears old backups, keeps this up to date"
   mkdir -p /boot/config/benflix
-  cp "$TMP/tdarr-watch.sh" /boot/config/benflix/tdarr-watch.sh
+  # Swapped in one go: the watcher may be the one running this, and it must not change under its own feet
+  cp "$TMP/tdarr-watch.sh" /boot/config/benflix/tdarr-watch.sh.new && mv /boot/config/benflix/tdarr-watch.sh.new /boot/config/benflix/tdarr-watch.sh
   printf 'BACKUP=%s\nBACKUP_DAYS=%s\nRAW=%s\nAPP=%s\nMEDIA=%s\nNIGHT_START=%s\nNIGHT_END=%s\n' \
     "$BACKUP" "$BACKUP_DAYS" "$RAW" "$APP" "$MEDIA" "$NIGHT_START" "$NIGHT_END" >/boot/config/benflix/tdarr-watch.env
   cron=/boot/config/plugins/dynamix/benflix-tdarr.cron

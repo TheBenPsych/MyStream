@@ -25,6 +25,13 @@ RAW=https://raw.githubusercontent.com/TheBenPsych/MyStream/main/server
 
 say() { printf '\n== %s ==\n' "$1"; }
 
+# Unraid's drives first (2027-01-01): a folder made under /mnt/user before Unraid has mounted it lands in memory,
+# Unraid then can't put the real one there, and Docker starts empty. The hourly check runs this too.
+if ! mountpoint -q /mnt/user 2>/dev/null; then
+  echo "  PROBLEM  Tower's drives aren't started yet. Start them in Unraid > Main, then run this again."
+  exit 1
+fi
+
 HEALTH=/mnt/user/appdata/benflix-health
 mkdir -p "$APP" "$BIOS" "$SAVES" "$TRACKS" "$LIVETV" "$SKIPS" "$MUSICDATA" "$BOOKSDATA" "$HEALTH"
 # Books: the folders the Books door reads (Chaptarr fills Books and Audiobooks; manga goes in Manga by hand)
