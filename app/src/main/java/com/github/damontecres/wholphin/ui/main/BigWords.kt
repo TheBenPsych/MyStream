@@ -34,8 +34,8 @@ import java.time.LocalTime
 
 /**
  * The words at the top left of Home, Movies, Shows and Anime and of a title's own page (Ben 2026-12-28): a big thin
- * sentence that helps you choose, then the title's name, one line of facts and two lines of the story. Both places draw
- * them with this, so they stand still when you press OK. Without a sentence the name is the big one.
+ * sentence that helps you choose, then the title's name, one line of facts and the story. Both places draw them with
+ * this, so they stand still when you press OK; the browsing pages have room for more of the story. Without a sentence the name is the big one.
  */
 @Composable
 internal fun BigWords(
@@ -46,7 +46,7 @@ internal fun BigWords(
     modifier: Modifier = Modifier,
     /** A title's own page has buttons under its words, so the sentence and the name keep to one line there */
     lines: Int = 2,
-    storyLines: Int = if (line == null) STORY_ALONE else STORY_LINES,
+    storyLines: Int = STORY_LINES,
 ) {
     BoxWithConstraints(modifier) {
         val wide = constraints.maxWidth
@@ -55,7 +55,9 @@ internal fun BigWords(
         val style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading)
         val said =
             remember(line, wide, style, lines) {
-                val ways = listOf(NameFit(BenflixType.titleLong, lines), NameFit(BenflixType.rowName, lines))
+                // (how many lines it really takes is known too: the story gets the room that is left)
+                val ways =
+                    listOf(NameFit(BenflixType.titleLong, 1), NameFit(BenflixType.titleLong, lines), NameFit(BenflixType.rowName, lines))
                 measurer.fitName(line.orEmpty(), style.copy(fontWeight = FontWeight.Light), wide, ways)
             }
         // A long name gets smaller first and then a second line, so it always shows whole (Ben 2026-12-28)
@@ -71,8 +73,10 @@ internal fun BigWords(
                 measurer.fitName(name, style.copy(fontWeight = BenflixWeight.Name), wide, ways)
             }
         val plain = LocalTextStyle.current
-        // (on a title's own page a name of two lines takes one from the story, so nothing comes near the buttons)
-        val storyRoom = if (lines == 1 && line != null) storyLines - (fit.lines - 1) else storyLines
+        // (each line more of the sentence or the name takes one from the story, so nothing comes near the buttons of a
+        // title's own page or the lines under Home's picture)
+        val above = if (line == null) 0 else (if (lines == 1) 0 else said.lines - 1) + fit.lines - 1
+        val storyRoom = (storyLines - above).coerceAtLeast(if (lines == 1) 0 else STORY_LEAST)
         val told =
             remember(story, storyRoom, wide, plain) {
                 story?.takeIf { it.isNotBlank() }?.let {
@@ -199,5 +203,5 @@ private val HALF_DAY = Regex("[\\s\\u202F\\u00A0]?[AaPp]\\.?[Mm]\\.?$")
 private const val LINE_TALL = 1.2f
 private const val NAME_TALL = 1.12f
 private const val STORY_TALL = 1.35f
-private const val STORY_LINES = 2
-private const val STORY_ALONE = 3
+private const val STORY_LINES = 4
+private const val STORY_LEAST = 2

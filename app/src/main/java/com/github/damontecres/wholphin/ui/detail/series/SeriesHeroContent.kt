@@ -78,6 +78,7 @@ import com.github.damontecres.wholphin.ui.detail.title.TitleTop
 import com.github.damontecres.wholphin.ui.detail.title.endsAtWords
 import com.github.damontecres.wholphin.ui.detail.title.logoChoiceItem
 import com.github.damontecres.wholphin.ui.detail.title.rememberScoreParts
+import com.github.damontecres.wholphin.ui.detail.title.shorterPlayWords
 import com.github.damontecres.wholphin.ui.detail.title.titleDetails
 import com.github.damontecres.wholphin.ui.detail.title.titleLinks
 import com.github.damontecres.wholphin.ui.door.TopLine
@@ -188,8 +189,7 @@ fun SeriesHeroContent(
                         (state.nextUpLabel ?: "Play") +
                             com.github.damontecres.wholphin.ui.components
                                 .voicesPlayWords(subDubInfo, voiceMode.value),
-                    // "Resume S1 E4", then only "Resume" and the line under it says which one
-                    shorter = state.nextUpLabel?.let { listOf(it.replace(" · ", " "), it.substringBefore(' ')) } ?: listOf("Play"),
+                    shorter = state.nextUpLabel?.let(::shorterPlayWords) ?: listOf("Play"),
                     which =
                         state.nextUp?.let {
                             listOfNotNull(

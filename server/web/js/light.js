@@ -143,18 +143,27 @@
       lines: between(rgb(h, clamp(s, 0.3, 0.85), 0.74), rgb(other ? hue(other) : (h + 30) % 360, clamp(other ? other.s / other.w : s, 0.3, 0.75), 0.58)),
     };
   };
-  // img = a loaded picture, or null for the page's usual colours
+  // img = a loaded picture, or null for the page's usual colours. cover = the title's cover: a dark or gray picture has
+  // no colours of its own, so they come from there then (Ben 2027-01-02, the app: HomePicture.kt)
   const GLOW = [[79, 227, 224], [63, 192, 234], [74, 150, 238], [111, 120, 236], [157, 94, 230]];
   let leaving = 0, lines = GLOW;
-  B.titleLight = (img) => {
+  B.titleLight = (img, cover) => {
     clearTimeout(leaving);
     const src = (img && img.src) || "", turn = ++lit;
     if (!src || known.has(src)) return paint(src ? known.get(src) : null);
+    const show = (c) => {
+      if (turn !== lit) return;
+      if (c !== SILVER || !cover) return paint(c);
+      const small = new Image();
+      small.onload = () => { const own = keep(src, small); if (turn === lit) paint(own); };
+      small.onerror = () => { if (turn === lit) paint(c); };
+      small.src = B.readable(cover);
+    };
     const small = B.readable(src);
-    if (small === src) return paint(keep(src, img));
+    if (small === src) return show(keep(src, img));
     // The colours of the title before stay until this one's are read
     const copy = new Image();
-    copy.onload = () => { const c = keep(src, copy); if (turn === lit) paint(c); };
+    copy.onload = () => show(keep(src, copy));
     copy.onerror = () => { if (turn === lit) paint(null); };
     copy.src = small;
   };

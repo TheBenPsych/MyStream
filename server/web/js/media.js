@@ -136,12 +136,14 @@ B.wireDescribe = (first, opts) => {
   const top = $("#doorTop");
   if (!top) return;
   let timer, shown = null, said = "";
-  // (a long sentence over a long name: the story has a line or two less, so it stays off the wavy lines)
+  // (up to four lines of the story; a long sentence over a long name leaves it fewer, so it stays off the wavy lines)
   const fitWords = () => {
     const ov = $(".info .ov", top), waves = $(".hlines", top), story = ov && ov.textContent;
     B.fitName($(".info .dt-name .t", top));
     if (!ov) return;
-    for (let n = 2; waves && n > 0 && ov.getBoundingClientRect().bottom > waves.getBoundingClientRect().top; n--) ov.style.setProperty("-webkit-line-clamp", n, "important");
+    // (over the words the lines run low in their box, so its top fifth is still free)
+    const box = waves && waves.getBoundingClientRect(), low = box && box.top + box.height * 0.2;
+    for (let n = 3; waves && n > 0 && ov.getBoundingClientRect().bottom > low; n--) ov.style.setProperty("-webkit-line-clamp", n, "important");
     B.wholeWords(ov, story);
   };
   const show = (it, say) => {
@@ -202,7 +204,7 @@ B.wireDescribe = (first, opts) => {
         // (calm: the page already waited until you stopped, so the new picture simply fades in)
         // Manga covers (Ben 2026-12-14): a tall cover gets a cover-shaped box (.tall) so it shows whole, not cut off
         const wait = hadPicture && !B.isCalm() ? Math.max(0, 500 - (Date.now() - startedAt)) : 0;
-        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); if (top.closest(".ghome")) { if (opts.art) B.coverLight(src.replace("/w1280/", "/w300/")); else B.titleLight(img); } } }, wait);
+        setTimeout(() => { if (shown === it && art.dataset.src === src) { art.style.backgroundImage = `url('${url}')`; art.classList.toggle("tall", img.naturalHeight > img.naturalWidth * 1.1); art.classList.add("on"); if (B.glassWash) B.glassWash(url); if (top.closest(".ghome")) { if (opts.art) B.coverLight(src.replace("/w1280/", "/w300/")); else B.titleLight(img, B.poster(it, 160)); } } }, wait);
       };
       img.src = src;
     } else { // no picture: no colour left over from the title before
@@ -1254,6 +1256,7 @@ B.route(/^\/movie\/([\w-]+)/, async (m, nav) => {
     tagline: (it.Taglines || [])[0],
     chips: B.qualityChips(it),
     picture: B.backdrop(it, 1920),
+    light: B.poster(it, 160),
     rating: it.OfficialRating,
     // Jellyfin feel T2 (Ben 2026-12-16): when the film would finish if you pressed Play now (from where you are)
     info: [it.ProductionYear, len ? B.len(len) : "", len > 1 && !(B.me && B.me.kids) ? { endsIn: resume ? Math.max(1, B.minutes(it.RunTimeTicks - ud.PlaybackPositionTicks)) : len } : "", (it.Genres || []).slice(0, 2).join(" · "), B.sdLabel(sd)],
@@ -1446,6 +1449,7 @@ B.route(/^\/show\/([\w-]+)/, async (m, nav) => {
     logoId: it.Id,
     tagline: (it.Taglines || [])[0],
     picture: B.backdrop(it, 1920),
+    light: B.poster(it, 160),
     rating: it.OfficialRating,
     info: [...plainBits.map(String), (it.Genres || [])[0], B.sdLabel(sd)],
     status: B.sdLines(sd, true).join(" · "),
@@ -1634,7 +1638,7 @@ B.route(/^\/collection\/([\w-]+)/, async (m, nav) => {
     : next.Type === "Series" ? { label: `Go to ${short(next)}`, icon: "right", href: `#/show/${next.Id}` }
     : { label: (partWay(next) ? "Resume" : "Play") + (partWay(next) || (!ud(next).Played && kids.some((k) => ud(k).Played)) ? " " + short(next) : ""), icon: "play", href: `#/play/${next.Id}${partWay(next) ? "?resume=1" : ""}`, note: left, left, pct: partWay(next) ? ud(next).PlayedPercentage || 0 : 0 };
   const draw = () => parts.map((p) => (p.jf ? B.posterCard(p.jf)
-    : `<a class="poster partgone" ${B.me.kids ? "" : `href="#/ask/movie/${p.id}"`} title="${esc(p.title)}"><div class="im">${p.img ? `<img class="art" src="${B.tmdbImg(p.img)}" alt="" loading="lazy">` : `<div class="noart"><span class="nt">${esc(p.title)}</span></div>`}<span class="partsay${p.notout || p.asked || B.me.kids ? "" : " ask"}">${p.notout ? "Not out yet" : p.asked ? "Asked for" : B.me.kids ? "Not here" : "Ask for it"}</span></div></a>`)).join("");
+    : `<a class="poster partgone" ${B.me.kids ? "" : `href="#/ask/movie/${p.id}"`} title="${esc(p.title)}"><div class="im">${p.img ? `<img class="art" src="${B.tmdbImg(p.img)}" alt="" loading="lazy">` : `<div class="noart">${B.nt(p.title)}</div>`}<span class="partsay${p.notout || p.asked || B.me.kids ? "" : " ask"}">${p.notout ? "Not out yet" : p.asked ? "Asked for" : B.me.kids ? "Not here" : "Ask for it"}</span></div></a>`)).join("");
   // "2000 to 2027", "4 movies, 3 on Glowfin", "1 watched", "4 h 30 min"
   const facts = () => {
     const years = parts.map((p) => +String(p.date || "").slice(0, 4)).filter(Boolean), lo = Math.min(...years), hi = Math.max(...years);
@@ -1648,6 +1652,7 @@ B.route(/^\/collection\/([\w-]+)/, async (m, nav) => {
     color: DOORS.movies.color,
     logo: B.logoUrl(it),
     picture: B.backdrop(wide, 1920),
+    light: B.poster(wide, 160),
     info: facts(),
     buttons: [
       play,

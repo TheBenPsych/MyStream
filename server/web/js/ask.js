@@ -123,7 +123,7 @@
     const at = parts.findIndex((p) => p.id === +id), missing = parts.filter((p) => p.state === "missing");
     const tag = (p) => (p.id === +id ? "This one" : p.state === "here" ? "On Glowfin" : p.state === "asked" ? "Asked for" : p.state === "notout" ? "Not out yet" : "Not here");
     box.innerHTML = `<div class="ask-steps ask-set"><h4>${at >= 0 ? `Part ${at + 1} of ${parts.length}` : `${parts.length} movies`} · ${esc(set.name || "")}</h4>
-      <div class="ask-parts">${parts.slice(0, 12).map((p) => `<a class="poster askcard" href="${p.state === "here" && p.jf ? `#/movie/${esc(p.jf)}` : `#/ask/movie/${p.id}`}" title="${esc(p.title)}"><div class="im" ${p.img ? `style="background-image:url('${B.tmdbImg(p.img)}')"` : ""}>${p.img ? "" : `<div class="noart"><span class="nt">${esc(p.title)}</span></div>`}<span class="newp ${p.state === "here" ? "miss" : "grey"}">${tag(p)}</span></div></a>`).join("")}</div>
+      <div class="ask-parts">${parts.slice(0, 12).map((p) => `<a class="poster askcard" href="${p.state === "here" && p.jf ? `#/movie/${esc(p.jf)}` : `#/ask/movie/${p.id}`}" title="${esc(p.title)}"><div class="im" ${p.img ? `style="background-image:url('${B.tmdbImg(p.img)}')"` : ""}>${p.img ? "" : `<div class="noart">${B.nt(p.title)}</div>`}<span class="newp ${p.state === "here" ? "miss" : "grey"}">${tag(p)}</span></div></a>`).join("")}</div>
       ${missing.length && !kids ? `<button class="btn white small" id="askSet">${I("plus")} Ask for the ${missing.length} you don't have</button>` : ""}</div>`;
     const go = $("#askSet", box);
     if (go) go.onclick = () => B.busy(go, async () => {
