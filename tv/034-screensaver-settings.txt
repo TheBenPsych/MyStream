@@ -1,0 +1,26 @@
+  [1669,49][1773,112] 9:07
+  [1781,73][1824,106] AM
+  [224,152][544,192] Screensaver settings
+  [224,224][552,299] What shows when the TV sits idle
+  [632,152][808,187] Screensaver
+* [608,189][1856,273] 
+  [632,217][1025,257] Use in-app screensaver
+  [1791,220][1832,255] On
+  [632,301][964,341] Screensaver picture
+  [1689,304][1832,339] Aquarium
+  [632,385][902,425] Aquarium music
+  [1785,388][1832,423] Off
+  [632,469][809,509] Start after
+  [1773,472][1832,507] 15m
+  [632,553][818,593] Show clock
+  [1791,556][1832,591] On
+  [632,637][926,677] Start screensaver
+  [632,715][793,750] Dim screen
+  [632,780][920,820] Dim after a while
+  [1785,783][1832,818] Off
+  [640,864][798,894] How dark
+  [200,943][684,993] Use in-app screensaver
+  [200,999][1033,1034] Glowfin's own screensaver comes on when the TV sits idle
+  [1668,971][1709,1006] On
+  [1781,971][1828,1006] Off
+  [36,998][84,1046] demo

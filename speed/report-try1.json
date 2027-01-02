@@ -1,0 +1,33 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Glowfin | Glowfin | Looking for your server | Checking this Wi-Fi.",
+  "screen typed-server: Glowfin | Glowfin | 8:35 AM | b | c | d | e | f | a | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | . | : | / | - | Delete | .duckdns.org | :8096 | What's the address? | The one you open Glowfin with when you're not at home. |",
+  "screen login-4: Glowfin | Glowfin | 8:35 AM | Who's watching? | demo | demo | Someone new",
+  "password step: 24 minutes left. Done by 9:00. | Jungle Book | Movie \u00b7 1942 \u00b7 1h 44m \u00b7 NR \u00b7 IMDb 6.3 | Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inhabitants, including his widowed mother. Continuing to\u2026 | Keep watching | Pioneer O",
+  "signed in",
+  "screen benflix-first: 24 minutes left. Done by 9:00. | Jungle Book | Movie \u00b7 1942 \u00b7 1h 44m \u00b7 NR \u00b7 IMDb 6.3 | Mowgli, lost in the jungle when a toddler, raised by wolves, years later happens upon his human village and reconnects with its inhabitants, including his widowed mother. Continuing to\u2026 | Keep watching | Pioneer O",
+  "screen login-1: Glowfin | Glowfin | 8:37 AM | Who's watching? | demo | demo | Kids | Someone new",
+  "signed in",
+  "screen benflix-start0: The next episode. Done by 9:08. | Pioneer One | S1 \u00b7 E3 \u00b7 Alone in the Night \u00b7 IMDb 6.2 | Now quarantined to the Calgary base for two weeks, Taylor and his team have bought time to get answers from the supposed Martian cosmonaut. But who can get him to talk? | Keep watching | Jungle Book | Jungle Bo",
+  "screen login-1: Glowfin | Glowfin | 8:37 AM | Who's watching? | demo | demo | Kids | Someone new",
+  "signed in",
+  "screen benflix-start1: 29 minutes left. Done by 9:07. | Pioneer One | S1 \u00b7 E2 \u00b7 The Man From Mars \u00b7 IMDb 6.2 | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the validity of the Mars story. Can he convince the government to mount a manned mission to Mars? Agent in charge Tom\u2026 | Keep watching | Jungle Bo",
+  "screen login-1: Glowfin | Glowfin | 8:38 AM | Who's watching? | demo | demo | Kids | Someone new",
+  "signed in",
+  "screen benflix-start2: 29 minutes left. Done by 9:07. | Pioneer One | S1 \u00b7 E2 \u00b7 The Man From Mars \u00b7 IMDb 6.2 | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the validity of the Mars story. Can he convince the government to mount a manned mission to Mars? Agent in charge Tom\u2026 | Keep watching | Jungle Bo",
+  "screen benflix-after-scroll: Because you watched The Great Train Robbery | Sahara | Movie \u00b7 1943 \u00b7 1h 37m \u00b7 IMDb 7.2 | In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from\u2026 | Picked for tonight | Sahara | The Great St. Louis Bank Robb",
+  "screen benflix-opened: What are you looking for? | B | C | D | E | F | A | G | H | I | J | K | L | M | N | O | P | Q | R | S | T | U | V | W | X | Y | Z | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | Space | Delete | Talk | Press Talk and say a name, or an idea like \u201cfunny 90s movies\u201d. You can type on your phone too. | Popular",
+  "screen benflix-page-Home: Because you watched The Great Train Robbery | Sahara | Movie \u00b7 1943 \u00b7 1h 37m \u00b7 IMDb 7.2 | In Libya, an American tank commander, along with a handful of Allied soldiers, tries to defend an isolated well with a limited supply of water from\u2026 | Picked for tonight | Sahara | The Great St. Louis Bank Robb",
+  "screen benflix-page-Movies: 39 minutes left. Done by 9:19. | Night of the Living Dead | Movie \u00b7 1968 \u00b7 1h 35m \u00b7 NR \u00b7 IMDb 7.6 | A group of strangers trapped in a farmhouse find themselves fending off a horde of recently dead, flesh-eating ghouls. | Keep watching | Night of the Living Dead | Night of the Living Dead | Movie | 3",
+  "screen benflix-page-Shows: 3 episodes you haven't seen. | Pioneer One | Show \u00b7 2010 \u00b7 NR \u00b7 IMDb 6.2 | Pioneer One is a 2010 American web series produced by Josh Bernhard and Bracey Smith. It has been funded purely through donations, and is the first series created for and released on\u2026 | Recently added | Pioneer One | See all ",
+  "screen benflix-page-LiveTV: No live channels yet | Tower adds them when Live TV is set up. If it already is, try again in a moment. | Try again | 8:42 | AM | Home | What you're watching and what's new | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Music: 1 | One of your playlists. | 1 | 0 songs | Start here | 1 | https://iptv-org.github.io/iptv/index.m3u | watchlist | On Repeat | Test | Binaerpilot | New on Glowfin | Nemesis | Promo | You Can't Stop Da Funk | Yours | New music | Listen | 8:42 | AM | demo",
+  "screen benflix-page-Games: Timeline | Movie puzzle \u00b7 Plays with remote or phone | Put each poster in the right spot by release year. | Movie puzzles | Timeline | 60-second blitz | Guess the movie | Higher or Lower | All | Consoles | My List | For you | 8:43 | AM | demo",
+  "screen benflix-page-Books: Books can't reach Tower | Try again in a moment. If it keeps happening, ask Ben to check Tower. | Try again | 8:43 | AM | Anime | Anime shows and movies | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo",
+  "screen benflix-page-Requests: Requests aren't turned on yet | Ask Ben to turn on requests for your account, then you can ask for movies and shows here. | Try again | 8:44 | AM | Live TV | Channels playing now | Search | Home | Movies | Shows | Anime | Live TV | Music | Games | Books | Requests | demo | demo"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": []
+}

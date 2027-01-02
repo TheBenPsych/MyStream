@@ -1,0 +1,14 @@
+  [59,175][103,217] Back
+  [113,175][226,219] Books
+  [40,217][157,335] Books
+  [163,256][175,296] ›
+  [190,256][341,296] Requests
+  [108,1083][991,1225] Requests aren't turned on yet
+  [108,1250][991,1348] Ask Ben to turn on requests for your account, then you can ask for movies and shows here.
+  [493,1429][675,1475] Try again
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

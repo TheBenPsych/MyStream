@@ -1,0 +1,23 @@
+{
+ "mode": "tv",
+ "steps": [
+  "screen login-1: Select Server | Server placeholder | Add Server | Add Server",
+  "screen typed-server: Enter Server IP or URL | https://demo.jellyfin.org/stable | Submit",
+  "screen login-4: Select User | Stable Demo | demo | demo | Add User | Add User | \uf0ec | Switch servers",
+  "screen typed-user: Enter username/password to login to Stable Demo | Username | demo | Password | Login",
+  "signed in",
+  "screen wholphin-first: demo | demo | Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | Night of the Living Dead | 1968  \u2022  1h 35m  \u2022  39m left |   \u2022  NR |   \u2022  7.6\ufffd |   \u2022  95%\ufffd |   \u2022  Ends at 9:25 AM | A group of strangers trapped in a farmhouse find themselves fending off a h",
+  "screen login-1: demo | demo | Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | Pioneer One | The Man From Mars | S1 E2  \u2022  Jun 25, 2010  \u2022  39m  \u2022  25m left |   \u2022  4.0\ufffd |   \u2022  Ends at 9:12 AM | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the valid",
+  "signed in",
+  "screen wholphin-start0: demo | demo | Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | Pioneer One | The Man From Mars | S1 E2  \u2022  Jun 25, 2010  \u2022  39m  \u2022  25m left |   \u2022  4.0\ufffd |   \u2022  Ends at 9:12 AM | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the valid",
+  "signed in",
+  "screen wholphin-start1: demo | demo | Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | Pioneer One | The Man From Mars | S1 E2  \u2022  Jun 25, 2010  \u2022  39m  \u2022  25m left |   \u2022  4.0\ufffd |   \u2022  Ends at 9:12 AM | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the valid",
+  "signed in",
+  "screen wholphin-start2: demo | demo | Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | Pioneer One | The Man From Mars | S1 E2  \u2022  Jun 25, 2010  \u2022  39m  \u2022  24m left |   \u2022  4.0\ufffd |   \u2022  Ends at 9:12 AM | Hired Mars expert Dr. Zachary Walzer (Jack Haley) fights to prove the valid",
+  "screen wholphin-after-scroll: Search | Home | \uf004 | Favorites | \uf008 | Movies | \uf26c | Shows | \uf001 | Music | \uf0ca | Playlists | Settings | demo | demo | Stable Demo | Thraximundar | 2013  \u2022  5m |   \u2022  Ends at 8:54 AM | Recently added in Music | Thraximundar | \uf004 | 8:48 AM",
+  "screen wholphin-opened: Select User | Stable Demo | demo | demo | Add User | Add User | \uf0ec | Switch servers"
+ ],
+ "timings": {},
+ "unreachable": {},
+ "problems": []
+}

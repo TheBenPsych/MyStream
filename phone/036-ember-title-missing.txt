@@ -1,0 +1,8 @@
+  [44,304][571,408] Ember Road
+  [44,447][1036,611] Carry a dragon's egg across the kingdom and keep it warm. Everyone takes turns deciding what to do.
+  [83,821][997,876] New trip
+  [83,983][859,1038] Endings
+  [884,989][997,1032] 0 of 13
+  [83,1145][854,1200] Creatures
+  [879,1151][997,1194] 0 of 20
+  [83,1307][997,1362] How to play

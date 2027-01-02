@@ -1,0 +1,38 @@
+  [59,175][103,217] Back
+  [113,175][169,219] Me
+  [15,217][132,335] Me
+  [113,256][125,296] ›
+  [140,256][277,296] Settings
+  [113,326][361,400] Settings
+  [181,461][438,507] Find a setting
+  [112,607][653,662] You change these most
+* [78,675][1021,793] 
+  [112,711][362,757] Subtitle style
+  [112,825][686,871] Play the next episode by itself
+  [112,876][987,962] When an episode ends, the next one starts by itself after a short countdown
+  [112,967][158,1007] On
+  [112,1075][239,1121] Theme
+  [112,1126][706,1166] Pick the colours and style of Glowfin
+  [112,1171][236,1211] Glowfin
+  [112,1279][550,1325] Quality on mobile data
+  [112,1330][642,1370] Balanced (about 1.4 GB an hour)
+  [112,1438][479,1484] Phone notifications
+  [112,1489][694,1529] They only tell you. Nothing to press.
+  [112,1534][611,1574] My requests and new episodes
+  [112,1642][471,1697] Everything else
+  [195,1739][265,1785] You
+  [195,1785][815,1825] Picture, PIN, hidden genres, language
+  [907,1762][928,1802] 8
+  [195,1879][376,1925] Watching
+  [195,1925][704,1965] Next episode, skipping, trailers
+  [892,1902][928,1942] 11
+  [195,2019][537,2065] Picture and sound
+  [195,2065][810,2105] Subtitles, audio language, music bars
+  [907,2042][928,2082] 5
+  [195,2159][288,2175] Look
+  [45,2278][135,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [950,2278][1030,2314] More

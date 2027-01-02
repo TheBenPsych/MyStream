@@ -1,0 +1,47 @@
+{
+ "app": "wholphin",
+ "package": "com.github.damontecres.wholphin",
+ "starts": [
+  11.0,
+  3.6,
+  3.6
+ ],
+ "scroll": {
+  "frames": 48,
+  "janky": 47,
+  "p50_ms": 600,
+  "p90_ms": 1050,
+  "p95_ms": 1150,
+  "p99_ms": 1200,
+  "slow_ui_thread": 31,
+  "slow_bitmap_uploads": 0,
+  "seconds": 20.5
+ },
+ "memory_kb": 85162,
+ "notes": [],
+ "first_start_incl_sign_in_s": 77.0,
+ "app_timings": [
+  {
+   "steps_ms": {},
+   "summary": null
+  },
+  {
+   "steps_ms": {},
+   "summary": null
+  },
+  {
+   "steps_ms": {},
+   "summary": null
+  }
+ ],
+ "open_item": {
+  "frames": 12,
+  "janky": 12,
+  "p50_ms": 200,
+  "p90_ms": 600,
+  "p95_ms": 650,
+  "p99_ms": 650,
+  "slow_ui_thread": 8,
+  "slow_bitmap_uploads": 1
+ }
+}

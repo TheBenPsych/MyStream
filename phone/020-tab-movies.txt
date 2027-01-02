@@ -1,0 +1,30 @@
+  [39,159][232,226] Movies
+  [973,168][1022,217] Search
+  [73,283][204,323] For you
+  [277,283][489,323] Find a movie
+  [562,283][736,323] Movie sets
+  [809,283][928,323] My List
+  [39,369][1041,424] Keep watching
+  [64,469][181,645] Night of the Living Dead
+  [215,493][718,542] Night of the Living Dead
+  [215,549][511,589] Movie · 39 min left
+  [64,715][181,891] Jungle Book
+  [215,739][470,788] Jungle Book
+  [215,795][514,835] Movie · 24 min left
+  [64,961][181,1137] King Lear
+  [215,985][415,1034] King Lear
+  [215,1041][551,1081] Movie · 1 h 6 min left
+  [39,1206][1041,1261] Good for tonight
+  [39,1281][311,1689] Sahara
+  [340,1281][612,1689] The Great St. Louis Bank Robbery
+  [641,1281][913,1689] The Boy in the Plastic Bubble
+  [942,1281][1080,1689] Dracula
+  [39,1733][1041,1788] Top 10 movies this week
+  [258,1808][530,2175] King Lear
+  [783,1808][1055,2175] Night of the Living Dead
+  [45,2278][135,2314] Home
+  [215,2278][325,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More

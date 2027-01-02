@@ -1,0 +1,7 @@
+  [708,440][1332,515] No live channels yet
+  [500,535][1540,620] Tower adds them when Live TV is set up. If it already is, try again in a moment.
+* [873,652][1168,748] 
+  [969,680][1128,720] Try again
+  [1671,49][1773,112] 8:51
+  [1781,73][1824,106] AM
+  [36,998][84,1046] demo

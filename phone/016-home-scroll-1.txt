@@ -1,0 +1,24 @@
+  [73,185][204,202] For you
+  [277,185][554,202] What fits tonight
+  [627,185][915,225] Choose your rows
+  [64,315][181,491] Jungle Book
+  [215,339][470,388] Jungle Book
+  [215,395][514,435] Movie · 24 min left
+  [39,560][1041,615] My List
+  [39,635][311,1043] Caminandes: Llama Drama
+  [340,635][612,1043] Caminandes: Llamigos
+  [641,635][913,1043] The Boy in the Plastic Bubble
+  [942,635][1080,1043] Jungle Book
+  [39,1087][1041,1142] Top 10 this week
+  [258,1162][530,1570] King Lear
+  [783,1162][1055,1570] Pioneer One
+  [39,1614][1041,1669] Picked for tonight
+  [39,1689][311,2097] Sahara
+  [340,1689][612,2097] The Great St. Louis Bank Robbery
+  [973,185][1022,234] Search
+  [44,2278][137,2314] Home
+  [216,2278][324,2314] Movies
+  [401,2278][500,2314] Shows
+  [581,2278][680,2314] Anime
+  [765,2278][855,2314] Music
+  [951,2278][1029,2314] More
