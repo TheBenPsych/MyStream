@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalTextStyle
@@ -72,6 +73,7 @@ import com.github.damontecres.wholphin.ui.main.HOME_SIZE
 import com.github.damontecres.wholphin.ui.main.LightPicture
 import com.github.damontecres.wholphin.ui.main.LightSize
 import com.github.damontecres.wholphin.ui.main.PICTURE_END
+import com.github.damontecres.wholphin.ui.main.coverForColors
 import com.github.damontecres.wholphin.ui.main.homeGrow
 import com.github.damontecres.wholphin.ui.main.homePictureTall
 import com.github.damontecres.wholphin.ui.main.homeTopTall
@@ -175,10 +177,18 @@ private val LINE_LOWER = 6.dp
 private val BAR_LEAST = 48.dp
 
 /** The shortest a button gets ([TitleButton.words]) */
-private const val SHORTEST = 2
+private const val SHORTEST = 3
+
+/** From here on the main button leaves the season out, so the quiet line says which episode it plays */
+private const val SAYS_WHICH = 2
 
 /** Buttons with their words inside: the gap between two, the room beside a word, and beside the main one's (its icon too) */
 private val WORD_GAP = 6.dp
+
+/** Icons with their words under them: the gap between two, and how narrow and wide one gets */
+private val ICON_GAP = 10.dp
+private val UNDER_LEAST = 48.dp
+private val UNDER_MOST = 104.dp
 private val WORD_PAD = 8.dp
 private val MAIN_START = 12.dp
 private val MAIN_END = 14.dp
@@ -337,6 +347,7 @@ internal fun WideRowsTitlePage(
                 grow = grow,
                 ask = cover?.model as? ImageRequest,
                 seen = address.takeIf { cover == null },
+                plain = (picture as? TitlePicture.Backdrop)?.let { images.coverForColors(it.item) },
             )
         }
         if (home != null) {
@@ -392,13 +403,13 @@ internal fun WideRowsTitlePage(
         // On a page that stands like Home every button has its word inside, as long as they all fit beside the picture
         val step = if (home != null) rememberFits(buttons, words) else 0
         val inWords = home != null && step != null
-        // (too many buttons even so: icons with their words under them, and the main one at its shortest)
-        val shorter = step ?: SHORTEST
+        // (too many buttons even so: icons with their words under them, and the main one as long as the room left allows)
+        val shorter = step ?: rememberMainFits(buttons, words)
         val wordsUnder = !big && !inWords
         val buttonsTop = if (home != null) bar + HOME_BUTTONS else CALM_BUTTONS_TOP
         Row(
             verticalAlignment = if (wordsUnder) Alignment.Top else Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (inWords) WORD_GAP else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (inWords) WORD_GAP else ICON_GAP),
             modifier =
                 Modifier
                     .padding(start = side, top = buttonsTop)
@@ -413,7 +424,7 @@ internal fun WideRowsTitlePage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         when {
-                            under -> Modifier.widthIn(min = 48.dp)
+                            under -> Modifier.widthIn(min = UNDER_LEAST)
                             index == 0 -> Modifier.weight(1f, fill = false)
                             else -> Modifier
                         },
@@ -456,7 +467,7 @@ internal fun WideRowsTitlePage(
                             modifier =
                                 Modifier
                                     .padding(top = 2.dp)
-                                    .widthIn(max = 104.dp)
+                                    .widthIn(max = UNDER_MOST)
                                     .alpha(if (b.off != null) .42f else 1f),
                         )
                     }
@@ -472,8 +483,8 @@ internal fun WideRowsTitlePage(
             when {
                 focused != null && focused !== main -> focused.off ?: focused.note
 
-                // The button is too short to say which episode it plays
-                shorter == SHORTEST && main?.which != null -> main.which
+                // The button is too short to say all of which episode it plays
+                shorter >= SAYS_WHICH && main?.which != null -> main.which
 
                 // Sub and dub D4: the voices line shows here when Resume carries its own time left
                 inside -> listOfNotNull(main?.note?.takeIf { main.noteUnder }, statusLine).joinToString(" · ")
@@ -656,6 +667,33 @@ private fun rememberFits(
                     wide.fold(WORD_GAP * (words.size - 1)) { sum, one -> sum + one } <= room
                 }
             }.takeIf { it >= 0 }
+    }
+}
+
+/** The same for the main button alone, in the room that icons with their words under them leave it */
+@Composable
+private fun rememberMainFits(
+    buttons: List<TitleButton>,
+    room: Dp,
+): Int {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = LocalTextStyle.current
+    val main = (0..SHORTEST).map { buttons.firstOrNull()?.words(it).orEmpty() }
+    val others = buttons.drop(1).map { it.label }
+    return remember(main, others, room, density, style) {
+        fun wide(
+            words: String,
+            size: TextUnit,
+        ) = with(density) {
+            measurer
+                .measure(words, style.copy(fontSize = size, fontWeight = FontWeight.Medium), maxLines = 1)
+                .size.width
+                .toDp()
+        }
+        val taken =
+            others.fold(0.dp) { sum, label -> sum + ICON_GAP + wide(label, BenflixType.tag).coerceIn(UNDER_LEAST, UNDER_MOST) }
+        main.indexOfFirst { wide(it, BenflixType.body) + MAIN_AROUND <= room - taken }.takeIf { it >= 0 } ?: SHORTEST
     }
 }
 

@@ -178,6 +178,25 @@ class TitlePageWordsTest {
         }
     }
 
+    @Test
+    fun `the button says which episode it plays`() {
+        val show = title("Night Ferry", BaseItemKind.SERIES)
+        val episodes = List(6) { title(EPISODE, BaseItemKind.EPISODE, number = it + 1) }
+        val state =
+            SeriesState(
+                seasons = listOf(title("Season 1", BaseItemKind.SEASON)),
+                inlineSeasonIndex = 0,
+                inlineEpisodes = episodes,
+                nextUp = episodes[4].data,
+                nextUpLabel = "Resume S1 \u00B7 E5",
+            )
+        page { SeriesHeroContent(show, state, easy = false, actions = mockk(relaxed = true)) }
+        picture("resume")
+        assertTrue(rule.onAllNodes(hasText("Resume", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(0, rule.onAllNodes(hasText("Resume"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(emptyList<String>(), cut())
+    }
+
     /** Through every tab with Right, and down every row of each and back up. [rows]: names that must be seen whole. */
     private fun walk(
         page: String,

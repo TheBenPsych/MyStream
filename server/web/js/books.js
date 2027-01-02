@@ -41,7 +41,7 @@
     const ears = t.kind === "audiobook" ? `<span class="bk-ears">${I("ears")}</span>` : "";
     // An audiobook's cover is square: all of it shows, with the same picture dimmed behind it (its sides were cut off)
     const sq = t.kind === "audiobook" && t.cover ? `<span class="bk-sq" style="background-image:url('${esc(pic(t.cover))}')"></span>` : "";
-    return `<a class="poster bk${sq ? " aud" : ""}${href ? " named" : ""}" title="${esc(t.name)}" href="${href || (t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id))}"><div class="im">${sq}${t.cover ? `<img class="art" src="${pic(t.cover)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`}${tag}${ears}${done}${bar}</div>
+    return `<a class="poster bk${sq ? " aud" : ""}${href ? " named" : ""}" title="${esc(t.name)}" href="${href || (t.notHere ? "#/requests?tab=books" : "#/book/" + enc(t.id))}"><div class="im">${sq}${t.cover ? `<img class="art" src="${pic(t.cover)}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)">${B.nt(t.name)}</div>`}${tag}${ears}${done}${bar}</div>
       <div class="cap"><span class="nm">${esc(t.name)}</span><small>${esc(t.notHere ? "Not on Glowfin yet" : t.line || "")}</small></div></a>`;
   };
   const grid = (tiles) => tiles.length ? `<div class="bk-grid">${tiles.map((t) => card(t)).join("")}</div>` : "";
@@ -280,7 +280,7 @@
 
   // ---------- the cards ----------
   const coverHtml = (t) => (t.kind === "audiobook" && t.cover ? `<span class="bk-sq" style="background-image:url('${esc(coverPic(t))}')"></span>` : "") +
-    (t.cover ? `<img class="art" src="${esc(coverPic(t))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(t.name)}</span></div>`);
+    (t.cover ? `<img class="art" src="${esc(coverPic(t))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)">${B.nt(t.name)}</div>`);
   const wordOn = (t) => (t.notHere ? (t.ask && !t.asked ? '<span class="bkw ask">Ask</span>' : '<span class="bkw">Asked</span>') : t.newCount > 0 ? `<span class="bkw">${t.newCount} new</span>` : t.status === "done" ? '<span class="bkw">Done</span>' : "");
   const bookCard = (t) => `<a class="poster bk${t.kind === "audiobook" ? " aud" : ""}${t.notHere ? " away" : ""}" data-bk="${esc(t.id)}" aria-label="${esc(t.name)}" href="${esc(hrefOf(t))}"><div class="im">${coverHtml(t)}${wordOn(t)}${t.kind === "audiobook" ? `<span class="bk-ears">${I("ears")}</span>` : ""}${t.status === "reading" && t.progress > 0.005 ? `<span class="bk-bar"><i style="width:${Math.max(3, t.progress * 100)}%"></i></span>` : ""}</div></a>`;
   const readCard = (t) => {
@@ -1034,7 +1034,7 @@
     return out;
   };
   const mangaCard = (c) => `<a class="poster" href="#/mangaask/${enc(c.id)}" title="${esc(c.name)}">
-    <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.name)}</span></div>`}${c.here ? '<span class="relchip">On Glowfin</span>' : c.asked ? '<span class="relchip">Asked</span>' : ""}</div>
+    <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart">${B.nt(c.name)}</div>`}${c.here ? '<span class="relchip">On Glowfin</span>' : c.asked ? '<span class="relchip">Asked</span>' : ""}</div>
     <div class="cap">${esc(c.name)}<small>${esc([c.year, ...mangaScores(c).map((x) => x[1] + " " + x[0])].filter(Boolean).join(" · "))}</small></div></a>`;
   const mangaPill = (r) => ({ k: r.state === "ready" ? "ready" : r.state === "cant" || r.state === "no" ? "cant" : r.state === "waiting" ? "waiting" : "downloading", w: r.words });
   // Your own book or manga asks that aren't here yet, for the Your asks row
@@ -1251,7 +1251,7 @@
     const tag = ranked && c.rank ? `<span class="tag" style="background:${LIME};color:${ON_LIME}">#${c.rank}</span>` : "";
     const ears = c.audioOnly ? `<span class="bk-ears">${I("ears")}</span>` : "";
     const under = (c.asked && B.bookPill ? B.bookPill({ state: "", words: c.asked }).w : c.asked) || c.award || c.line || c.author || "";
-    return `<a class="poster bk" href="${aboutHref(c)}"><div class="im">${c.cover ? `<img class="art" src="${esc(outPic(c.cover))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)"><span class="nt">${esc(c.name)}</span></div>`}${tag}${ears}</div>
+    return `<a class="poster bk" href="${aboutHref(c)}"><div class="im">${c.cover ? `<img class="art" src="${esc(outPic(c.cover))}" alt="" loading="lazy" decoding="async">` : `<div class="noart" style="--door:var(--books)">${B.nt(c.name)}</div>`}${tag}${ears}</div>
       <div class="cap"><span class="nm">${esc(c.name)}</span><small${c.asked ? ` style="color:${LIME};font-weight:700"` : ""}>${esc(under)}</small></div></a>`;
   };
   B.bookCard = (c) => { BQ.cards[c.key] = c; return BQ.card(c, false); };

@@ -285,7 +285,7 @@ B.askCard = (r) => {
   // Glowfin new look (browser): a small Ask button on the cover your mouse is on, so you don't have to open it first
   const canAsk = !s.dot && (s.k === "nyet" || s.k === "out") && (r.mediaType === "movie" || r.mediaType === "tv");
   return `<button class="poster askcard" data-ask="${esc(r.mediaType)}:${esc(r.id)}" data-id="s${esc(r.mediaType + r.id)}" title="${esc(t)}">
-    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart"><span class="nt">${esc(t)}</span></div>`}${B.rqLabel(s.k, s.w)}${r.adult ? B.adultLabel(!!B.rqLabel(s.k, s.w)) : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
+    <div class="im" ${img ? `style="background-image:url('${img}')"` : ""}>${img ? "" : `<div class="noart">${B.nt(t)}</div>`}${B.rqLabel(s.k, s.w)}${r.adult ? B.adultLabel(!!B.rqLabel(s.k, s.w)) : ""}${canAsk ? `<span class="rqqask" data-qask role="button" aria-label="Ask for ${esc(t)}">${I("plus")} Ask</span>` : ""}</div>
     <div class="cap">${esc(t)}<small>${esc(year)}</small></div></button>`;
 };
 // Ben only: sends an ask that got stuck over again (Tower finds out what went wrong and puts it right)
@@ -1625,7 +1625,7 @@ B.animeRequests = (nav, getLists, openList, myAsks, asksIn) => {
     B.animeCards[c.id] = c;
     const wait = anWait(c);
     return `<button class="poster ancard" data-an="${c.id}" title="${esc(c.titles[0] || "")}">
-      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart"><span class="nt">${esc(c.titles[0] || "")}</span></div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : wait ? B.rqLabel("out", wait) : ""}${B.ageAdult(c.age) ? B.adultLabel(!!c._missing || !!wait || c.format === "MOVIE") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
+      <div class="im" ${c.cover ? `style="background-image:url('${esc(c.cover)}')"` : ""}>${c.cover ? "" : `<div class="noart">${B.nt(c.titles[0] || "")}</div>`}${c._missing ? B.rqLabel("bad", "Missing episodes") : wait ? B.rqLabel("out", wait) : ""}${B.ageAdult(c.age) ? B.adultLabel(!!c._missing || !!wait || c.format === "MOVIE") : ""}${badge(c)}${rank ? `<span class="rqrank anb-rank">${rank}</span>` : c.format === "MOVIE" ? '<span class="anb anb-kind">Movie</span>' : ""}</div>
       <div class="cap">${esc(c.titles[0] || "")}<small>${esc(airing(c) || c.year || "")}</small></div></button>`;
   };
   // Glowfin new look (Ben approved 2026-11-22): Anime lands straight on a row, like Movies and Shows. The top

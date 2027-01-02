@@ -146,7 +146,7 @@
     if (root.querySelector(".tp-light")) {
       B.lightLeave();
       const img = new Image(), art = root.querySelector(".tp-light .art");
-      img.onload = () => { if (root.isConnected) { if (art) art.classList.add("on"); B.titleLight(img); } };
+      img.onload = () => { if (root.isConnected) { if (art) art.classList.add("on"); B.titleLight(img, opts.light); } };
       img.src = art ? opts.picture : opts.cover.url;
     }
     // A cover that won't load (a PDF has none) leaves no thin line and no hole where it would stand

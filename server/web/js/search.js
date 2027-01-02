@@ -69,7 +69,7 @@
     const tag = l.href ? "a" : "button";
     const attrs = l.href ? `href="${esc(l.href)}"` : l.ask && !l.explicit ? `data-ask="${esc(l.ask)}"` : "";
     const id = l.it ? l.it.Id : l.ask ? "s" + l.ask.replace(":", "") : "";
-    return `<${tag} class="poster fnd-c ${l.sh}${l.ask && !l.explicit ? " askcard" : ""}" data-f="${esc(l.k)}" ${attrs}${id ? ` data-id="${esc(id)}"` : ""} title="${esc(l.n)}" aria-label="${esc(facts([l.n, l.s, w]))}"><div class="im">${l.explicit ? `<div class="noart fnd-hid"><span class="nt">Explicit</span></div>` : l.img ? `<img class="art" src="${esc(l.img)}" alt="" loading="lazy" decoding="async">` : `<div class="noart"><span class="nt">${esc(l.n)}</span></div>`}${w ? `<span class="fnd-say${w === "Ask" ? " ask" : ""}">${w}${l.which ? `<small>${esc(l.which)}</small>` : ""}</span>` : l.sh === "round" || !l.which ? "" : `<span class="fnd-say">${esc(l.which)}</span>`}</div></${tag}>`;
+    return `<${tag} class="poster fnd-c ${l.sh}${l.ask && !l.explicit ? " askcard" : ""}" data-f="${esc(l.k)}" ${attrs}${id ? ` data-id="${esc(id)}"` : ""} title="${esc(l.n)}" aria-label="${esc(facts([l.n, l.s, w]))}"><div class="im">${l.explicit ? `<div class="noart fnd-hid"><span class="nt">Explicit</span></div>` : l.img ? `<img class="art" src="${esc(l.img)}" alt="" loading="lazy" decoding="async">` : `<div class="noart">${B.nt(l.n)}</div>`}${w ? `<span class="fnd-say${w === "Ask" ? " ask" : ""}">${w}${l.which ? `<small>${esc(l.which)}</small>` : ""}</span>` : l.sh === "round" || !l.which ? "" : `<span class="fnd-say">${esc(l.which)}</span>`}</div></${tag}>`;
   };
 
   // ---------- what was found, put in rows ----------

@@ -150,6 +150,18 @@ class TitleButton(
     fun words(step: Int): String = if (step == 0) label else shorter.getOrNull(step - 1) ?: shorter.lastOrNull() ?: label
 }
 
+/**
+ * "Resume S1 · E4" when it doesn't all fit: "Resume S1 E4", then "Resume E4" (Ben 2027-01-02: the button itself says which
+ * episode it plays), and only when even that is too long "Resume". A special has a name instead of a number.
+ */
+internal fun shorterPlayWords(label: String): List<String> {
+    val verb = label.substringBefore(' ')
+    val episode = label.substringAfterLast(' ').takeIf { EPISODE_NUMBER.matches(it) }
+    return listOfNotNull(label.replace(" · ", " "), episode?.let { "$verb $it" }, verb)
+}
+
+private val EPISODE_NUMBER = Regex("E\\d+")
+
 /** One tab: [content] is only drawn (and so only fetched) once you land on it */
 class TitleTab(
     val name: String,

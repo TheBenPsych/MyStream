@@ -58,6 +58,7 @@ import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.door.titleArtUrl
 import com.github.damontecres.wholphin.ui.theme.BenflixMotion
@@ -86,8 +87,8 @@ private class HomeLook(
 /**
  * Home's picture (Ben 2026-12-24): the whole picture with rounded corners like the cards below it, standing on the
  * logo's five lines, which are its bottom edge. Nothing fades and nobody in it is cut off. The lines and the page
- * behind take the picture's own colours ([TitleColors]); a black and white picture gives
- * plain silver lines.
+ * behind take the picture's own colours ([TitleColors]). A dark or gray picture has none, so they come from the title's
+ * cover then (Ben 2027-01-02); only a title that is black and white there too gives plain silver lines.
  *
  * The cutting and the colours are worked out once for each picture, away from the screen's own thread. What the TV then
  * draws is two finished pictures: no shapes to cut, no fades over it and no curves, also while the page slides.
@@ -131,6 +132,7 @@ internal fun BoxScope.HomePicture(
         grow = grow,
         intro = intro,
         seen = remember(title?.id, asked?.id, step) { wide(askTall(HOME_SIZE, step)) },
+        plain = if (asked != null) asked.posterUrl else title?.let { images.coverForColors(it) },
     )
 }
 
@@ -222,6 +224,8 @@ internal fun BoxScope.LightPicture(
     records: ((Int) -> List<String>)? = null,
     /** The picture's address, when it is known at once: if it is the one that was on the page before, it is there already */
     seen: String? = null,
+    /** The title's cover: the lines and the page take its colours when the picture has none of its own */
+    plain: String? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -243,7 +247,7 @@ internal fun BoxScope.LightPicture(
         val from = if (covers != null) covers.joinToString("\n").ifEmpty { null } else url(tall)
         // (another episode of the same show has the same picture, so it just stays)
         val load: suspend () -> HomeLook = {
-            if (covers != null) loadRecords(context, covers, step, place) else loadLook(context, from, step, place, ask)
+            if (covers != null) loadRecords(context, covers, step, place) else loadLook(context, from, step, place, ask, plain)
         }
         if (from == null || from != look.url) {
             coroutineScope {
@@ -400,6 +404,7 @@ private suspend fun loadLook(
     step: Float,
     place: LightSize,
     ask: ImageRequest?,
+    plain: String?,
 ): HomeLook =
     withContext(WholphinDispatchers.IO) {
         var wide = (place.wide * step).roundToInt()
@@ -416,7 +421,7 @@ private suspend fun loadLook(
             val result = if (url == null) null else context.imageLoader.execute(request)
             if (result is SuccessResult) {
                 val whole = result.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)
-                val colors = colorsOf(whole)
+                val colors = colorsOf(whole).let { if (it === TitleColors.Silver) coverColors(context, plain) ?: it else it }
                 if (place.ownShape) {
                     val fit = minOf(wide / whole.width.toFloat(), tall / whole.height.toFloat())
                     wide = (whole.width * fit).roundToInt().coerceAtLeast(1)
@@ -440,6 +445,27 @@ private suspend fun loadLook(
         }
     }
 
+/** The colours of the small cover at [address]; null when there is none */
+private suspend fun coverColors(
+    context: Context,
+    address: String?,
+): TitleColors? {
+    val request =
+        ImageRequest
+            .Builder(context)
+            .data(address ?: return null)
+            .size(COVER_SAMPLE)
+            .allowHardware(false)
+            .bitmapConfig(Bitmap.Config.ARGB_8888)
+            .build()
+    val cover = context.imageLoader.execute(request) as? SuccessResult
+    return cover?.let { colorsOf(it.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)) }
+}
+
+/** Where a title's cover is, small, for its colours only. An episode has its show's. */
+internal fun ImageUrlService.coverForColors(item: BaseItem): String? =
+    getItemImageUrl(item, ImageType.PRIMARY, fillHeight = COVER_SAMPLE, useSeriesForPrimary = true)
+
 /** The picture [drawn] makes, in the colours of the cover at [address]; without a cover it has the logo's own */
 private suspend fun drawnLook(
     context: Context,
@@ -451,18 +477,7 @@ private suspend fun drawnLook(
 ): HomeLook =
     withContext(WholphinDispatchers.IO) {
         try {
-            val request =
-                ImageRequest
-                    .Builder(context)
-                    .data(address)
-                    .size(COVER_SAMPLE)
-                    .allowHardware(false)
-                    .bitmapConfig(Bitmap.Config.ARGB_8888)
-                    .build()
-            val cover = if (address == null) null else context.imageLoader.execute(request) as? SuccessResult
-            val colors =
-                cover?.let { colorsOf(it.image.asDrawable(context.resources).toBitmap(config = Bitmap.Config.ARGB_8888)) }
-                    ?: TitleColors.Glowfin
+            val colors = coverColors(context, address) ?: TitleColors.Glowfin
             val wide = (place.wide * step).roundToInt()
             val tall = (place.tall * step).roundToInt()
             val whole = drawn.draw(context, wide, tall, step, colors)

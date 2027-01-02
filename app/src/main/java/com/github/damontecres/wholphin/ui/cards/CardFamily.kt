@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.cards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,12 +20,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -101,6 +105,11 @@ fun rememberFadeIn(data: Any?): Any? {
     }
 }
 
+/** Room beside the name on a card with no picture, and how small a long word may get: this much of the usual letters */
+private val NAME_SIDE = 10.dp
+private const val SMALLEST_NAME = .5f
+private const val ALMOST = .98f
+
 /**
  * The card for a title with no picture (approved rc-p-noart): dark, the name in big white letters, and a
  * short line in the door's colour at the top.
@@ -113,7 +122,7 @@ fun NoPictureCard(
     small: Boolean = false,
     centred: Boolean = false,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
@@ -127,14 +136,22 @@ fun NoPictureCard(
                 .height(4.dp)
                 .background(door, BenflixShapes.Small),
         )
-        // V11 (Ben 2026-12-14): a long single word ("Thraximundar") gets smaller letters instead of breaking mid-word
-        val longestWord = name.split(' ', '-', '/').maxOfOrNull { it.length } ?: 0
+        // V11 (Ben 2026-12-14): a long single word ("Thraximundar") gets smaller letters instead of breaking mid-word.
+        // Measured against this very card (Ben 2027-01-02), so "Collection" stays whole on a narrow one too.
         val baseSize = if (small) BenflixType.small else BenflixType.lead
+        val measurer = rememberTextMeasurer()
+        val style = LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)
+        val room = with(LocalDensity.current) { (maxWidth - NAME_SIDE * 2).toPx() }
         val nameSize =
-            when {
-                longestWord > 14 -> baseSize * .7f
-                longestWord > 10 -> baseSize * .82f
-                else -> baseSize
+            remember(name, baseSize, style, room) {
+                val widest =
+                    name.split(' ', '\n').maxOfOrNull {
+                        measurer
+                            .measure(it, style.copy(fontSize = baseSize), maxLines = 1)
+                            .size.width
+                    } ?: 0
+                // (a hair less than the room, because letters are rounded to whole pixels)
+                if (widest <= room) baseSize else baseSize * (room * ALMOST / widest).coerceAtLeast(SMALLEST_NAME)
             }
         Text(
             text = name,
@@ -148,7 +165,7 @@ fun NoPictureCard(
             modifier =
                 Modifier
                     .align(if (centred) Alignment.Center else Alignment.CenterStart)
-                    .padding(horizontal = 10.dp, vertical = 18.dp),
+                    .padding(horizontal = NAME_SIDE, vertical = 18.dp),
         )
     }
 }
